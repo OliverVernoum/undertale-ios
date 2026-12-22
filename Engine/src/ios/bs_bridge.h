@@ -103,11 +103,14 @@ int32_t bs_probe_border_mod(const char* modPath);
 typedef enum { BS_MEW_RANDOM = 0, BS_MEW_WHITE, BS_MEW_COLOUR_1, BS_MEW_DETAILED } BSMewSkin;
 void bs_set_mewmew_skin(int32_t skin); // any time; takes effect at the next fight
 
-// Music for the app's own menus: loops an .ogg from the game folder until stopped. Only while no game runs; bs_start stops it.
-// Activate the AVAudioSession first. Stop it when the app goes to the background and on interruptions.
-bool bs_menu_music_start(const char* oggPath, float volume);
+// Sound for the app's own menus. Only while no game runs; bs_start stops it. Activate the AVAudioSession first.
+// bs_menu_audio_stop ends music and blips: call it when the app goes to the background and on interruptions, start the music again after.
+bool bs_menu_music_start(const char* oggPath, float volume); // loops an .ogg from the game folder
 void bs_menu_music_volume(float volume);
-void bs_menu_music_stop(void);
+bool bs_menu_sounds_load(const char* dataWinPath);           // once per game folder, before the music: reads the game's own two blips
+typedef enum { BS_MENU_MOVE = 0, BS_MENU_SELECT = 1 } BSMenuSound;
+void bs_menu_sound(BSMenuSound sound, float volume);         // works without music too
+void bs_menu_audio_stop(void);
 
 // The hidden "fun" value (1...100) that decides rare events. 0 = leave the save's own. Any time; rooms check it as they are entered.
 // While set, the game saves it like its own, and one-time events can happen again.
