@@ -10,3 +10,4 @@ WEAK int32_t bs_probe_colour_mod(const char* m, const char* d) { (void) m; (void
 WEAK int32_t bs_probe_border_mod(const char* m) { (void) m; return 0; }
 WEAK bool bs_probe_mewmew(const char* p) { (void) p; return false; }
 WEAK bool bs_mewmew_start(const char* d, const char* s, uint32_t f, int32_t l) { (void) d; (void) s; (void) f; (void) l; return false; }
+WEAK void bs_set_mewmew_skin(int32_t skin) { (void) skin; }
