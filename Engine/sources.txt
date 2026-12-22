@@ -40,6 +40,7 @@ src/gl/gl_renderer.c
 src/gl_common/gl_common.c
 src/image/image_decoder.c
 src/ios/bs_bridge.c
+src/ios/extras_console.c
 src/ios/ma_audio_ios.m
 src/physics/physics.c
 src/physics/physics_box2d_timer.c

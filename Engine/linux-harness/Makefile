@@ -8,7 +8,7 @@ SRCS := $(patsubst src/ios/ma_audio_ios.m,src/audio/miniaudio/ma_audio_system.c,
 CFLAGS := -std=gnu17 -g -O2 -ffp-contract=off -Wall -Wno-unused-function -MMD
 CFLAGS += $(if $(SAN),-fsanitize=address -fsanitize=undefined -fno-omit-frame-pointer)
 CPPFLAGS := $(addprefix -I$(E)/,$(filter-out include-ios,$(call section,[include]))) $(addprefix -D,$(call section,[defines]))
-LDLIBS := -lEGL -lGLESv2 -lm -lpthread -ldl
+LDLIBS := -Wl,--wrap=Runner_step -lEGL -lGLESv2 -lm -lpthread -ldl
 OBJS := $(addprefix $(OUT)/,$(addsuffix .o,$(SRCS))) $(OUT)/main.o
 
 $(OUT)/harness: $(OBJS)

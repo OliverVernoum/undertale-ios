@@ -1,6 +1,12 @@
 // Runs a data.win through the bs_* API with a surfaceless GLES3 context: there is no FBO 0 to draw to, as on iOS.
 //   harness run   data.win saves/ out/ WxH frames "frame:vk:hold,..." "shotframe,..." [suspendframe [cycles]]
 //   harness probe data.win scratch/
+// Environment, lists separated by commas: VOLUME=0...1  REALTIME=1  WHILE_SUSPENDED=shell command
+//   VOLUMES=frame:music:effects,...  frame -1 is before the first start
+//   EXTRAS=frame:border:consoleContent,...  TEXT=frame:words (backspace is <)
+//   POKE=frame:name=value,...  name is a global, object.variable, flag.N, or room with a room name as value
+//   FAKEART=1                  gives the border backgrounds, which have no picture on PC, a piece of another background each
+//   PEEK=frame:name,...        prints it after that frame
 #include "bs_bridge.h"
 
 #undef NDEBUG
@@ -14,6 +20,15 @@
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h>
 #include "stb_image_write.h"
+
+#include "runner.h"
+#include "instance.h"
+#include "stb_ds.h"
+
+// The linker sends the engine's Runner_step here (--wrap), which is how the tests get at the running game.
+static Runner* gGame;
+void __real_Runner_step(Runner* runner);
+void __wrap_Runner_step(Runner* runner) { gGame = runner; __real_Runner_step(runner); }
 
 static double now(void) {
     struct timespec t;
@@ -84,7 +99,8 @@ static int probeTests(const char* dataWin, const char* dir) {
 
     // every call must be safe without a runner
     bs_begin_frame(); bs_key(90, true); bs_release_all_keys(); bs_audio_suspend(); bs_audio_resume(); bs_stop();
-    assert(!bs_is_running() && bs_target_hz() == 30 && bs_step_and_draw(1, 1, 0) == BS_FRAME_EXIT);
+    bs_text('a'); bs_set_extras((BSExtras) { 0 }); bs_set_music_volume(1); bs_set_effects_volume(1);
+    assert(!bs_is_running() && !bs_wants_text() && bs_target_hz() == 30 && bs_step_and_draw(1, 1, 0) == BS_FRAME_EXIT);
     puts("probe tests passed");
     return 0;
 }
@@ -106,6 +122,89 @@ static bool listed(const char* list, int frame) {
     return false;
 }
 
+static const char* next(const char* list) { char* p = strchr(list, ','); return p ? p + 1 : NULL; }
+
+static RValue* findVar(char* name) {
+    Instance* inst = gGame->vmContext->globalScopeInstance;
+    char* dot = strchr(name, '.');
+    if (dot) *dot = 0;
+    if (dot && strcmp(name, "flag") != 0) {
+        inst = NULL;
+        for (uint32_t o = 0; o < gGame->dataWin->objt.count; o++)
+            if (strcmp(gGame->dataWin->objt.objects[o].name, name) == 0 && arrlen(gGame->instancesByObject[o])) inst = gGame->instancesByObject[o][0];
+        if (!inst) return NULL;
+        name = dot + 1;
+    }
+    int scope = inst == gGame->vmContext->globalScopeInstance ? INSTANCE_GLOBAL : INSTANCE_SELF;
+    RValue* value = NULL;
+    for (uint32_t i = 0; i < gGame->dataWin->vari.variableCount && !value; i++) {
+        Variable* v = &gGame->dataWin->vari.variables[i];
+        if (v->instanceType == scope && v->varID >= 0 && strcmp(v->name, name) == 0) value = IntRValueHashMap_findSlot(&inst->selfVars, v->varID);
+    }
+    return value && dot && strcmp(name, "flag") == 0 ? GMLArray_slot(value->array, atoi(dot + 1)) : value;
+}
+
+static void fakeArt(void) {
+    DataWin* dw = gGame->dataWin;
+    uint32_t source = 0;
+    for (uint32_t i = 0; i < dw->bgnd.count; i++) {
+        Background* bg = &dw->bgnd.backgrounds[i];
+        if (strncmp(bg->name, "bg_border_", 10) != 0 || !strstr(bg->name, "1080") || bg->tpagIndex >= 0) continue;
+        // the middle of some other background, stretched; a few items at the end of the table are overwritten for it
+        int32_t from;
+        do from = dw->bgnd.backgrounds[source++].tpagIndex; while (0 > from || dw->tpag.items[from].sourceWidth < 60 || dw->tpag.items[from].sourceHeight < 60);
+        TexturePageItem item = dw->tpag.items[from];
+        item.sourceX += item.sourceWidth / 2; item.sourceY += item.sourceHeight / 2;
+        item.sourceWidth = item.sourceHeight = 16;
+        item.targetX = item.targetY = 0;
+        item.targetWidth = item.boundingWidth = strstr(bg->name, "1080_") ? 80 : 1920;
+        item.targetHeight = item.boundingHeight = strstr(bg->name, "1080_") ? 80 : 1080;
+        bg->tpagIndex = (int32_t) (dw->tpag.count - 1 - source);
+        dw->tpag.items[bg->tpagIndex] = item;
+    }
+}
+
+static void pokes(const char* list, int frame) {
+    for (const char* p = list; p; p = next(p)) {
+        int f;
+        char name[128], value[64];
+        assert(sscanf(p, "%d:%127[^=]=%63[^,]", &f, name, value) == 3);
+        if (f != frame) continue;
+        if (strcmp(name, "room") == 0) {
+            for (uint32_t i = 0; i < gGame->dataWin->room.count; i++) if (strcmp(gGame->dataWin->room.rooms[i].name, value) == 0) gGame->pendingRoom = (int32_t) i;
+            assert(gGame->pendingRoom >= 0);
+            continue;
+        }
+        RValue* var = findVar(name);
+        if (!var) { printf("frame %d: no variable for poke %s\n", frame, name); continue; }
+        RValue_free(var);
+        *var = RValue_makeReal(atof(value));
+    }
+}
+
+static void peeks(const char* list, int frame) {
+    for (const char* p = list; p; p = next(p)) {
+        int f;
+        char name[128], shown[128];
+        assert(sscanf(p, "%d:%127[^,]", &f, name) == 2);
+        if (f != frame) continue;
+        strcpy(shown, name);
+        RValue* var = findVar(name);
+        char* text = var ? RValue_toString(*var, gGame->dataWin) : NULL;
+        printf("frame %d (%s, wants text %d): %s = %s\n", frame, gGame->currentRoom->name, bs_wants_text(), shown, text ? text : "?");
+        free(text);
+    }
+}
+
+static void volumes(int frame) {
+    for (const char* p = getenv("VOLUMES"); p; p = next(p)) {
+        int f;
+        float music, effects;
+        assert(sscanf(p, "%d:%f:%f", &f, &music, &effects) == 3);
+        if (f == frame) { bs_set_music_volume(music); bs_set_effects_volume(effects); }
+    }
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc == 4 && strcmp(argv[1], "probe") == 0) return probeTests(argv[2], argv[3]);
@@ -119,6 +218,7 @@ int main(int argc, char** argv) {
     int cycles = argc > 10 ? atoi(argv[10]) : 1;
     bool realtime = getenv("REALTIME") != NULL;
     if (getenv("VOLUME")) bs_set_master_volume((float) atof(getenv("VOLUME")));
+    volumes(-1);
 
     initGL();
     GLuint fbo[8], color;
@@ -146,18 +246,30 @@ int main(int argc, char** argv) {
                 if (f == frame) bs_key(vk, true);
                 if (f + hold == frame) bs_key(vk, false);
             }
-            if (frame == suspendAt) { bs_release_all_keys(); bs_audio_suspend(); sleep(1); bs_audio_resume(); }
+            if (frame == suspendAt) { bs_release_all_keys(); bs_audio_suspend(); if (getenv("WHILE_SUSPENDED")) assert(system(getenv("WHILE_SUSPENDED")) == 0); sleep(1); bs_audio_resume(); }
+            for (const char* p = getenv("EXTRAS"); p; p = next(p)) {
+                int f, border, console;
+                assert(sscanf(p, "%d:%d:%d", &f, &border, &console) == 3);
+                if (f == frame) bs_set_extras((BSExtras) { .border = border, .consoleContent = console });
+            }
+            volumes(frame);
+            const char* text = getenv("TEXT");
+            if (text && atoi(text) == frame) for (text = strchr(text, ':') + 1; *text; text++) bs_text(*text == '<' ? 8 : (uint32_t) *text);
+            if (gGame && frame == 1 && getenv("FAKEART")) fakeArt();
+            if (gGame) pokes(getenv("POKE"), frame);
             BSFrameResult result = bs_step_and_draw(w, h, 1.0f / 30);
             double spent = now() - t0;
             total += spent;
             if (spent > worst) worst = spent;
             for (GLenum e; (e = glGetError()) != GL_NO_ERROR;) if (glErrors++ < 10) printf("GL error 0x%x at frame %d\n", e, frame);
+            peeks(getenv("PEEK"), frame);
             if (listed(argv[8], frame)) saveShot(argv[4], cycle, frame, fbo[7], w, h);
             if (result == BS_FRAME_EXIT) { printf("game exited at frame %d\n", frame); break; }
             if (realtime && spent < 1.0 / 30) usleep((useconds_t) ((1.0 / 30 - spent) * 1e6));
         }
         printf("cycle %d: avg %.1f ms, worst %.1f ms\n", cycle, total * 1000 / frames, worst * 1000);
         bs_stop();
+        gGame = NULL;
         assert(!bs_is_running());
     }
     printf("done, %d GL errors\n", glErrors);
