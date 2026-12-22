@@ -1,6 +1,8 @@
 // Runs a data.win through the bs_* API with a surfaceless GLES3 context: there is no FBO 0 to draw to, as on iOS.
 //   harness run   data.win saves/ out/ WxH frames "frame:vk:hold,..." "shotframe,..." [suspendframe [cycles]]
 //   harness probe data.win scratch/
+//   harness colour mod.win data.win   prints how many sprites it recolours; leaves its verdicts beside the mod
+//   env: EXTRAS="title,colours,backdrops,damage" (numbers), COLOURS_AT=frame (switches the colours over at that frame)
 #include "bs_bridge.h"
 
 #undef NDEBUG
@@ -109,6 +111,12 @@ static bool listed(const char* list, int frame) {
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc == 4 && strcmp(argv[1], "probe") == 0) return probeTests(argv[2], argv[3]);
+    if (argc == 4 && strcmp(argv[1], "colour") == 0) {
+        double t0 = now();
+        int count = bs_probe_colour_mod(argv[2], argv[3]);
+        printf("%d sprites, %.2fs\n", count, now() - t0);
+        return 0;
+    }
     int w, h;
     if (argc < 9 || strcmp(argv[1], "run") != 0 || sscanf(argv[5], "%dx%d", &w, &h) != 2) {
         fprintf(stderr, "bad arguments, see main.c\n");
@@ -119,6 +127,11 @@ int main(int argc, char** argv) {
     int cycles = argc > 10 ? atoi(argv[10]) : 1;
     bool realtime = getenv("REALTIME") != NULL;
     if (getenv("VOLUME")) bs_set_master_volume((float) atof(getenv("VOLUME")));
+
+    int title = 0, coloured = 0, backdrops = 0, damaged = 0, coloursAt = getenv("COLOURS_AT") ? atoi(getenv("COLOURS_AT")) : -1;
+    if (getenv("EXTRAS")) sscanf(getenv("EXTRAS"), "%d,%d,%d,%d", &title, &coloured, &backdrops, &damaged);
+    BSExtras extras = { .title = title, .coloredSprites = coloured, .battleBackgrounds = backdrops, .damagedSprites = damaged };
+    bs_set_extras(extras);
 
     initGL();
     GLuint fbo[8], color;
@@ -146,6 +159,7 @@ int main(int argc, char** argv) {
                 if (f == frame) bs_key(vk, true);
                 if (f + hold == frame) bs_key(vk, false);
             }
+            if (frame == coloursAt) { extras.coloredSprites = !extras.coloredSprites; bs_set_extras(extras); }
             if (frame == suspendAt) { bs_release_all_keys(); bs_audio_suspend(); sleep(1); bs_audio_resume(); }
             BSFrameResult result = bs_step_and_draw(w, h, 1.0f / 30);
             double spent = now() - t0;

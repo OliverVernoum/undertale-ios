@@ -16,6 +16,8 @@
 #include "gl/gl_renderer.h"
 #include "utils.h"
 #include "log.h"
+#include "extras.h"
+#include "extras_pack.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -32,6 +34,12 @@ static float gMasterVolume = 1.0f;
 static GLuint gHostFramebuffer = 0;
 static int32_t gWindowW = 0;
 static int32_t gWindowH = 0;
+BSExtras gExtras;
+
+// Stub: the console branch has the real one
+void bs_set_extras(BSExtras extras) {
+    gExtras = extras;
+}
 
 void platformLog(const logType type, const char* format, va_list va) {
     static const char* const prefixes[] = { "", "Warning: ", "Error: ", "Debug: " };
@@ -153,6 +161,7 @@ bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFrame
         }
     );
     if (dataWin == nullptr) return false;
+    ExtrasPack_start(dataWin, dataWinPath);
 
     VMContext* vm = VM_create(dataWin);
     Renderer* renderer = GLRenderer_create();
@@ -205,6 +214,7 @@ void bs_stop(void) {
     Runner_free(runner);
     OverlayFileSystem_destroy(overlayFs);
     VM_free(vm);
+    ExtrasPack_stop();
     DataWin_free(dataWin);
 }
 
@@ -235,6 +245,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
 
     if (0.0f > deltaSeconds) deltaSeconds = 0.0f;
     runner->deltaTime = deltaSeconds * 1000000;
+    ExtrasPack_beginStep();
     Runner_step(runner);
     // Capped so that a lag spike does not finish an audio fade at once
     runner->audioSystem->vtable->update(runner->audioSystem, deltaSeconds > 0.1f ? 0.1f : deltaSeconds);
