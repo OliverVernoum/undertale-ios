@@ -3,9 +3,15 @@ import UniformTypeIdentifiers
 
 /// Mod files the user supplies. They are only copied next to data.win; the engine reads them there.
 enum Mod: CaseIterable {
-    case colour, mewMew
+    case colour, mewMew, border
 
-    var fileName: String { self == .colour ? "colour_mod.win" : "mewmew.pck" }
+    var fileName: String {
+        switch self {
+        case .colour: return "colour_mod.win"
+        case .mewMew: return "mewmew.pck"
+        case .border: return "border_mod.win"
+        }
+    }
     var url: URL { GameLibrary.gameFolder.appendingPathComponent(fileName) }
     var isInstalled: Bool { FileManager.default.fileExists(atPath: url.path) }
 }
@@ -40,6 +46,8 @@ final class ModLibrary: ObservableObject {
                     guard count > 0 else { throw ShellError("This is not a usable coloured-sprites mod.") }
                 case .mewMew:
                     guard bs_probe_mewmew(file.path) else { throw ShellError("This is not a usable Mad Mew Mew file.") }
+                case .border:
+                    guard bs_probe_border_mod(file.path) > 0 else { throw ShellError("This is not a usable border mod.") }
                 }
                 // The import screen can be closed and a game started while the file is copying.
                 guard !bs_is_running() else { throw ShellError("A game is running. Quit it and import again.") }
@@ -47,6 +55,9 @@ final class ModLibrary: ObservableObject {
                 if mod == .colour {
                     UserDefaults.standard.set(Int(count), forKey: Self.colourCount)
                     UserDefaults.standard.set(true, forKey: Extras.colored)
+                }
+                if mod == .border, !Extras.hasBorder {
+                    UserDefaults.standard.set(Int(BS_BORDER_DYNAMIC.rawValue), forKey: Extras.border)
                 }
                 message = "Mod imported."
             } catch {
@@ -119,6 +130,14 @@ struct ModsView: View {
                 Text("Mad Mew Mew")
             } footer: {
                 Text("The file is only read, never run; if you have a .7z, unpack it on a computer first.")
+            }
+            Section {
+                if Mod.border.isInstalled { Text("Installed") }
+                buttons(.border, choose: "Choose data.win or game.ios")
+            } header: {
+                Text("Border mod")
+            } footer: {
+                Text("Without this mod, borders are our own designs.")
             }
         }
         .disabled(running || !hasGame || library.isImporting)

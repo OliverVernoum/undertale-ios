@@ -26,6 +26,9 @@
 - Probes run on the main thread (bridge contract), so a slow probe would stall the UI.
 - Not tested: compilation, picking .exe/.pck in Files, probes with real mods, low disk space, re-import keeping mods.
 
+- Third mod, "Border mod": Game/border_mod.win, checked with bs_probe_border_mod; a successful import sets the border
+  to Dynamic if it was Off. Kept across re-import like the others. Not tested with a real mod.
+
 ## Assumptions to check against the engine
 - The game inside a border picture is the centred 2/3 width x 8/9 height (1280x960 in 1920x1080). If the engine draws
   it elsewhere, change GameViewController.gameRect(inBorder:) and the integer unit (60).
