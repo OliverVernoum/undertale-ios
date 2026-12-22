@@ -984,6 +984,7 @@ void VisualExtras_drawBackdrop(Runner* runner) {
 
 void VisualExtras_beginFrame(Runner* runner) {
     if (gRun != runner) return;
+    if (gFunValue != 0) setGlobal("flag", 5, RValue_makeReal(gFunValue)); // after the step: a room it leads to is built later in this frame
     gTick++;
     updateWear();
     bool title = inRoom("room_introimage");

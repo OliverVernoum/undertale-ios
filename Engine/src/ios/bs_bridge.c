@@ -38,6 +38,7 @@ static GLuint gHostFramebuffer = 0;
 static int32_t gWindowW = 0;
 static int32_t gWindowH = 0;
 BSExtras gExtras;
+int32_t gFunValue;
 
 void platformLog(const logType type, const char* format, va_list va) {
     static const char* const prefixes[] = { "", "Warning: ", "Error: ", "Debug: " };
@@ -328,6 +329,10 @@ bool bs_wants_text(void) {
 
 void bs_set_extras(BSExtras extras) {
     gExtras = extras;
+}
+
+void bs_set_fun_value(int32_t fun) {
+    gFunValue = fun >= 1 && fun <= 100 ? fun : 0;
 }
 
 // ===[ Audio ]===

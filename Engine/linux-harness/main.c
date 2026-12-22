@@ -11,6 +11,7 @@
 //   harness titles saves/  prints the unlocked title screens
 //   harness colour mod.win data.win   prints how many sprites it recolours; keeps its verdicts in TMPDIR
 //   harness border mod.win            prints how many border pictures it has
+//   FUN=1...100 (the fun value)
 //   COLOURS_AT=frame (switches the colours over at that frame)
 #include "bs_bridge.h"
 
@@ -222,6 +223,7 @@ int main(int argc, char** argv) {
     if (getenv("VISUAL")) sscanf(getenv("VISUAL"), "%d,%d,%d,%d", &title, &coloured, &backdrops, &damaged);
     BSExtras extras = { .title = title, .coloredSprites = coloured, .battleBackgrounds = backdrops, .damagedSprites = damaged };
     bs_set_extras(extras);
+    if (getenv("FUN")) bs_set_fun_value(atoi(getenv("FUN")));
     if (getenv("DOJO")) sscanf(getenv("DOJO"), "%d:%d", &dojo, &level);
 
     initGL();
