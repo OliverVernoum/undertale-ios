@@ -79,6 +79,19 @@ BSDojoBattle bs_dojo_battle(int32_t index);
 // read or written. bs_step_and_draw returns BS_FRAME_EXIT when the battle is over, won or lost.
 bool bs_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, int32_t index, int32_t level);
 
+// ===[ v3: mods the user supplies himself. The app only copies the files; the engine reads them in place, beside data.win. ]===
+
+// Colour mod: any coloured-sprites data.win, of any Undertale version, stored as "colour_mod.win". Its coloured sprites replace the
+// originals by NAME while BSExtras.coloredSprites is on. Only pictures are used, never its code.
+// Returns how many sprites it would recolour, 0 if unusable. Safe on garbage files. Works when nothing is running.
+int32_t bs_probe_colour_mod(const char* modPath, const char* dataWinPath);
+
+// Mad Mew Mew: the Windows program "MMMP.exe" (or its .pck), stored as "mewmew.pck". Read as data, never executed.
+bool bs_probe_mewmew(const char* path);
+// Practice fight, same rules as bs_dojo_start (scratch folder, BS_FRAME_EXIT at the end). In the story the fight is behind the door in the
+// Dog Shrine, when BSExtras.consoleContent is on and the file is present.
+bool bs_mewmew_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, int32_t level);
+
 #ifdef __cplusplus
 }
 #endif
