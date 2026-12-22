@@ -623,6 +623,7 @@ bool ExtrasPack_borderPage(GLRenderer* gl, uint32_t pageId) {
         free(page->pixels);
         page->pixels = nullptr;
         atomic_store(&page->state, PAGE_SHOWN);
+        logInfo("Border mod: loaded page %d (%dx%d)\n", page->page, page->w, page->h);
     }
     return true;
 }
@@ -642,6 +643,7 @@ static void dropUnusedBorders(void) {
             glDeleteTextures(1, &gBorderRenderer->glTextures[pageId]);
             glGenTextures(1, &gBorderRenderer->glTextures[pageId]);
             gBorderRenderer->textureWidths[pageId] = gBorderRenderer->textureHeights[pageId] = 0;
+            logInfo("Border mod: dropped page %d\n", page->page);
         }
         atomic_store(&page->state, PAGE_IDLE);
     }
