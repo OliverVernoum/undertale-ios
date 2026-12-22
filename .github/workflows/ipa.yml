@@ -1,0 +1,27 @@
+name: Build iOS app
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: ipa
+  cancel-in-progress: true
+jobs:
+  ipa:
+    if: github.event.repository.private
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          bash tools/build_ipa.sh 2>&1 | tee build.log | grep -E 'error:|warning: .*(App|ios)/|BUILD|\.ipa' || { tail -60 build.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: undertale-ios
+          path: |
+            Undertale.ipa
+            build.log
+          retention-days: 7
