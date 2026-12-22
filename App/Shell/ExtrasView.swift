@@ -10,6 +10,7 @@ enum Extras {
     static let damaged = "extras.damagedSprites"
     static let mewSkin = "extras.mewSkin"
     static let fun = "extras.funValue"
+    static let mewMew = "extras.madMewMew"
 
     /// Until one is chosen: Detailed if the user's picture is there, otherwise Random.
     static func skin(stored: Int?) -> Int {
@@ -32,7 +33,8 @@ enum Extras {
                         consoleContent: defaults.bool(forKey: console),
                         coloredSprites: defaults.bool(forKey: colored),
                         battleBackgrounds: defaults.bool(forKey: backgrounds),
-                        damagedSprites: defaults.bool(forKey: damaged))
+                        damagedSprites: defaults.bool(forKey: damaged),
+                        madMewMew: defaults.object(forKey: mewMew) as? Bool ?? true)
     }
 
     static func reset() {

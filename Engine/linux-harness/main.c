@@ -7,6 +7,7 @@
 //   POKE=frame:name=value,...  name is a global, object.variable, flag.N, or room with a room name as value
 //   PEEK=frame:name,...        prints it after that frame
 //   env: VISUAL="title,colours,backdrops,damage" (numbers), DOJO=index:level (starts that battle in saves/)
+//   harness music file.ogg  plays it for a moment
 //   harness dojo           lists the battles
 //   harness titles saves/  prints the unlocked title screens
 //   harness colour mod.win data.win   prints how many sprites it recolours; keeps its verdicts in TMPDIR
@@ -194,6 +195,13 @@ static void volumes(int frame) {
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc == 4 && strcmp(argv[1], "probe") == 0) return probeTests(argv[2], argv[3]);
+    if (argc == 3 && strcmp(argv[1], "music") == 0) { // 2 s of menu music, twice
+        for (int i = 0; i < 2; i++) { assert(bs_menu_music_start(argv[2], 0.5f)); sleep(1); }
+        bs_menu_music_stop(); bs_menu_music_stop();
+        assert(!bs_menu_music_start("/nonexistent.ogg", 1));
+        puts("music ok");
+        return 0;
+    }
     if (argc == 2 && strcmp(argv[1], "dojo") == 0) {
         for (int i = 0; i < bs_dojo_count(); i++) printf("%d|%s|%s|%d\n", i, bs_dojo_battle(i).name, bs_dojo_battle(i).area, bs_dojo_battle(i).boss);
         return 0;
@@ -221,7 +229,7 @@ int main(int argc, char** argv) {
     int title = 0, coloured = 0, backdrops = 0, damaged = 0, dojo = -1, level = 1;
     int coloursAt = getenv("COLOURS_AT") ? atoi(getenv("COLOURS_AT")) : -1;
     if (getenv("VISUAL")) sscanf(getenv("VISUAL"), "%d,%d,%d,%d", &title, &coloured, &backdrops, &damaged);
-    BSExtras extras = { .title = title, .coloredSprites = coloured, .battleBackgrounds = backdrops, .damagedSprites = damaged };
+    BSExtras extras = { .title = title, .coloredSprites = coloured, .battleBackgrounds = backdrops, .damagedSprites = damaged, .madMewMew = true };
     bs_set_extras(extras);
     if (getenv("FUN")) bs_set_fun_value(atoi(getenv("FUN")));
     if (getenv("DOJO")) sscanf(getenv("DOJO"), "%d:%d", &dojo, &level);

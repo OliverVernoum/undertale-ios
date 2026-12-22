@@ -1320,7 +1320,7 @@ static void finish(Runner* runner) {
 
 static bool inShrine(Runner* runner) {
     // 199: set when Mettaton EX is beaten
-    return gHavePack && gPracticeLevel == 0 && gExtras.consoleContent && runner->currentRoom != nullptr && strcmp(runner->currentRoom->name, "room_dogshrine") == 0 &&
+    return gHavePack && gPracticeLevel == 0 && gExtras.consoleContent && gExtras.madMewMew && runner->currentRoom != nullptr && strcmp(runner->currentRoom->name, "room_dogshrine") == 0 &&
         getGlobal(runner, "plot", 0) >= 199;
 }
 

@@ -63,6 +63,7 @@ typedef struct {
     bool coloredSprites;
     bool battleBackgrounds;
     bool damagedSprites;
+    bool madMewMew;           // her door in the Dog Shrine; needs consoleContent and mewmew.pck
 } BSExtras;
 
 // May be called at any time, also before bs_start; takes effect on the next step.
@@ -101,6 +102,12 @@ int32_t bs_probe_border_mod(const char* modPath);
 // "mewmew_skin.png" beside data.win for her standing pose and colour set 1, adjusted to it, for all others; without the file it is COLOUR_1.
 typedef enum { BS_MEW_RANDOM = 0, BS_MEW_WHITE, BS_MEW_COLOUR_1, BS_MEW_DETAILED } BSMewSkin;
 void bs_set_mewmew_skin(int32_t skin); // any time; takes effect at the next fight
+
+// Music for the app's own menus: loops an .ogg from the game folder until stopped. Only while no game runs; bs_start stops it.
+// Activate the AVAudioSession first. Stop it when the app goes to the background and on interruptions.
+bool bs_menu_music_start(const char* oggPath, float volume);
+void bs_menu_music_volume(float volume);
+void bs_menu_music_stop(void);
 
 // The hidden "fun" value (1...100) that decides rare events. 0 = leave the save's own. Any time; rooms check it as they are entered.
 // While set, the game saves it like its own, and one-time events can happen again.

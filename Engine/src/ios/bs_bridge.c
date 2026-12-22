@@ -126,6 +126,7 @@ bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFrame
         logError("Not a usable data.win: %s\n", dataWinPath != nullptr ? dataWinPath : "(null)");
         return false;
     }
+    bs_menu_music_stop();
     if (mkdir(savesPath, 0777) != 0 && errno != EEXIST) {
         logError("Could not create saves dir %s: %s\n", savesPath, strerror(errno));
         return false;
