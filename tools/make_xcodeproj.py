@@ -21,7 +21,7 @@ assert not missing, missing
 swift = sorted(str(p) for p in pathlib.Path('App').rglob('*.swift') if 'Tests' not in p.parts)
 tests = ['App/Controls/Tests/KeyQueueTests.swift', 'App/Controls/KeyQueue.swift']
 other = ['App/Info.plist', 'App/Shell/Undertale-Bridging-Header.h', 'Engine/src/ios/bs_bridge.h']
-TYPES = {'.swift': 'sourcecode.swift', '.c': 'sourcecode.c.c', '.m': 'sourcecode.c.objc', '.h': 'sourcecode.c.h', '.plist': 'text.plist.xml'}
+TYPES = {'.swift': 'sourcecode.swift', '.c': 'sourcecode.c.c', '.m': 'sourcecode.c.objc', '.h': 'sourcecode.c.h', '.plist': 'text.plist.xml', '.xcassets': 'folder.assetcatalog', '.ttf': 'file'}
 FRAMEWORKS = ['OpenGLES', 'AVFoundation', 'AudioToolbox', 'CoreAudio', 'Foundation', 'QuartzCore', 'GameController']
 
 objs = []
@@ -30,7 +30,8 @@ def add(key, isa, **kw):
     return uid(key)
 
 engine = ['Engine/' + f for f in files]
-paths = sorted(set(engine + swift + tests + other))
+assets = ['App/Assets/Assets.xcassets', 'App/Assets/PixelType.ttf']
+paths = sorted(set(engine + swift + tests + other + assets))
 for p in paths:
     add('ref ' + p, 'PBXFileReference', lastKnownFileType=q(TYPES[os.path.splitext(p)[1]]), name=q(os.path.basename(p)), path=q(p), sourceTree='SOURCE_ROOT')
 lib = add('lib', 'PBXFileReference', explicitFileType='archive.ar', includeInIndex='0', path='libEngine.a', sourceTree='BUILT_PRODUCTS_DIR')
@@ -38,7 +39,7 @@ app = add('app', 'PBXFileReference', explicitFileType='wrapper.application', inc
 xct = add('xct', 'PBXFileReference', explicitFileType='wrapper.cfbundle', includeInIndex='0', path='UndertaleTests.xctest', sourceTree='BUILT_PRODUCTS_DIR')
 
 bundled = add('bundled', 'PBXFileReference', lastKnownFileType='folder', path='Bundled', sourceTree='SOURCE_ROOT')
-resources = add('resources', 'PBXResourcesBuildPhase', buildActionMask='2147483647', files=lst([add('bf bundled', 'PBXBuildFile', fileRef=bundled)]), runOnlyForDeploymentPostprocessing='0')
+resources = add('resources', 'PBXResourcesBuildPhase', buildActionMask='2147483647', files=lst([add('bf bundled', 'PBXBuildFile', fileRef=bundled)] + [add('bf ' + a, 'PBXBuildFile', fileRef=uid('ref ' + a)) for a in assets]), runOnlyForDeploymentPostprocessing='0')
 
 def sources(target, ps):
     return add('src ' + target, 'PBXSourcesBuildPhase', buildActionMask='2147483647', runOnlyForDeploymentPostprocessing='0',
@@ -53,7 +54,7 @@ frameworks = add('frameworks', 'PBXFrameworksBuildPhase', buildActionMask='21474
 def group(name, children): return add('group ' + name, 'PBXGroup', children=lst(children), name=q(name), sourceTree=q('<group>'))
 def refs(prefix, ps): return [uid('ref ' + p) for p in ps if p.startswith(prefix)]
 top = group('root', [bundled, 
-    group('App', [uid('ref App/Info.plist'), group('Shell', refs('App/Shell', paths)), group('Controls', refs('App/Controls/', [p for p in paths if '/Tests/' not in p])), group('Tests', refs('App/Controls/Tests', paths))]),
+    group('App', [group('Assets', refs('App/Assets', paths)), uid('ref App/Info.plist'), group('Shell', refs('App/Shell', paths)), group('Controls', refs('App/Controls/', [p for p in paths if '/Tests/' not in p])), group('Tests', refs('App/Controls/Tests', paths))]),
     group('Engine', [group('iOS bridge', refs('Engine/src/ios', paths)), group('Butterscotch', refs('Engine/src/', [p for p in paths if '/src/ios/' not in p])), group('Vendor', refs('Engine/vendor', paths))]),
     group('Frameworks', fwrefs),
     group('Products', [app, lib, xct])])
@@ -79,7 +80,7 @@ engine_cfg = configs('Engine', {
     'GCC_PREPROCESSOR_DEFINITIONS': defs + ['GLES_SILENCE_DEPRECATION'],
     'HEADER_SEARCH_PATHS': ['$(SRCROOT)/Engine/' + i for i in incs]})
 app_cfg = configs('Undertale', {
-    'PRODUCT_BUNDLE_IDENTIFIER': 'com.oliververnoum.undertaleport', 'INFOPLIST_FILE': 'App/Info.plist', 'GENERATE_INFOPLIST_FILE': 'NO',
+    'PRODUCT_BUNDLE_IDENTIFIER': 'com.oliververnoum.undertaleport', 'INFOPLIST_FILE': 'App/Info.plist', 'ASSETCATALOG_COMPILER_APPICON_NAME': 'AppIcon', 'GENERATE_INFOPLIST_FILE': 'NO',
     'SWIFT_OBJC_BRIDGING_HEADER': 'App/Shell/Undertale-Bridging-Header.h', 'HEADER_SEARCH_PATHS': ['$(SRCROOT)/Engine/src/ios'],
     'GCC_PREPROCESSOR_DEFINITIONS': ['GLES_SILENCE_DEPRECATION'], 'LD_RUNPATH_SEARCH_PATHS': ['$(inherited)', '@executable_path/Frameworks']})
 test_cfg = configs('UndertaleTests', {'PRODUCT_BUNDLE_IDENTIFIER': 'com.oliververnoum.undertaleport.tests', 'GENERATE_INFOPLIST_FILE': 'YES'})
