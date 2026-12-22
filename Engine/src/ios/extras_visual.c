@@ -1,5 +1,6 @@
 #include "extras.h"
 #include "extras_visual.h"
+#include "extras_pack.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -424,10 +425,6 @@ static void paintTitle(void) {
 
 // ===[ Enemy colours ]===
 
-// MERGE NOTE for the lead: extras_pack.c (branch colour) has the real one. Drop this stub when it is in.
-extern bool ExtrasPack_covers(int32_t spriteIndex);
-__attribute__((weak)) bool ExtrasPack_covers(MAYBE_UNUSED int32_t spriteIndex) { return false; }
-
 // A palette runs from the top of a sprite to its bottom: `top` down to `from` percent, blending into `bottom` until `to` percent.
 #define NO_TINT 0xFFFFFFFFu
 
@@ -713,7 +710,7 @@ static bool drawStyled(Part p) {
     const TexturePageItem* tpag = &gRun->dataWin->tpag.items[p.tpag];
     const Palette* palette = nullptr;
     bool covered = gTpagSprite[p.tpag] >= 0 && ExtrasPack_covers(gTpagSprite[p.tpag]); // has a replacement picture: no tint, but wear
-    if (gBackdrop && !covered && !gTpagCleared[p.tpag] && (gNow.dust || findPalette(gNow.object, p.tpag) != nullptr)) clearSurround(p.tpag);
+    if (gBackdrop && !gTpagCleared[p.tpag] && (gNow.dust || findPalette(gNow.object, p.tpag) != nullptr)) clearSurround(p.tpag);
     if (gExtras.coloredSprites && !covered && isLineArt(p.tpag)) {
         if (gNow.dust) {
             int16_t known = gTpagPalette[p.tpag] != 0 ? gTpagPalette[p.tpag] : gLastDust;
@@ -1020,6 +1017,7 @@ void VisualExtras_start(Runner* runner, const char* savesPath) {
         const Sprite* sprite = &runner->dataWin->sprt.sprites[i];
         for (uint32_t f = 0; f < sprite->textureCount; f++) if (sprite->tpagIndices[f] >= 0 && (uint32_t) sprite->tpagIndices[f] < count) gTpagSprite[sprite->tpagIndices[f]] = (int32_t) i;
     }
+    repeat(count, i) if (gTpagSprite[i] == -1) gTpagSprite[i] = ExtrasPack_spriteOfTpag((int32_t) i);
 }
 
 // Before the renderer is destroyed

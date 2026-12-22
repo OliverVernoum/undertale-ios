@@ -20,6 +20,7 @@
 #include "extras_console.h"
 #include "extras_borders.h"
 #include "extras_visual.h"
+#include "extras_pack.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -160,6 +161,7 @@ bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFrame
         }
     );
     if (dataWin == nullptr) return false;
+    ExtrasPack_start(dataWin, dataWinPath);
 
     VMContext* vm = VM_create(dataWin);
     Renderer* renderer = GLRenderer_create();
@@ -216,6 +218,7 @@ void bs_stop(void) {
     Runner_free(runner);
     OverlayFileSystem_destroy(overlayFs);
     VM_free(vm);
+    ExtrasPack_stop();
     DataWin_free(dataWin);
 }
 
@@ -247,6 +250,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     if (0.0f > deltaSeconds) deltaSeconds = 0.0f;
     runner->deltaTime = deltaSeconds * 1000000;
     ExtrasConsole_beforeStep(runner);
+    ExtrasPack_beginStep();
     Runner_step(runner);
     ExtrasConsole_afterStep(runner);
     VisualExtras_beginFrame(runner);
