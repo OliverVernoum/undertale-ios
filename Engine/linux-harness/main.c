@@ -7,7 +7,7 @@
 //   POKE=frame:name=value,...  name is a global, object.variable, flag.N, or room with a room name as value
 //   PEEK=frame:name,...        prints it after that frame
 //   env: VISUAL="title,colours,backdrops,damage" (numbers), DOJO=index:level (starts that battle in saves/)
-//   harness music file.ogg  plays it for a moment
+//   harness music file.ogg data.win  plays menu music and blips for a moment
 //   harness dojo           lists the battles
 //   harness titles saves/  prints the unlocked title screens
 //   harness colour mod.win data.win   prints how many sprites it recolours; keeps its verdicts in TMPDIR
@@ -195,9 +195,12 @@ static void volumes(int frame) {
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc == 4 && strcmp(argv[1], "probe") == 0) return probeTests(argv[2], argv[3]);
-    if (argc == 3 && strcmp(argv[1], "music") == 0) { // 2 s of menu music, twice
-        for (int i = 0; i < 2; i++) { assert(bs_menu_music_start(argv[2], 0.5f)); sleep(1); }
-        bs_menu_music_stop(); bs_menu_music_stop();
+    if (argc == 4 && strcmp(argv[1], "music") == 0) { // blips alone, then music with blips
+        assert(!bs_menu_sounds_load("/dev/null") && bs_menu_sounds_load(argv[3]));
+        bs_menu_sound(BS_MENU_MOVE, 1); usleep(300000); bs_menu_sound(BS_MENU_SELECT, 1); usleep(700000);
+        assert(bs_menu_music_start(argv[2], 0.5f));
+        for (int i = 0; i < 40; i++) { bs_menu_sound(i % 2 ? BS_MENU_SELECT : BS_MENU_MOVE, 0.7f); usleep(25000); }
+        bs_menu_audio_stop(); bs_menu_audio_stop();
         assert(!bs_menu_music_start("/nonexistent.ogg", 1));
         puts("music ok");
         return 0;
