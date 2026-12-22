@@ -14,12 +14,14 @@ enum Theme {
 
     static func font(_ style: Font.TextStyle) -> Font {
         guard hasPixelFont else { return .system(style, design: .monospaced) }
+        // Sharpest at multiples of 4 pt on 3x screens and 6 pt on 2x.
+        let dense = UITraitCollection.current.displayScale >= 3
         let size: CGFloat
         switch style {
-        case .largeTitle: size = 40
-        case .title, .title2: size = 28
-        case .footnote, .caption, .caption2: size = 15
-        default: size = 20
+        case .largeTitle: size = dense ? 40 : 42
+        case .title, .title2: size = dense ? 28 : 30
+        case .footnote, .caption, .caption2: size = dense ? 16 : 18
+        default: size = dense ? 20 : 24
         }
         return .custom(fontName, size: size, relativeTo: style)
     }
@@ -129,12 +131,17 @@ final class MenuFocus: ObservableObject {
 
     private func handle(_ command: MenuCommand) {
         if command == .cancel {
+            if back != nil { MenuMusic.shared.blip(BS_MENU_SELECT) }
             back?()
             return
         }
         settle()
         let order = self.order
         guard let current, let index = order.firstIndex(of: current), let item = items[current] else { return }
+        defer {
+            // Only the heart moving: activating and stepping make their own sound.
+            if command != .confirm, self.current != current { MenuMusic.shared.blip(BS_MENU_MOVE) }
+        }
         switch command {
         case .confirm: item.activate()
         case .up: self.current = order[max(0, index - 1)]
@@ -249,12 +256,12 @@ struct PixelButton: View {
     }
 
     var body: some View {
-        MenuItem(activate: action) { chosen in
+        MenuItem(activate: press) { chosen in
             let colour = Color(chosen || selected ? Theme.yellow : (boxed ? Theme.orange : .white))
-            Button(action: action) {
+            Button(action: press) {
                 HStack {
                     if let icon, UIImage(named: icon) != nil {
-                        Image(icon).interpolation(.none).resizable().frame(width: 24, height: 24)
+                        Image(icon).interpolation(.none).resizable().frame(width: 16, height: 16)
                             .accessibilityHidden(true)
                     }
                     VStack(alignment: boxed ? .center : .leading, spacing: 2) {
@@ -284,6 +291,13 @@ struct PixelButton: View {
     }
 }
 
+extension PixelButton {
+    fileprivate func press() {
+        MenuMusic.shared.blip(BS_MENU_SELECT)
+        action()
+    }
+}
+
 struct PixelToggle: View {
     let title: String
     var note: String? = nil
@@ -308,7 +322,11 @@ struct PixelSlider: View {
     private var shown: String { text ?? "\(Int((value * 100).rounded()))%" }
 
     private func set(_ new: Double) {
-        value = min(range.upperBound, max(range.lowerBound, (new / step).rounded() * step))
+        let next = min(range.upperBound, max(range.lowerBound, (new / step).rounded() * step))
+        guard abs(next - value) > step / 2 || (next != value && (next == range.lowerBound || next == range.upperBound))
+        else { return }
+        value = next
+        MenuMusic.shared.blip(BS_MENU_MOVE)
     }
 
     private func set(at x: CGFloat, width: CGFloat) {
@@ -361,7 +379,10 @@ struct PixelPicker: View {
     private func step(_ by: Int) {
         guard !options.isEmpty else { return }
         let index = options.firstIndex { $0.value == selection } ?? 0
-        selection = options[(index + by + options.count) % options.count].value
+        let next = options[(index + by + options.count) % options.count].value
+        guard next != selection else { return }
+        selection = next
+        MenuMusic.shared.blip(BS_MENU_MOVE)
     }
 
     private var name: String { options.first { $0.value == selection }?.name ?? "" }

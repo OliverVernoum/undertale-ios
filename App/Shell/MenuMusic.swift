@@ -2,11 +2,12 @@ import AVFAudio
 import Combine
 import UIKit
 
-/// The shop song while menus are open and no game runs.
+/// Menu sound while no game runs: the shop song, and the game's two menu blips. The pause menu stays silent.
 @MainActor
 final class MenuMusic {
     static let shared = MenuMusic()
     static let enabled = "menuMusic"
+    static let soundsEnabled = "menuSounds"
 
     /// Set by the root view: a game screen is up (also while it is still loading).
     var inGame = false { didSet { update() } }
@@ -15,12 +16,33 @@ final class MenuMusic {
     private var interrupted = false
     private var playing: String?
     private var silentMode = false
+    private var sessionActive = false
+    /// The data.win the blips were last read from.
+    private var soundsFrom: String?
     private var fade: Task<Void, Never>?
     private var cancellables: [AnyCancellable] = []
 
-    private var volume: Float {
+    private var volume: Float { Self.level(AppSettings.musicVolume) }
+
+    private static func level(_ key: String) -> Float {
         let defaults = UserDefaults.standard
-        return Float(defaults.double(forKey: AppSettings.masterVolume) * defaults.double(forKey: AppSettings.musicVolume))
+        return Float(defaults.double(forKey: AppSettings.masterVolume) * defaults.double(forKey: key))
+    }
+
+    /// Menus are up, the app is in front and no game runs.
+    private var allowed: Bool { !inGame && appActive && !interrupted && !bs_is_running() }
+
+    private func activateSession() {
+        AudioSession.activate()
+        sessionActive = true
+    }
+
+    /// One blip for one thing the user did. Never call it for a change the app makes itself.
+    func blip(_ sound: BSMenuSound) {
+        guard allowed, UserDefaults.standard.bool(forKey: Self.soundsEnabled) else { return }
+        GL.makeCurrent()
+        if !sessionActive { activateSession() }
+        bs_menu_sound(sound, Self.level(AppSettings.effectsVolume))
     }
 
     private init() {
@@ -53,14 +75,22 @@ final class MenuMusic {
 
     /// Starts, stops or adjusts to match the current state. Safe to call at any time.
     func update() {
-        let path = GameLibrary.gameFolder.appendingPathComponent("mus_shop.ogg").path
-        let wanted = UserDefaults.standard.bool(forKey: Self.enabled) && !inGame && appActive && !interrupted
-            && !bs_is_running() && FileManager.default.fileExists(atPath: path)
-        guard wanted else {
+        guard allowed else {
             stop()
             return
         }
         GL.makeCurrent()
+        let dataWin = GameLibrary.dataWin.path
+        if soundsFrom != dataWin, FileManager.default.fileExists(atPath: dataWin) {
+            stop() // loading closes the device
+            soundsFrom = dataWin
+            _ = bs_menu_sounds_load(dataWin) // silent blips if it fails
+        }
+        let path = GameLibrary.gameFolder.appendingPathComponent("mus_shop.ogg").path
+        guard UserDefaults.standard.bool(forKey: Self.enabled), FileManager.default.fileExists(atPath: path) else {
+            if playing != nil { stop() }
+            return
+        }
         let silent = UserDefaults.standard.bool(forKey: AppSettings.playInSilentMode)
         if silent != silentMode, playing != nil { AudioSession.activate() } // the category changes
         silentMode = silent
@@ -69,7 +99,7 @@ final class MenuMusic {
             return
         }
         stop()
-        AudioSession.activate()
+        activateSession()
         guard bs_menu_music_start(path, 0) else { return }
         playing = path
         fade = Task { [weak self] in
@@ -85,9 +115,10 @@ final class MenuMusic {
     func stop() {
         fade?.cancel()
         fade = nil
-        guard playing != nil else { return }
+        guard playing != nil || sessionActive else { return }
         playing = nil
+        sessionActive = false
         GL.makeCurrent()
-        bs_menu_music_stop()
+        bs_menu_audio_stop()
     }
 }

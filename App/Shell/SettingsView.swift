@@ -10,7 +10,7 @@ enum AppSettings {
 
     static func register() {
         UserDefaults.standard.register(defaults: [masterVolume: 1.0, musicVolume: 1.0, effectsVolume: 1.0,
-                                                  MenuMusic.enabled: true])
+                                                  MenuMusic.enabled: true, MenuMusic.soundsEnabled: true])
     }
 
     /// The GL context must be current.
@@ -35,6 +35,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.integerScale) private var integerScale = false
     @AppStorage(AppSettings.playInSilentMode) private var playInSilentMode = false
     @AppStorage(MenuMusic.enabled) private var menuMusic = true
+    @AppStorage(MenuMusic.soundsEnabled) private var menuSounds = true
     @ObservedObject private var library = GameLibrary.shared
     @State private var pickingFolder = false
     @State private var confirmingRemoval = false
@@ -71,6 +72,7 @@ struct SettingsView: View {
                 PixelSlider(title: "Music", value: $music)
                 PixelSlider(title: "Effects", value: $effects)
                 PixelToggle(title: "Menu music", isOn: $menuMusic)
+                PixelToggle(title: "Menu sounds", isOn: $menuSounds)
                 PixelToggle(title: "Sound in silent mode", isOn: $playInSilentMode)
             }
             PixelBox(header: "Picture", footer: "Sharper, evenly sized pixels, sometimes with a smaller picture.") {

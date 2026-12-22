@@ -143,6 +143,7 @@ final class GameViewController: UIViewController {
         controls.pictureFrame = border ? Self.gameRect(inBorder: gameView.frame) : gameView.frame
         previewPicture.frame = gameView.frame
         pauseMenu?.view.frame = view.bounds
+        pauseButton.alpha = CGFloat(max(0.4, ControlsSettings.load().opacity)) // the art is opaque
         pauseButton.frame = CGRect(x: portrait ? safe.maxX - size - 4 : safe.minX + 2,
                                    y: safe.minY + 2, width: size, height: size)
         loadingLabel.sizeToFit()

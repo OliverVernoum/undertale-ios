@@ -79,3 +79,9 @@ typing, media reset, border live switching, Dojo start/restart/exit, VoiceOver.
 - tree-sitter: 22 files, 0 errors. Layout port: 1216 cases, no overlaps, picture never covered.
 - Not tested: compilation, any rendering (font sizes are guesses), VoiceOver, Dynamic Type, controller navigation,
   whether SwiftUI fires onDisappear as the focus stack expects, menu music, joystick feel.
+
+### Menu sounds (after merging main and art)
+- MenuMusic also loads the two blips once per data.win and plays MOVE/SELECT from the menu components' user actions
+  only; master x effects; "Menu sounds" switch, default on. Silent in the pause menu (engine refuses in a game).
+- Starting a game (Play, Dojo Start) probably cuts its own SELECT blip: the menu device closes at once.
+- UIAppFonts lists PixelType.ttf; art names match. Font sizes follow the 4 pt (3x) / 6 pt (2x) grid before Dynamic Type.

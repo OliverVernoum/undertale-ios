@@ -303,12 +303,14 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
     @objc private func editRequested() { isEditing = true }
 
     @objc private func resetTapped() {
+        MainActor.assumeIsolated { MenuMusic.shared.blip(BS_MENU_SELECT) }
         layouts[layoutKey] = nil
         ControlsSettings.saveLayouts(layouts)
         setNeedsLayout()
     }
 
     @objc private func doneTapped() {
+        MainActor.assumeIsolated { MenuMusic.shared.blip(BS_MENU_SELECT) }
         isEditing = false
         NotificationCenter.default.post(name: Self.layoutDidEndEdit, object: self)
     }

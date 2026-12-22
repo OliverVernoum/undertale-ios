@@ -118,6 +118,7 @@ struct SavesView: View {
                             .overlay(Rectangle().strokeBorder(Color(Theme.orange), lineWidth: 3))
                     }
                     .padding(.leading, 24)
+                    .simultaneousGesture(TapGesture().onEnded { MenuMusic.shared.blip(BS_MENU_SELECT) })
                 }
             }
             PixelBox(header: "Current saves") {
