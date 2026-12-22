@@ -92,6 +92,11 @@ bool bs_probe_mewmew(const char* path);
 // Dog Shrine, when BSExtras.consoleContent is on and the file is present.
 bool bs_mewmew_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, int32_t level);
 
+// Border mod: any data.win whose bg_border_* backgrounds have pictures, stored as "border_mod.win". The PC game has the border code but not
+// the pictures; the mod's are used by NAME, otherwise our own. Only pictures are used, never its code.
+// Returns how many border pictures it holds, 0 if unusable. Safe on garbage files. Works when nothing is running.
+int32_t bs_probe_border_mod(const char* modPath);
+
 #ifdef __cplusplus
 }
 #endif
