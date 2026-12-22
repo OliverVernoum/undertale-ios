@@ -1,0 +1,547 @@
+import SwiftUI
+import UIKit
+
+/// Colours, font and art shared by the menus and touch controls.
+enum Theme {
+    // As in the art.
+    static let orange = UIColor(red: 1, green: 0.55, blue: 0.13, alpha: 1)
+    static let yellow = UIColor(red: 1, green: 0.84, blue: 0.25, alpha: 1)
+    static let red = UIColor(red: 0.94, green: 0.1, blue: 0.22, alpha: 1)
+    static let grey = UIColor(white: 0.75, alpha: 1) // secondary text, readable on black
+
+    private static let fontName = "PixelType"
+    static let hasPixelFont = UIFont(name: fontName, size: 12) != nil
+
+    static func font(_ style: Font.TextStyle) -> Font {
+        guard hasPixelFont else { return .system(style, design: .monospaced) }
+        let size: CGFloat
+        switch style {
+        case .largeTitle: size = 40
+        case .title, .title2: size = 28
+        case .footnote, .caption, .caption2: size = 15
+        default: size = 20
+        }
+        return .custom(fontName, size: size, relativeTo: style)
+    }
+
+    static func uiFont(_ size: CGFloat) -> UIFont {
+        UIFont(name: fontName, size: size) ?? .monospacedSystemFont(ofSize: size, weight: .bold)
+    }
+
+    /// 1 = a heart pixel.
+    static let heartRows = ["0110110", "1111111", "1111111", "1111111", "0111110", "0011100", "0001000"]
+
+    static func heartPath(in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        let pixel = min(rect.width, rect.height) / CGFloat(heartRows.count)
+        let origin = CGPoint(x: rect.midX - pixel * 3.5, y: rect.midY - pixel * 3.5)
+        for (y, row) in heartRows.enumerated() {
+            for (x, cell) in row.enumerated() where cell == "1" {
+                path.addRect(CGRect(x: origin.x + CGFloat(x) * pixel, y: origin.y + CGFloat(y) * pixel,
+                                    width: pixel, height: pixel))
+            }
+        }
+        return path
+    }
+}
+
+/// Asset catalog names (App/Assets). Everything is drawn in code when an image is missing.
+enum Art {
+    static let heart = "cursor_heart"
+    static let dpad = "dpad"
+    static let stickRing = "stick_ring"
+    static func stickKnob(pressed: Bool) -> String { "stick_knob" + (pressed ? "_pressed" : "") }
+    /// Drawn over the d-pad, same size.
+    static func dpadLit(_ direction: String) -> String { "dpad_lit_" + direction }
+    /// "confirm", "cancel", "menu" or "pause".
+    static func button(_ name: String, pressed: Bool) -> String { "button_" + name + (pressed ? "_pressed" : "") }
+}
+
+private struct HeartShape: Shape {
+    func path(in rect: CGRect) -> Path { Path(Theme.heartPath(in: rect)) }
+}
+
+struct Heart: View {
+    var body: some View {
+        Group {
+            if UIImage(named: Art.heart) != nil {
+                Image(Art.heart).interpolation(.none).resizable().scaledToFit()
+            } else {
+                HeartShape().fill(Color(Theme.red))
+            }
+        }
+        .frame(width: 16, height: 16)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: Focus (the heart), driven by touch, controller or keyboard
+
+/// One per screen. The screen on top of the stack receives controller input; with none, the game does.
+@MainActor
+final class MenuFocus: ObservableObject {
+    struct Item {
+        var enabled: Bool
+        var activate: () -> Void
+        var adjust: ((Int) -> Void)?
+    }
+
+    @Published var current: UUID?
+    var items: [UUID: Item] = [:]
+    var frames: [UUID: CGRect] = [:]
+    var back: (() -> Void)?
+
+    private static var stack: [MenuFocus] = []
+
+    func push() {
+        Self.stack.removeAll { $0 === self }
+        Self.stack.append(self)
+        ControllerManager.shared.menuHandler = { command in
+            MainActor.assumeIsolated { Self.stack.last?.handle(command) }
+        }
+    }
+
+    func pop() {
+        Self.stack.removeAll { $0 === self }
+        if Self.stack.isEmpty { ControllerManager.shared.menuHandler = nil }
+    }
+
+    /// The game is running: no menu may be holding the controller.
+    static func clearAll() {
+        stack.removeAll()
+        ControllerManager.shared.menuHandler = nil
+    }
+
+    /// Top to bottom, then left to right.
+    private var order: [UUID] {
+        frames.keys.filter { items[$0]?.enabled == true }.sorted {
+            let a = frames[$0] ?? .zero, b = frames[$1] ?? .zero
+            return abs(a.midY - b.midY) > 4 ? a.midY < b.midY : a.minX < b.minX
+        }
+    }
+
+    /// Puts the heart on the first item if it is not on one.
+    func settle() {
+        let order = self.order
+        if let current, order.contains(current) { return }
+        current = order.first
+    }
+
+    private func handle(_ command: MenuCommand) {
+        if command == .cancel {
+            back?()
+            return
+        }
+        settle()
+        let order = self.order
+        guard let current, let index = order.firstIndex(of: current), let item = items[current] else { return }
+        switch command {
+        case .confirm: item.activate()
+        case .up: self.current = order[max(0, index - 1)]
+        case .down: self.current = order[min(order.count - 1, index + 1)]
+        case .left, .right:
+            let step = command == .left ? -1 : 1
+            if let adjust = item.adjust {
+                adjust(step)
+            } else {
+                self.current = order[min(order.count - 1, max(0, index + step))]
+            }
+        case .cancel: break
+        }
+    }
+}
+
+/// Gives its content a place in the focus order and the heart when chosen.
+struct MenuItem<Content: View>: View {
+    @EnvironmentObject private var focus: MenuFocus
+    @Environment(\.isEnabled) private var enabled
+    @State private var id = UUID()
+    private let activate: () -> Void
+    private let adjust: ((Int) -> Void)?
+    private let content: (Bool) -> Content
+
+    init(activate: @escaping () -> Void, adjust: ((Int) -> Void)? = nil,
+         @ViewBuilder content: @escaping (Bool) -> Content) {
+        self.activate = activate
+        self.adjust = adjust
+        self.content = content
+    }
+
+    var body: some View {
+        let chosen = focus.current == id
+        register()
+        return HStack(spacing: 8) {
+            Heart().opacity(chosen ? 1 : 0)
+            content(chosen)
+        }
+        .id(id)
+        .background(GeometryReader { proxy in
+            Color.clear
+                .onAppear {
+                    register()
+                    focus.frames[id] = proxy.frame(in: .global)
+                    DispatchQueue.main.async { focus.settle() }
+                }
+                .onChange(of: proxy.frame(in: .global)) { _, frame in focus.frames[id] = frame }
+        })
+        .simultaneousGesture(TapGesture().onEnded { focus.current = id })
+        .onDisappear {
+            focus.items[id] = nil
+            focus.frames[id] = nil
+        }
+    }
+
+    /// Not published, so safe to call while the body is evaluated; keeps the closures current.
+    private func register() {
+        focus.items[id] = MenuFocus.Item(enabled: enabled, activate: activate, adjust: adjust)
+    }
+}
+
+// MARK: Components
+
+/// A thick white frame on black.
+struct PixelBox<Content: View>: View {
+    var header: String? = nil
+    var footer: String? = nil
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let header {
+                Text(header).font(Theme.font(.headline)).accessibilityAddTraits(.isHeader)
+            }
+            VStack(alignment: .leading, spacing: 8) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(Color.black)
+                .overlay(Rectangle().strokeBorder(Color.white, lineWidth: 4))
+            if let footer {
+                Text(footer).font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
+            }
+        }
+    }
+}
+
+/// An orange-framed action, or with `boxed` false a plain list row. Yellow when chosen.
+struct PixelButton: View {
+    let title: String
+    var detail: String? = nil
+    var icon: String? = nil
+    var mark: String? = nil
+    var boxed = true
+    var selected = false
+    var spoken: String? = nil
+    let action: () -> Void
+
+    @Environment(\.isEnabled) private var enabled
+
+    // Explicit: the memberwise initializer would be private because of the property above.
+    init(title: String, detail: String? = nil, icon: String? = nil, mark: String? = nil, boxed: Bool = true, selected: Bool = false,
+         spoken: String? = nil, action: @escaping () -> Void) {
+        self.title = title
+        self.detail = detail
+        self.icon = icon
+        self.mark = mark
+        self.boxed = boxed
+        self.selected = selected
+        self.spoken = spoken
+        self.action = action
+    }
+
+    var body: some View {
+        MenuItem(activate: action) { chosen in
+            let colour = Color(chosen || selected ? Theme.yellow : (boxed ? Theme.orange : .white))
+            Button(action: action) {
+                HStack {
+                    if let icon, UIImage(named: icon) != nil {
+                        Image(icon).interpolation(.none).resizable().frame(width: 24, height: 24)
+                            .accessibilityHidden(true)
+                    }
+                    VStack(alignment: boxed ? .center : .leading, spacing: 2) {
+                        Text(title)
+                        if let detail {
+                            Text(detail).font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: boxed ? .center : .leading)
+                    if let mark { Text(mark).font(Theme.font(.footnote)) }
+                }
+                .font(Theme.font(.body))
+                .foregroundStyle(colour)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(minHeight: 44)
+                .overlay {
+                    if boxed { Rectangle().strokeBorder(colour, lineWidth: 3) }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .opacity(enabled ? 1 : 0.45)
+            .accessibilityLabel(spoken ?? [title, detail].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+    }
+}
+
+struct PixelToggle: View {
+    let title: String
+    var note: String? = nil
+    @Binding var isOn: Bool
+
+    var body: some View {
+        PixelButton(title: title, detail: note, mark: isOn ? "[ON]" : "[OFF]", boxed: false,
+                    spoken: "\(title), \(isOn ? "on" : "off")" + (note.map { ". \($0)" } ?? "")) {
+            isOn.toggle()
+        }
+    }
+}
+
+struct PixelSlider: View {
+    let title: String
+    @Binding var value: Double
+    var range: ClosedRange<Double> = 0...1
+    var step = 0.05
+    /// How the value reads; a percentage unless given.
+    var text: String? = nil
+
+    private var shown: String { text ?? "\(Int((value * 100).rounded()))%" }
+
+    private func set(_ new: Double) {
+        value = min(range.upperBound, max(range.lowerBound, (new / step).rounded() * step))
+    }
+
+    var body: some View {
+        MenuItem(activate: {}, adjust: { set(value + Double($0) * step) }) { chosen in
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(title)
+                    Spacer()
+                    Text(shown)
+                }
+                .font(Theme.font(.body))
+                .foregroundStyle(Color(chosen ? Theme.yellow : .white))
+                GeometryReader { proxy in
+                    let part = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
+                    ZStack(alignment: .leading) {
+                        Rectangle().fill(Color(white: 0.25)).frame(height: 12)
+                        Rectangle().fill(Color(chosen ? Theme.yellow : Theme.orange))
+                            .frame(width: proxy.size.width * part, height: 12)
+                    }
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    // A minimum distance leaves vertical swipes to the scroll view.
+                    .gesture(DragGesture(minimumDistance: 8).onChanged { drag in
+                        set(range.lowerBound + drag.location.x / max(1, proxy.size.width)
+                            * (range.upperBound - range.lowerBound))
+                    })
+                    .onTapGesture { point in
+                        set(range.lowerBound + point.x / max(1, proxy.size.width)
+                            * (range.upperBound - range.lowerBound))
+                    }
+                }
+                .frame(height: 44)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(shown)
+        .accessibilityAdjustableAction { direction in
+            set(value + (direction == .increment ? step : -step))
+        }
+    }
+}
+
+/// One choice out of a few, stepped through with the arrows.
+struct PixelPicker: View {
+    let title: String
+    @Binding var selection: Int
+    let options: [(value: Int, name: String)]
+
+    private func step(_ by: Int) {
+        guard !options.isEmpty else { return }
+        let index = options.firstIndex { $0.value == selection } ?? 0
+        selection = options[(index + by + options.count) % options.count].value
+    }
+
+    private var name: String { options.first { $0.value == selection }?.name ?? "" }
+
+    var body: some View {
+        MenuItem(activate: { step(1) }, adjust: step) { chosen in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Theme.font(.body))
+                HStack {
+                    arrow("<", -1)
+                    Text(name).font(Theme.font(.body)).frame(maxWidth: .infinity)
+                        .multilineTextAlignment(.center)
+                    arrow(">", 1)
+                }
+            }
+            .foregroundStyle(Color(chosen ? Theme.yellow : .white))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(name)
+        .accessibilityAdjustableAction { direction in step(direction == .increment ? 1 : -1) }
+    }
+
+    private func arrow(_ symbol: String, _ by: Int) -> some View {
+        Button { step(by) } label: {
+            Text(symbol).font(Theme.font(.title2)).frame(minWidth: 44, minHeight: 44)
+                .overlay(Rectangle().strokeBorder(Color(Theme.orange), lineWidth: 3))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A black screen with a title, a way back and its own heart.
+struct PixelScreen<Content: View>: View {
+    let title: String
+    private let backTitle: String
+    private let back: (() -> Void)?
+    private let background: Color
+    private let content: Content
+
+    @StateObject private var focus = MenuFocus()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    // Explicit, as above.
+    init(title: String, backTitle: String = "Back", back: (() -> Void)? = nil, background: Color = .black,
+         @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.backTitle = backTitle
+        self.back = back
+        self.background = background
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            GeometryReader { area in
+                ScrollView {
+                    VStack(spacing: 16) {
+                        Text(title)
+                            .font(Theme.font(.largeTitle))
+                            .accessibilityAddTraits(.isHeader)
+                        if let back { PixelButton(title: backTitle, action: back) }
+                        content
+                    }
+                    .frame(maxWidth: 420)
+                    .padding(20)
+                    .frame(maxWidth: .infinity, minHeight: area.size.height)
+                }
+            }
+            .onChange(of: focus.current) { _, id in
+                guard let id else { return }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+            }
+        }
+        .foregroundStyle(.white)
+        .background(background.ignoresSafeArea())
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .environmentObject(focus)
+        .onAppear {
+            focus.back = back
+            focus.push()
+        }
+        .onDisappear { focus.pop() }
+    }
+}
+
+// MARK: Dialog
+
+struct DialogChoice {
+    let title: String
+    let action: () -> Void
+    init(_ title: String, action: @escaping () -> Void = {}) {
+        self.title = title
+        self.action = action
+    }
+}
+
+private struct PixelDialog: ViewModifier {
+    @Binding var isPresented: Bool
+    let message: String
+    /// The last one is also what the cancel button does.
+    let choices: [DialogChoice]
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityHidden(isPresented)
+            .overlay {
+                if isPresented {
+                    PixelScreen(title: "", background: Color.black.opacity(0.85)) {
+                        PixelBox {
+                            Text(message).font(Theme.font(.body))
+                            ForEach(choices.indices, id: \.self) { index in
+                                PixelButton(title: choices[index].title) { choose(choices[index]) }
+                            }
+                        }
+                    }
+                    .background(CancelHandler { if let last = choices.last { choose(last) } })
+                    .accessibilityAddTraits(.isModal)
+                }
+            }
+    }
+
+    private func choose(_ choice: DialogChoice) {
+        isPresented = false
+        choice.action()
+    }
+}
+
+/// Lets a dialog answer the controller's cancel button without showing a Back button.
+private struct CancelHandler: View {
+    let action: () -> Void
+    var body: some View {
+        Color.clear.onAppear { MenuFocus.overrideBack(action) }
+    }
+}
+
+extension MenuFocus {
+    /// For the screen on top, once it has appeared.
+    static func overrideBack(_ action: @escaping () -> Void) {
+        DispatchQueue.main.async { stack.last?.back = action }
+    }
+}
+
+extension View {
+    func pixelDialog(isPresented: Binding<Bool>, message: String, choices: [DialogChoice]) -> some View {
+        modifier(PixelDialog(isPresented: isPresented, message: message, choices: choices))
+    }
+}
+
+/// Our own lines, typed out one letter at a time in a dialogue box.
+struct Typewriter: View {
+    private static let lines = [
+        "* The menu waits quietly.",
+        "* You smell fresh save files.",
+        "* A small red heart reports for duty.",
+        "* Somewhere, a kettle is nearly ready.",
+        "* It is a good day to press a button.",
+    ]
+    @State private var line = Self.lines.randomElement() ?? ""
+    @State private var shown = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        PixelBox {
+            // The hidden full line keeps the box from growing while it types.
+            Text(line).hidden().overlay(alignment: .topLeading) {
+                Text(String(line.prefix(shown)))
+            }
+            .font(Theme.font(.body))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(line)
+        .task {
+            if reduceMotion { shown = line.count }
+            while shown < line.count {
+                try? await Task.sleep(nanoseconds: 45_000_000)
+                if Task.isCancelled { return }
+                shown += 1
+            }
+        }
+    }
+}

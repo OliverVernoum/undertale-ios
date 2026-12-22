@@ -7,6 +7,9 @@ struct ControlsSettings: Codable, Equatable {
     var size = 1.0
     var hideWithController = true
     var haptics = true
+    var style = Style.dpad
+
+    enum Style: Int, Codable { case dpad, joystick, floatingJoystick }
 
     static let opacityRange: ClosedRange<Double> = 0.1...1.0
     static let sizeRange: ClosedRange<Double> = 0.6...1.5
@@ -26,6 +29,7 @@ struct ControlsSettings: Codable, Equatable {
         size = ((try? c.decode(Double.self, forKey: .size)) ?? 1.0).clamped(to: Self.sizeRange)
         hideWithController = (try? c.decode(Bool.self, forKey: .hideWithController)) ?? true
         haptics = (try? c.decode(Bool.self, forKey: .haptics)) ?? true
+        style = (try? c.decode(Style.self, forKey: .style)) ?? .dpad
     }
 
     static func load(from defaults: UserDefaults = .standard) -> ControlsSettings {

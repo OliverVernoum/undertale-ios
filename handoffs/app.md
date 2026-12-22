@@ -56,3 +56,26 @@
 ## Not tested
 Compilation and type checking; all device behaviour: frozen layer on rotation, keyboard show/hide and hardware
 typing, media reset, border live switching, Dojo start/restart/exit, VoiceOver.
+
+## Theme round (branch theme): never compiled
+
+### Lead must do
+- Run make_xcodeproj.py after adding: App/Shell/{Theme,MenuMusic,PauseMenu}.swift.
+- Add as app resources (branch art): App/Assets/Assets.xcassets and App/Assets/PixelType.ttf (copied to the bundle
+  root; Info.plist UIAppFonts already lists it). Set ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon.
+
+### Done
+- Theme.swift: PixelBox/Button/Toggle/Slider/Picker/Screen, pixelDialog, Typewriter, heart. All menus, dialogs and the
+  pause menu use them; no Form/List/alerts left. Art and font are used when present, drawn/system font otherwise.
+- Extras: "Mods" switches on top (colour, borders + picker, Mad Mew Mew + look), from pause too. "Mod files" separate.
+- Controller: d-pad/left stick move the heart, left/right adjust, A/B choose/back, options button pauses; keyboard
+  arrows/Z/X too. Touch only: system file pickers, share button, layout editor.
+- Touch controls: art d-pad and buttons; D-pad / Joystick / Floating joystick. Hit areas unchanged.
+- Right stick -> I J K L (73-76), muted during text entry. Checked over this data.win's disassembly (control flow with
+  global.debug = 0): the only live reads are the title screen's L egg and the essay's any-key check.
+- MenuMusic (mus_shop.ogg, fade in). DEBUG: -screen home|extras|settings|controls|dojo|mods|pause.
+
+### Evidence / not tested
+- tree-sitter: 22 files, 0 errors. Layout port: 1216 cases, no overlaps, picture never covered.
+- Not tested: compilation, any rendering (font sizes are guesses), VoiceOver, Dynamic Type, controller navigation,
+  whether SwiftUI fires onDisappear as the focus stack expects, menu music, joystick feel.

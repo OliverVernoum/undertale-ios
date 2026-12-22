@@ -35,6 +35,10 @@
 			<string>ExtendedGamepad</string>
 		</dict>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>PixelType.ttf</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

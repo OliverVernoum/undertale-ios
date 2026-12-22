@@ -1,6 +1,9 @@
 import Foundation
 import GameController
 
+/// What a controller or keyboard says to a menu.
+enum MenuCommand { case up, down, left, right, confirm, cancel }
+
 /// Game controllers and hardware keyboards. All handlers run on the main queue.
 final class ControllerManager: NSObject {
     static let shared = ControllerManager()
@@ -18,6 +21,19 @@ final class ControllerManager: NSObject {
     }
     private static let arrows: Set<GameKey> = [.up, .down, .left, .right]
     private var stickKeys: [ObjectIdentifier: Set<GameKey>] = [:]
+    private var rightKeys: [ObjectIdentifier: Set<GameKey>] = [:]
+    private var lastKeys: [ObjectIdentifier: Set<GameKey>] = [:]
+    /// Held when a menu closed: the game must not see them until they are let go.
+    private var swallowed: [ObjectIdentifier: Set<GameKey>] = [:]
+    private var optionsDown = false
+
+    static let pauseRequested = Notification.Name("ControllerManager.pauseRequested")
+    /// While set, input drives the menus and not the game.
+    var menuHandler: ((MenuCommand) -> Void)?
+
+    private static let menuMap: [GameKey: MenuCommand] = [
+        .up: .up, .down: .down, .left: .left, .right: .right, .confirm: .confirm, .cancel: .cancel,
+    ]
 
     private static let keyboardMap: [GCKeyCode: GameKey] = [
         .upArrow: .up, .downArrow: .down, .leftArrow: .left, .rightArrow: .right,
@@ -77,7 +93,37 @@ final class ControllerManager: NSObject {
         if pad.buttonA.isPressed { keys.insert(.confirm) }
         if pad.buttonB.isPressed { keys.insert(.cancel) }
         if pad.buttonX.isPressed || pad.buttonY.isPressed || pad.buttonMenu.isPressed { keys.insert(.menu) }
+
+        let new = keys.subtracting(lastKeys[id] ?? [])
+        lastKeys[id] = keys
+        let options = pad.buttonOptions?.isPressed ?? false
+        let optionsPressed = options && !optionsDown
+        optionsDown = options
+
+        if let menuHandler {
+            swallowed[id] = keys
+            InputHub.shared.hold([], source: source(for: controller))
+            // The handler may change which menu is on top, so send one command per event.
+            if let command = new.compactMap({ Self.menuMap[$0] }).first { menuHandler(command) }
+            return
+        }
+        if optionsPressed { NotificationCenter.default.post(name: Self.pauseRequested, object: self) }
+        let held = keys.intersection(swallowed[id] ?? [])
+        swallowed[id] = held
+        keys.subtract(held)
+        keys.formUnion(redKeys(pad, id: id))
         InputHub.shared.hold(keys, source: source(for: controller))
+    }
+
+    /// Right stick. Silent while the game takes typed text, where any key press counts.
+    private func redKeys(_ pad: GCExtendedGamepad, id: ObjectIdentifier) -> Set<GameKey> {
+        let stick = DPadSectors.directions(dx: Double(pad.rightThumbstick.xAxis.value),
+                                           dy: -Double(pad.rightThumbstick.yAxis.value),
+                                           deadZone: 0.35, previous: rightKeys[id] ?? [])
+        rightKeys[id] = stick
+        if textEntry { return [] }
+        let map: [GameKey: GameKey] = [.up: .redUp, .left: .redLeft, .down: .redDown, .right: .redRight]
+        return Set(stick.compactMap { map[$0] })
     }
 
     @objc private func controllerConnected(_ note: Notification) {
@@ -89,7 +135,11 @@ final class ControllerManager: NSObject {
     @objc private func controllerDisconnected(_ note: Notification) {
         guard let controller = note.object as? GCController else { return }
         controller.extendedGamepad?.valueChangedHandler = nil
-        stickKeys[ObjectIdentifier(controller)] = nil
+        let id = ObjectIdentifier(controller)
+        stickKeys[id] = nil
+        rightKeys[id] = nil
+        lastKeys[id] = nil
+        swallowed[id] = nil
         InputHub.shared.hold([], source: source(for: controller))
         NotificationCenter.default.post(name: Self.connectionDidChange, object: self)
     }
@@ -103,6 +153,10 @@ final class ControllerManager: NSObject {
             guard let key = Self.keyboardMap[code] else { return }
             // One source per physical key: Z and Enter both holding confirm are counted separately.
             let source = "kb-\(code.rawValue)"
+            if pressed, let handler = self?.menuHandler {
+                if let command = Self.menuMap[key] { handler(command) }
+                return
+            }
             if pressed {
                 if self?.textEntry == true, !Self.arrows.contains(key) { return }
                 InputHub.shared.press(key, source: source)
