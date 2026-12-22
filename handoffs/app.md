@@ -1,0 +1,33 @@
+# app (round 2): ready (never compiled)
+
+## Lead must do
+- Run `python3 tools/make_xcodeproj.py`: new files App/Controls/TouchLayout.swift, App/Shell/{TextEntryView,ExtrasView,DojoView}.swift.
+- The app calls every v2 function in bs_bridge.h, so it links only once the engine side is merged.
+
+## Done
+- Rotate/resize while paused: GameView is `frozen` while stopped; no renderbuffer reallocation, the layer aspect-fits
+  the last frame. No snapshot kept.
+- Media services reset: session is re-activated first, then pause menu; Resume does activate then bs_audio_resume.
+- Touch layout: TouchLayout (pure) shrinks pad/buttons until clear of each other and the picture, down to 96 / 44 pt.
+  Larger sizes also widen the side bars (landscape) or the space below the picture (portrait). Moved controls are not fitted.
+- Text entry: TextEntryView (UIKeyInput), flushed after bs_begin_frame; Return = confirm; GameController keyboard
+  Z/X/C/Shift/Ctrl/Return ignored during entry; picture moves above a docked keyboard; touch controls hide under it.
+- Settings: music/effects sliders, Extras screen (all default off), "Original game". Applied before start and on any change.
+- Border: 16:9 picture in landscape, BS_BORDER_OFF in portrait.
+- Battle Dojo: list by area, boss tag, LV 1-20, spoiler alert until accepted, Restart / Quit to Dojo, fresh
+  tmp/Dojo-<uuid> per start, removed on stop and at launch. Dojo mode never passes the saves folder to the engine.
+
+## Assumptions to check against the engine
+- The game inside a border picture is the centred 2/3 width x 8/9 height (1280x960 in 1920x1080). If the engine draws
+  it elsewhere, change GameViewController.gameRect(inBorder:) and the integer unit (60).
+- Locked-title hints ("Save in Snowdin", "Reach New Home", ...) are guesses at the engine's unlock rules (ExtrasView).
+- bs_release_all_keys is safe with no runner (Restart battle reaches it).
+
+## Evidence
+- tree-sitter-swift parse of App/: "18 files 0 with errors". Syntax only.
+- Python port of TouchLayout + pictureRect, 16 screen shapes, sizes 60-150 % step 5, border and integer scaling on/off:
+  1216 cases, no control-control overlap, no control over the game picture, all inside the safe area. A port, not the Swift.
+
+## Not tested
+Compilation and type checking; all device behaviour: frozen layer on rotation, keyboard show/hide and hardware
+typing, media reset, border live switching, Dojo start/restart/exit, VoiceOver.

@@ -15,7 +15,7 @@ struct UndertaleApp: App {
 
 @MainActor
 final class AppModel: ObservableObject {
-    enum Screen { case home, playing, editingLayout }
+    enum Screen: Equatable { case home, playing, editingLayout, dojo, dojoBattle(DojoRun) }
 
     @Published var screen = Screen.home
     @Published var showSettings = false
@@ -24,6 +24,7 @@ final class AppModel: ObservableObject {
 
     init() {
         AppSettings.register()
+        DojoScratch.removeLeftovers()
         ControllerManager.shared.start()
         assert(GameViewController.pictureRectSelfCheck())
     }
@@ -35,17 +36,17 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if model.screen == .home {
+            switch model.screen {
+            case .home:
                 HomeView(model: model, library: library)
-            } else {
-                GameScreen(editOnly: model.screen == .editingLayout) { errorMessage in
-                    model.screen = .home
-                    library.message = errorMessage
-                }
-                .ignoresSafeArea()
-                .statusBarHidden(true)
-                .persistentSystemOverlays(.hidden)
-                .defersSystemGestures(on: .all)
+            case .dojo:
+                DojoView(start: { model.screen = .dojoBattle($0) }, close: { model.screen = .home })
+            case .playing:
+                game()
+            case .editingLayout:
+                game(editOnly: true)
+            case .dojoBattle(let run):
+                game(dojo: run)
             }
         }
         .sheet(isPresented: $model.showSettings, onDismiss: {
@@ -69,6 +70,18 @@ struct RootView: View {
             }
         }
     }
+
+    private func game(editOnly: Bool = false, dojo: DojoRun? = nil) -> some View {
+        GameScreen(editOnly: editOnly, dojo: dojo) { errorMessage in
+            // A finished or quit practice battle goes back to the list.
+            model.screen = dojo != nil && errorMessage == nil ? .dojo : .home
+            library.message = errorMessage
+        }
+        .ignoresSafeArea()
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
+        .defersSystemGestures(on: .all)
+    }
 }
 
 struct HomeView: View {
@@ -85,6 +98,7 @@ struct HomeView: View {
                     .accessibilityAddTraits(.isHeader)
                 if library.hasGame {
                     button("Play", prominent: true) { model.screen = .playing }
+                    button("Battle Dojo") { model.screen = .dojo }
                     button("Settings") { model.showSettings = true }
                     button("Import / Export saves") { showSaves = true }
                     Button("Re-import game folder") { pickingFolder = true }

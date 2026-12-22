@@ -7,6 +7,16 @@ final class ControllerManager: NSObject {
     static let connectionDidChange = Notification.Name("ControllerManager.connectionDidChange")
 
     private var started = false
+    /// While the game takes typed text, the keyboard's letter keys must not also act as game keys.
+    var textEntry = false {
+        didSet {
+            guard textEntry, !oldValue else { return }
+            for (code, key) in Self.keyboardMap where !Self.arrows.contains(key) {
+                InputHub.shared.release(key, source: "kb-\(code.rawValue)")
+            }
+        }
+    }
+    private static let arrows: Set<GameKey> = [.up, .down, .left, .right]
     private var stickKeys: [ObjectIdentifier: Set<GameKey>] = [:]
 
     private static let keyboardMap: [GCKeyCode: GameKey] = [
@@ -89,11 +99,12 @@ final class ControllerManager: NSObject {
     private func configureKeyboard() {
         guard let keyboard = GCKeyboard.coalesced else { return }
         keyboard.handlerQueue = .main
-        keyboard.keyboardInput?.keyChangedHandler = { _, _, code, pressed in
+        keyboard.keyboardInput?.keyChangedHandler = { [weak self] _, _, code, pressed in
             guard let key = Self.keyboardMap[code] else { return }
             // One source per physical key: Z and Enter both holding confirm are counted separately.
             let source = "kb-\(code.rawValue)"
             if pressed {
+                if self?.textEntry == true, !Self.arrows.contains(key) { return }
                 InputHub.shared.press(key, source: source)
             } else {
                 InputHub.shared.release(key, source: source)

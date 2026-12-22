@@ -22,7 +22,7 @@ enum AudioSession {
     }
 
     /// Calls `pause` for interruptions, unplugged headphones and a media services reset. Resuming from
-    /// the pause menu reactivates the session and restarts the engine's audio.
+    /// the pause menu reactivates the session, then bs_audio_resume restarts (after a reset: rebuilds) audio.
     static func observe(pause: @escaping @MainActor () -> Void) -> [AnyCancellable] {
         let center = NotificationCenter.default
         let interruption = center.publisher(for: AVAudioSession.interruptionNotification)
@@ -35,7 +35,10 @@ enum AudioSession {
                 ($0.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
                     == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
             }
+        // A reset wipes the session's setup, so restore it before anything touches audio again.
         let reset = center.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
+            .receive(on: DispatchQueue.main)
+            .handleEvents(receiveOutput: { _ in MainActor.assumeIsolated { AudioSession.activate() } })
         return [interruption.eraseToAnyPublisher(), unplugged.eraseToAnyPublisher(), reset.eraseToAnyPublisher()]
             .map { publisher in
                 publisher.receive(on: DispatchQueue.main).sink { _ in

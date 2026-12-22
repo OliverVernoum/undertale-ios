@@ -20,11 +20,17 @@ final class GameView: UIView {
     private(set) var pixelWidth: GLint = 0
     private(set) var pixelHeight: GLint = 0
     private var allocatedSize = CGSize.zero
+    /// While true the renderbuffer is not reallocated, so Core Animation keeps showing the last frame,
+    /// scaled to fit the new bounds.
+    var frozen = false {
+        didSet { if !frozen { setNeedsLayout() } }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isOpaque = true
         isUserInteractionEnabled = false
+        layer.contentsGravity = .resizeAspect
         if let eagl = layer as? CAEAGLLayer {
             eagl.isOpaque = true
             eagl.drawableProperties = [
@@ -46,6 +52,7 @@ final class GameView: UIView {
         let size = CGSize(width: bounds.width * contentScaleFactor, height: bounds.height * contentScaleFactor)
         // No GL calls in the background; the controller asks for layout again on return.
         guard framebuffer != 0, size.width >= 1, size.height >= 1, size != allocatedSize,
+              !frozen || allocatedSize == .zero,
               UIApplication.shared.applicationState != .background,
               let context = GL.context, let eagl = layer as? CAEAGLLayer else { return }
         GL.makeCurrent()
