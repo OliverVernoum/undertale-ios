@@ -44,7 +44,9 @@ enum {
     IMG_HEAD, IMG_FACES, IMG_STRIKE, IMG_HP, IMG_BOX, IMG_BOX_UP, IMG_SOUL_BLUE, IMG_SOUL_RED, IMG_BALL, IMG_BALL_BLUE, IMG_BALL_RED, IMG_CAT, IMG_CHOICE_FRAME,
     IMG_CHOICE_SOUL, IMG_SOUL_BROKEN, IMG_SHARD, IMG_GAME_OVER, IMG_COUNT
 };
-static const struct { const char* path; int16_t w, h; } imageFiles[IMG_COUNT] = {
+#define IMG_PICTURE IMG_COUNT // the user's own picture of her
+static const char* const lookFolders[2] = { "res://Sprites/MewMew/Standart/", "res://Sprites/MewMew/Color 1/" };
+static const struct { const char* path; int16_t w, h; } imageFiles[IMG_COUNT] = { // a bare name: from the folder of the look
     [IMG_OVERWORLD] = { "res://Sprites/overworld.png", 640, 480 },
     [IMG_DOLL] = { "res://Sprites/MewMew/World.png", 276, 84 },
     [IMG_DOLL_BROKEN] = { "res://Sprites/MewMew/Broken.png", 276, 84 },
@@ -54,11 +56,11 @@ static const struct { const char* path; int16_t w, h; } imageFiles[IMG_COUNT] = 
     [IMG_DOG] = { "res://Sprites/dog.png", 176, 76 },
     [IMG_FRAME] = { "res://Sprites/Border.png", 14, 14 },
     [IMG_BUBBLE] = { "res://Sprites/dialogue_box.png", 237, 104 },
-    [IMG_IDLE] = { "res://Sprites/MewMew/Standart/Body_IDLE.png", 582, 368 },
-    [IMG_HEADLESS] = { "res://Sprites/MewMew/Standart/Body_headless.png", 198, 144 },
-    [IMG_STAFF] = { "res://Sprites/MewMew/Standart/Staff.png", 258, 206 },
-    [IMG_HEAD] = { "res://Sprites/MewMew/Standart/head.png", 122, 64 },
-    [IMG_FACES] = { "res://Sprites/MewMew/Standart/faces.png", 126, 138 },
+    [IMG_IDLE] = { "Body_IDLE.png", 582, 368 },
+    [IMG_HEADLESS] = { "Body_headless.png", 198, 144 },
+    [IMG_STAFF] = { "Staff.png", 258, 206 },
+    [IMG_HEAD] = { "head.png", 122, 64 },
+    [IMG_FACES] = { "faces.png", 126, 138 },
     [IMG_STRIKE] = { "res://Sprites/Strike.png", 159, 440 },
     [IMG_HP] = { "res://Sprites/HP.png", 23, 16 },
     [IMG_BOX] = { "res://Sprites/battle_border.png", 316, 158 },
@@ -115,7 +117,9 @@ typedef struct {
 
 typedef struct {
     bool on, story;
-    int32_t images[IMG_COUNT]; // surfaces
+    int32_t look; // BSMewSkin, never RANDOM
+    int32_t images[IMG_COUNT + 1]; // surfaces
+    int32_t pictureFrames;
     uint8_t* sounds[SND_COUNT];
     size_t soundSizes[SND_COUNT];
     int32_t voices[SND_COUNT]; // what is playing
@@ -135,7 +139,6 @@ typedef struct {
     char side[2][128]; // the shouts beside the staff
     float sideGlyphs[2];
 
-    int32_t doll;
     bool alert, heart, showDollBroken;
     float heartX, heartY, dollY;
 
@@ -168,7 +171,9 @@ typedef struct {
 
 static Fight g;
 static char* gPackPath = nullptr;
+static char* gPicturePath = nullptr;
 static char* gRecordPath = nullptr;
+static int32_t gSkin = BS_MEW_RANDOM;
 static bool gHavePack = false;
 static int32_t gPracticeLevel = 0; // 0 = this is the story
 static int32_t gBootSteps = 0;
@@ -273,11 +278,18 @@ static float soundSeconds(int32_t sound) { // of a .wav this file's reader made
 
 // ===[ Loading ]===
 
+static const char* imagePath(int32_t image, bool coloured, char* buffer, size_t size) {
+    if (strncmp(imageFiles[image].path, "res://", 6) == 0) return imageFiles[image].path;
+    snprintf(buffer, size, "%s%s", lookFolders[coloured], imageFiles[image].path);
+    return buffer;
+}
+
 static bool probe(const char* path) {
     Pck pck;
     if (!Pck_open(&pck, path)) return false;
     bool ok = true;
-    repeat(IMG_COUNT, i) ok = ok && Pck_has(&pck, imageFiles[i].path);
+    char name[128];
+    repeat(IMG_COUNT, i) ok = ok && Pck_has(&pck, imagePath(i, false, name, sizeof(name))) && Pck_has(&pck, imagePath(i, true, name, sizeof(name)));
     repeat(SND_COUNT, i) ok = ok && Pck_has(&pck, soundFiles[i]);
     repeat(2, i) ok = ok && Pck_has(&pck, textFiles[i]);
     Pck_close(&pck);
@@ -288,12 +300,59 @@ bool bs_probe_mewmew(const char* path) {
     return probe(path);
 }
 
+void bs_set_mewmew_skin(int32_t skin) {
+    gSkin = skin > BS_MEW_RANDOM && BS_MEW_DETAILED >= skin ? skin : BS_MEW_RANDOM;
+}
+
+// Her standing pose at half size, 97x92, alone or five times side by side for the five pictures of the wagging tail. Null if it is anything else.
+#define PICTURE_W 97
+#define PICTURE_H 92
+static uint8_t* readPicture(int32_t* frames) {
+    FILE* file = fopen(gPicturePath, "rb");
+    if (file == nullptr) return nullptr;
+    enum { MAX_SIZE = 1 << 20 };
+    uint8_t* data = malloc(MAX_SIZE);
+    uint8_t* pixels = nullptr;
+    int size = data != nullptr ? (int) fread(data, 1, MAX_SIZE, file) : 0, w, h, channels;
+    fclose(file);
+    if (size > 0 && stbi_info_from_memory(data, size, &w, &h, &channels) && h == PICTURE_H && (w == PICTURE_W || w == 5 * PICTURE_W)) {
+        pixels = stbi_load_from_memory(data, size, &w, &h, &channels, 4);
+        *frames = w / PICTURE_W;
+    }
+    free(data);
+    return pixels;
+}
+
+// Gives the first coloured set the colours of the picture. Skin and gloves are the same colour in it, so the skin needs to be told where it is.
+static void matchPicture(int32_t image, uint8_t* pixels) {
+    static const uint8_t colours[][2][3] = {
+        { { 0xFF, 0x8B, 0x90 }, { 0xFD, 0x8B, 0x91 } }, { { 0xA6, 0x48, 0x4F }, { 0xA4, 0x49, 0x50 } }, { { 0xFF, 0xE2, 0x1F }, { 0xFB, 0xE1, 0x28 } },
+        { { 0x81, 0xA2, 0x5F }, { 0x83, 0x9D, 0x64 } }, { { 0xFF, 0xEA, 0xE9 }, { 0xFE, 0xF7, 0xF7 } },
+    };
+    static const uint8_t skin[3] = { 0xF9, 0xD6, 0x9E };
+    static const struct { int32_t image; int16_t left, top, right, bottom; } faces[] = {
+        { IMG_FACES, 0, 0, 125, 137 }, { IMG_STAFF, 156, 108, 191, 145 }, { IMG_DOLL, 33, 16, 56, 37 }, { IMG_DOLL_BROKEN, 26, 42, 49, 63 },
+    };
+    int32_t w = imageFiles[image].w;
+    repeat(w * imageFiles[image].h, i) {
+        uint8_t* p = pixels + (size_t) i * 4;
+        int32_t x = i % w, y = i / w, colour = -1;
+        repeat(5, c) if (memcmp(p, colours[c][0], 3) == 0) colour = (int32_t) c;
+        if (0 > colour) continue;
+        const uint8_t* wanted = colours[colour][1];
+        repeat(4, f) {
+            if (colour == 4 && faces[f].image == image && x >= faces[f].left && faces[f].right >= x && y >= faces[f].top && faces[f].bottom >= y) wanted = skin;
+        }
+        memcpy(p, wanted, 3);
+    }
+}
+
 static void unload(Runner* runner) {
     repeat(SND_COUNT, i) {
         stopSound(runner, (int32_t) i);
         free(g.sounds[i]);
     }
-    repeat(IMG_COUNT, i) if (g.images[i] > 0) runner->renderer->vtable->surfaceFree(runner->renderer, g.images[i] - 1);
+    repeat(IMG_COUNT + 1, i) if (g.images[i] > 0) runner->renderer->vtable->surfaceFree(runner->renderer, g.images[i] - 1);
     repeat(2, i) free(g.texts[i].data);
     memset(&g, 0, sizeof(g));
 }
@@ -307,16 +366,24 @@ static bool load(Runner* runner) {
     bool ok = true;
     bool filter = renderer->texFilter;
     renderer->texFilter = false;
-    for (int32_t i = 0; IMG_COUNT > i && ok; i++) {
-        int32_t w = imageFiles[i].w, h = imageFiles[i].h;
-        uint8_t* pixels = Pck_image(&pck, imageFiles[i].path, w, h);
+    uint8_t* picture = gSkin == BS_MEW_RANDOM || gSkin == BS_MEW_DETAILED ? readPicture(&g.pictureFrames) : nullptr;
+    g.look = gSkin == BS_MEW_RANDOM ? BS_MEW_WHITE + (int32_t) (rnd() * (picture != nullptr ? 3 : 2)) : gSkin;
+    if (g.look == BS_MEW_DETAILED && picture == nullptr) g.look = BS_MEW_COLOUR_1;
+    for (int32_t i = 0; IMG_COUNT + (g.look == BS_MEW_DETAILED) > i && ok; i++) {
+        char name[128];
+        int32_t w = i == IMG_PICTURE ? g.pictureFrames * PICTURE_W : imageFiles[i].w, h = i == IMG_PICTURE ? PICTURE_H : imageFiles[i].h;
+        uint8_t* pixels = picture;
+        if (i == IMG_PICTURE) picture = nullptr;
+        else pixels = Pck_image(&pck, imagePath(i, g.look != BS_MEW_WHITE, name, sizeof(name)), w, h);
         ok = pixels != nullptr;
         if (!ok) break;
+        if (g.look == BS_MEW_DETAILED && i != IMG_PICTURE) matchPicture(i, pixels);
         g.images[i] = renderer->vtable->createSurface(renderer, w, h) + 1; // 0 = none
         ok = g.images[i] > 0;
         if (ok) renderer->vtable->surfaceUploadPixels(renderer, g.images[i] - 1, w, h, pixels);
         stbi_image_free(pixels);
     }
+    stbi_image_free(picture);
     renderer->texFilter = filter;
     for (int32_t i = 0; SND_COUNT > i && ok; i++) {
         g.sounds[i] = Pck_sound(&pck, soundFiles[i], &g.soundSizes[i]);
@@ -999,14 +1066,26 @@ static void drawSkip(Renderer* r) {
     free(word);
 }
 
+// Her standing pose with its face
+static void drawStanding(Renderer* r, float x, float y, int32_t tail, float headX, float headY, float alpha) {
+    if (g.look == BS_MEW_DETAILED) {
+        r->vtable->drawSurface(r, g.images[IMG_PICTURE] - 1, tail % g.pictureFrames * PICTURE_W, 0, PICTURE_W, PICTURE_H, roundf(x - PICTURE_W), roundf(y - PICTURE_H), 2, 2, 0, 0xFFFFFF, alpha);
+        if (g.face == 7) return; // the face that is drawn in the picture
+    } else {
+        drawFrame(r, IMG_IDLE, 3, 2, tail, x, y, false, 0, alpha);
+    }
+    drawFrame(r, IMG_FACES, 3, 3, g.face, x + headX + 2, y + headY + 9, false, 0, alpha);
+}
+
 static void drawMewMew(Renderer* r) {
     float x = g.bodyX, y = g.bodyY, a = g.bodyAlpha;
     if (g.body == BODY_STAFF) {
         drawFrame(r, IMG_STAFF, 1, 1, 0, x, y, g.mirrored, 0, a);
-    } else {
+    } else if (g.body == BODY_IDLE) {
         float tail = fmodf(g.tailTime, 1.5f); // wags for half a second, rests for one
-        if (g.body == BODY_HEADLESS) drawFrame(r, IMG_HEADLESS, 1, 1, 0, x, y, false, 0, a);
-        else drawFrame(r, IMG_IDLE, 3, 2, tail < 0.5f ? (int32_t) (tail * 10) : 0, x, y, false, 0, a);
+        drawStanding(r, x, y, tail < 0.5f ? (int32_t) (tail * 10) : 0, g.headX, g.headY, a);
+    } else {
+        drawFrame(r, IMG_HEADLESS, 1, 1, 0, x, y, false, 0, a);
         float radians = g.headAngle * (float) M_PI / 180;
         x += g.headX;
         y += g.headY;
@@ -1082,7 +1161,7 @@ static void drawScene(Renderer* r) {
         case SCENE_ENCOUNTER:
             if (g.scene == SCENE_OVERWORLD || !g.heart) {
                 drawPart(r, IMG_OVERWORLD, 0, 0, 640, 480, 0, 0, 1, 1);
-                drawFrame(r, g.showDollBroken ? IMG_DOLL_BROKEN : IMG_DOLL, 3, 1, g.doll, 320, 240 + g.dollY, false, 0, 1);
+                drawFrame(r, g.showDollBroken ? IMG_DOLL_BROKEN : IMG_DOLL, 3, 1, 0, 320, 240 + g.dollY, false, 0, 1);
                 drawFrame(r, IMG_FRISK, 1, 1, 0, 320, 311, false, 0, 1);
                 if (g.alert) drawFrame(r, IMG_ALERT, 1, 1, 0, 321, 268, false, 0, 1);
             } else {
@@ -1102,8 +1181,7 @@ static void drawScene(Renderer* r) {
         }
         case SCENE_TALK:
             drawBubble(r);
-            drawFrame(r, IMG_IDLE, 3, 2, 0, 322, 151, false, 0, 1);
-            drawFrame(r, IMG_FACES, 3, 3, g.face, 308, 100, false, 0, 1);
+            drawStanding(r, 322, 151, 0, -16, -60, 1);
             drawSkip(r);
             break;
         case SCENE_BATTLE:
@@ -1152,7 +1230,6 @@ static bool begin(Runner* runner, bool story) {
     if (!load(runner)) return false;
     g.story = story;
     g.shakeSign = 1;
-    g.doll = (int32_t) (rnd() * 3); // any of the three dresses, as in the port; in the fight she is black and white
     if (story) {
         g.hp = (int32_t) getGlobal(runner, "hp", 20);
         g.maxHp = (int32_t) getGlobal(runner, "maxhp", 20);
@@ -1235,11 +1312,11 @@ static void finish(Runner* runner) {
     RValue_free(&ignored);
 }
 
-// The left part of the back wall, where the game never puts anything
-#define DOOR_X 62
-#define DOOR_Y 38
+// In the lower wall, in the left corner: free and in reach however full the shrine gets (the back wall is not)
+#define DOOR_X 42
+#define DOOR_Y 189
 #define DOOR_W 20
-#define DOOR_H 32
+#define DOOR_H 16
 
 static bool inShrine(Runner* runner) {
     // 199: set when Mettaton EX is beaten
@@ -1251,7 +1328,7 @@ void ExtrasMewmew_drawRoom(Runner* runner, int32_t previousDepth, int32_t depth)
     if (800000 > previousDepth || depth >= 800000 || !inShrine(runner)) return; // in front of the shrine, behind everyone
     Renderer* r = runner->renderer;
     bool open = gResult != RESULT_NONE;
-    drawBar(r, DOOR_X - 2, DOOR_Y - 2, DOOR_W + 4, DOOR_H + 2, 0x202020, 1);
+    drawBar(r, DOOR_X - 2, DOOR_Y, DOOR_W + 4, DOOR_H + 2, 0x606060, 1);
     drawBar(r, DOOR_X, DOOR_Y, DOOR_W / 2, DOOR_H, open ? 0 : 0xF0B030, 1); // blue and red, like the soul
     drawBar(r, DOOR_X + DOOR_W / 2, DOOR_Y, DOOR_W / 2, DOOR_H, open ? 0 : 0x3030F0, 1);
 }
@@ -1260,10 +1337,10 @@ static bool knocks(Runner* runner) {
     const bool* pressed = runner->keyboard->keyPressed;
     if ((!pressed['Z'] && !pressed[VK_ENTER]) || gResult != RESULT_NONE || !inShrine(runner)) return false;
     Instance* player = findInstance(runner, gPlayerObject);
-    if (player == nullptr || getGlobal(runner, "interact", 1) != 0 || getGlobal(runner, "facing", 0) != 2) return false;
+    if (player == nullptr || getGlobal(runner, "interact", 1) != 0 || getGlobal(runner, "facing", -1) != 0) return false; // looks down
     InstanceBBox box = Collision_computeBBox(runner, player);
     float middle = (float) (box.left + box.right) / 2;
-    return box.valid && fabsf(middle - (DOOR_X + DOOR_W / 2.0f)) <= 14 && DOOR_Y + DOOR_H + 20 >= box.top;
+    return box.valid && fabsf(middle - (DOOR_X + DOOR_W / 2.0f)) <= 10 && box.bottom >= DOOR_Y - 14;
 }
 
 static void readKeys(Runner* runner, bool first) {
@@ -1326,6 +1403,8 @@ void ExtrasMewmew_start(Runner* runner, const char* dataWinPath, const char* sav
     int32_t folder = slash != nullptr ? (int32_t) (slash - dataWinPath) + 1 : 0;
     snprintf(path, sizeof(path), "%.*smewmew.pck", folder, dataWinPath);
     gPackPath = safeStrdup(path);
+    snprintf(path, sizeof(path), "%.*smewmew_skin.png", folder, dataWinPath);
+    gPicturePath = safeStrdup(path);
     snprintf(path, sizeof(path), "%s/extras_mewmew.ini", savesPath);
     gRecordPath = safeStrdup(path);
     gHavePack = probe(gPackPath);
@@ -1342,8 +1421,9 @@ void ExtrasMewmew_start(Runner* runner, const char* dataWinPath, const char* sav
 void ExtrasMewmew_stop(Runner* runner) {
     if (g.on) unload(runner);
     free(gPackPath);
+    free(gPicturePath);
     free(gRecordPath);
-    gPackPath = gRecordPath = nullptr;
+    gPackPath = gPicturePath = gRecordPath = nullptr;
     gHavePack = gExit = false;
     gPracticeLevel = gBootSteps = gEscapeSteps = 0;
 }

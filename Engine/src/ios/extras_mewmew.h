@@ -16,6 +16,6 @@ bool ExtrasMewmew_step(Runner* runner);
 bool ExtrasMewmew_draw(Runner* runner, int32_t gameW, int32_t gameH);
 bool ExtrasMewmew_wantsExit(void); // practice over, or Escape held
 
-// Called before each thing in the room is drawn, deepest first (previousDepth starts at INT32_MAX): puts the door on the wall of the Dog Shrine.
+// Called before each thing in the room is drawn, deepest first (previousDepth starts at INT32_MAX): puts the door in the wall of the Dog Shrine.
 void ExtrasMewmew_drawRoom(Runner* runner, int32_t previousDepth, int32_t depth);
 #endif

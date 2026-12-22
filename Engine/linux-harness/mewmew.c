@@ -1,6 +1,7 @@
 // Plays the Mad Mew Mew fight without a person. The data.win and a mewmew.pck must lie side by side in the game folder.
 //   mewmew play  game/ scratch/ out/ LV spare|kill|die|quit [every Nth frame as a picture]   practice fight; the bot plays except for die
 //   mewmew story game/ saves/   out/ LV spare|kill|die       [every Nth frame as a picture]   from the Dog Shrine and back
+//   mewmew looks game/ scratch/ out/ LV -                   every face and pose, one picture each. SKIN=0...3 (BSMewSkin) works for all of these
 //   mewmew fuzz  mewmew.pck scratch/ rounds [other.pck...]   damaged files must be refused or read, never crash; the others must be refused
 #define ExtrasMewmew_start realStart
 #include "../src/ios/extras_mewmew.c"
@@ -22,7 +23,7 @@ void ExtrasMewmew_start(Runner* runner, const char* dataWinPath, const char* sav
 }
 
 static GLuint gFbo;
-static int gFrame, gEvery;
+static int gFrame, gEvery, gW = 640, gH = 480;
 static const char* gOut;
 
 static void initGL(void) {
@@ -38,27 +39,27 @@ static void initGL(void) {
     gFbo = fbos[7];
     glGenRenderbuffers(1, &color);
     glBindRenderbuffer(GL_RENDERBUFFER, color);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, 640, 480);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, gW, gH);
     glBindFramebuffer(GL_FRAMEBUFFER, gFbo);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
     assert(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
 }
 
 static void picture(const char* label) {
-    static unsigned char pixels[640 * 480 * 4];
+    static unsigned char pixels[1920 * 1080 * 4];
     char path[1024];
     snprintf(path, sizeof(path), "%s/%05d_%s.png", gOut, gFrame, label);
     glBindFramebuffer(GL_FRAMEBUFFER, gFbo);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, 640, 480, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    glReadPixels(0, 0, gW, gH, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     stbi_flip_vertically_on_write(1);
-    assert(stbi_write_png(path, 640, 480, 4, pixels, 640 * 4));
+    assert(stbi_write_png(path, gW, gH, 4, pixels, gW * 4));
 }
 
 static void hold(int vk, bool down) { if (gGame->keyboard->keyDown[vk] != down) bs_key(vk, down); }
 
 static BSFrameResult frame(void) {
-    BSFrameResult result = bs_step_and_draw(640, 480, 1.0f / 30);
+    BSFrameResult result = bs_step_and_draw(gW, gH, 1.0f / 30);
     for (GLenum e; (e = glGetError()) != GL_NO_ERROR;) { printf("GL error 0x%x at frame %d\n", e, gFrame); exit(1); }
     char label[40];
     snprintf(label, sizeof(label), "s%d_%s%d", g.scene, g.waveOver || !g.on || g.talk.visible ? "t" : "w", g.cur);
@@ -123,6 +124,16 @@ static BSFrameResult fight(const char* how) {
         } else if (gFrame % 8 == 0) { letGo(); hold('Z', true); }
         else if (gFrame % 8 == 4) { hold('Z', false); hold('X', !getenv("SLOW")); }
         BSFrameResult result = frame();
+        if (getenv("REALTIME")) usleep(33000); // to listen to it; the volumes change on the way
+        if (getenv("REALTIME") && g.on && gFrame == start + 200) {
+            bs_audio_suspend(); puts("suspended"); sleep(1); bs_audio_resume();
+            bs_set_music_volume(0.25f);
+            bs_set_effects_volume(0.5f);
+        }
+        if (getenv("REALTIME") && g.on && gFrame == start + 210) repeat(SND_COUNT, i) repeat(MAX_SOUND_INSTANCES, j) {
+            SoundInstance* inst = &((MaAudioSystem*) gGame->audioSystem)->instances[j];
+            if (inst->active && inst->instanceId == g.voices[i]) printf("%s: volume %.2f, position %d\n", soundFiles[i], ma_sound_get_volume(&inst->maSound), (int) ma_sound_get_time_in_pcm_frames(&inst->maSound));
+        }
         if (g.on) wasOn = true;
         if (g.on && attack && g.cur != lastCur) { lastCur = g.cur; seen[g.cur]++; printf("frame %d: attack at line %d\n", gFrame, g.cur); }
         if (g.on && g.hits != lastHits) { lastHits = g.hits; printf("frame %d: hit %d, %d/%d HP, line %d\n", gFrame, g.hits, g.hp, g.maxHp, g.cur); }
@@ -165,9 +176,8 @@ static int story(const char* how, int level) {
     run(20, 0);
     assert(strcmp(gGame->currentRoom->name, "room_dogshrine") == 0 && (player = findInstance(gGame, gPlayerObject)));
     picture("locked");
-    player->x = 62; // in front of the door
-    player->y = 60;
-    run(10, VK_UP);
+    run(40, VK_LEFT); // on foot, into the corner
+    run(5, VK_DOWN);
     run(4, 'Z');
     assert(!g.on);
     setGlobal(gGame, "plot", 199);
@@ -199,8 +209,9 @@ static int story(const char* how, int level) {
     assert(player && player->x == px && getGlobal(gGame, "gold", -1) == gold && getGlobal(gGame, "xp", -1) == xp);
     run(4, 'Z');
     assert(!g.on); // once per playthrough
-    run(20, VK_DOWN);
-    assert(player->y > 62); // she can walk again
+    float py = player->y;
+    run(10, VK_UP);
+    assert(player->y < py); // walks again
 
     // the save the game writes now
     ptrdiff_t save = shgeti(gGame->vmContext->codeIndexByName, "gml_Script_scr_save");
@@ -217,12 +228,45 @@ static int story(const char* how, int level) {
     return 0;
 }
 
+static void looks(void) {
+    static const char* const poses[] = { "wag1", "wag2", "wag3", "wag4", "dim", "struck", "staff", "mirrored", "flying", "off", "doll", "broken", "talk" };
+    for (int i = 0; 9 + 13 > i; i++) {
+        int pose = i - 9;
+        while (!g.on) { bs_begin_frame(); frame(); }
+        Fight before = g;
+        g.stage = 99; // no script
+        g.scene = pose >= 10 && 11 >= pose ? SCENE_OVERWORLD : pose == 12 ? SCENE_TALK : SCENE_BATTLE;
+        g.talk.visible = false;
+        g.bodyAlpha = pose == 4 ? 0.607843f : 1;
+        g.dim = pose == 4;
+        setBody(pose == 6 || pose == 7 ? BODY_STAFF : pose == 8 || pose == 9 ? BODY_HEADLESS : BODY_IDLE);
+        g.face = 0 > pose ? i : pose >= 8 ? 5 : 0;
+        g.mirrored = pose == 7;
+        g.showDollBroken = pose == 11;
+        g.tailTime = pose >= 0 && 4 > pose ? 0.1f * (pose + 1) + 0.02f : 1;
+        g.strikeTime = pose == 5 ? 0.35f : 0;
+        g.headShown = pose == 8 || pose == 9;
+        g.headX = pose == 8 ? -60 : pose == 9 ? -78 : g.headX;
+        g.headY = pose == 8 ? -110 : pose == 9 ? -84 : g.headY;
+        g.headAngle = pose == 8 ? 40 : 0;
+        bs_begin_frame();
+        g.tailTime -= 2 * DT;
+        frame();
+        char label[40];
+        snprintf(label, sizeof(label), "look%d_%02d_%s", g.look, i, pose >= 0 ? poses[pose] : "face");
+        picture(label);
+        before.time = g.time;
+        g = before;
+    }
+}
+
 // ===[ Fuzzing ]===
 
 static void readAll(const char* path) {
     Pck pck;
     if (!Pck_open(&pck, path)) return;
-    repeat(IMG_COUNT, i) free(Pck_image(&pck, imageFiles[i].path, imageFiles[i].w, imageFiles[i].h));
+    char name[128];
+    repeat(IMG_COUNT * 2, i) free(Pck_image(&pck, imagePath(i / 2, i % 2, name, sizeof(name)), imageFiles[i / 2].w, imageFiles[i / 2].h));
     size_t size;
     repeat(SND_COUNT, i) free(Pck_sound(&pck, soundFiles[i], &size));
     repeat(2, i) {
@@ -245,16 +289,19 @@ static void makeSmall(const char* path) {
     Pck pck;
     assert(Pck_open(&pck, path));
     const char* names[256];
-    char resolved[128][512];
+    static char resolved[256][512];
     uint32_t count = 0, extra = 0;
-    for (int i = 0; IMG_COUNT + SND_COUNT + 2 > i; i++) {
-        const char* name = i < IMG_COUNT ? imageFiles[i].path : i < IMG_COUNT + SND_COUNT ? soundFiles[i - IMG_COUNT] : textFiles[i - IMG_COUNT - SND_COUNT];
+    for (int j = 0; IMG_COUNT * 2 + SND_COUNT + 2 > j; j++) {
+        char buffer[128];
+        int i = j - IMG_COUNT; // the images of the second look come first
+        const char* name = j < IMG_COUNT * 2 ? imagePath(j % IMG_COUNT, i >= 0, buffer, sizeof(buffer)) : i < IMG_COUNT + SND_COUNT ? soundFiles[i - IMG_COUNT] : textFiles[i - IMG_COUNT - SND_COUNT];
+        if (0 > i && strncmp(imageFiles[j].path, "res://", 6) == 0) continue;
         assert(resolve(&pck, name, resolved[extra], 512));
         names[count++] = resolved[extra++];
         if (i >= IMG_COUNT + SND_COUNT) continue;
         snprintf(resolved[extra], 512, "%s.import", name);
         names[count++] = resolved[extra++];
-        assert(extra < 126);
+        assert(extra < 250);
     }
     uint8_t header[88] = "GDPC\1\0\0\0\3\0\0\0\2\0\0\0\2";
     header[84] = (uint8_t) count;
@@ -311,6 +358,25 @@ static int fuzz(int argc, char** argv) {
         accepted += bs_probe_mewmew(path);
         readAll(path);
     }
+    // the user's picture, whole, damaged, and not a picture
+    gPicturePath = path;
+    int32_t frames, usable = 0;
+    size_t size = 0;
+    FILE* f = getenv("PICTURE") ? fopen(getenv("PICTURE"), "rb") : NULL;
+    if (f) { size = fread(copy, 1, 100000, f); fclose(f); }
+    for (int round = 0; f && 3000 > round; round++) {
+        uint8_t* bad = malloc(size);
+        memcpy(bad, copy, size);
+        size_t kept = round % 4 == 1 ? (size_t) rand() % size : size;
+        for (int n = rand() % 6; round > 0 && n >= 0; n--) bad[(size_t) rand() % (rand() % 2 ? 60 : size)] = (uint8_t) rand();
+        writeFile(path, bad, kept);
+        uint8_t* pixels = readPicture(&frames);
+        assert(round > 0 || (pixels && frames == 5));
+        usable += pixels != NULL;
+        free(pixels);
+        free(bad);
+    }
+    if (f) printf("picture: %d of 3000 damaged ones still open\n", usable);
     // an .exe whose trailer lies
     for (int round = 0; 300 > round; round++) {
         uint64_t size = round < 100 ? (uint64_t) round : round < 200 ? UINT64_MAX - (uint64_t) round : 900 + (uint64_t) rand() % 200;
@@ -333,15 +399,21 @@ int main(int argc, char** argv) {
     snprintf(data, sizeof(data), "%s/data.win", argv[2]);
     gOut = argv[4];
     gEvery = argc > 7 ? atoi(argv[7]) : 0;
+    if (getenv("BORDER")) { // BSBorder, practice only
+        gW = 1280;
+        gH = 720;
+        bs_set_extras((BSExtras) { .border = atoi(getenv("BORDER")) });
+    }
     initGL();
+    if (getenv("SKIN")) bs_set_mewmew_skin(atoi(getenv("SKIN")));
     int status = 0;
     if (strcmp(argv[1], "story") == 0) {
         assert(bs_start(data, argv[3], gFbo));
         status = story(argv[6], atoi(argv[5]));
     } else {
         assert(bs_mewmew_start(data, argv[3], gFbo, atoi(argv[5])));
-        BSFrameResult result = fight(argv[6]);
-        assert(result == BS_FRAME_EXIT);
+        if (strcmp(argv[1], "looks") == 0) looks();
+        else assert(fight(argv[6]) == BS_FRAME_EXIT);
         printf("over at frame %d\n", gFrame);
     }
     bs_stop();
