@@ -15,7 +15,7 @@ enum Extras {
         let hasPicture = Mod.mewPicture.isInstalled
         let skin = stored.flatMap { $0 < 0 ? nil : $0 }
             ?? Int(hasPicture ? BS_MEW_DETAILED.rawValue : BS_MEW_RANDOM.rawValue)
-        // Without the picture the engine draws Colour 1 for Detailed.
+        // Without the picture the engine draws the coloured set for Detailed.
         return skin == Int(BS_MEW_DETAILED.rawValue) && !hasPicture ? Int(BS_MEW_COLOUR_1.rawValue) : skin
     }
 
@@ -56,7 +56,7 @@ struct ExtrasView: View {
     private static let borders = ["Off", "Simple", "Sepia", "Dynamic (area)", "True Lab", "Castle", "Fire",
                                   "Water", "Tundra", "Ruins", "Rad"]
     /// In BSMewSkin order.
-    private static let skins = ["Random", "Original (white)", "Colour 1", "Colour 2", "Colour 3", "Detailed"]
+    private static let skins = ["Random", "Original (white)", "Coloured", "Detailed"]
     /// In BSTitle order.
     private static let titles: [(name: String, hint: String)] = [
         ("Original", ""),

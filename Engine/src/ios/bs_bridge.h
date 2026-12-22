@@ -97,9 +97,9 @@ bool bs_mewmew_start(const char* dataWinPath, const char* scratchPath, uint32_t 
 // Returns how many border pictures it holds, 0 if unusable. Safe on garbage files. Works when nothing is running.
 int32_t bs_probe_border_mod(const char* modPath);
 
-// How Mad Mew Mew looks. RANDOM = as the original picks. The colour sets are in mewmew.pck. DETAILED uses the user's own picture
+// How Mad Mew Mew looks. RANDOM = one of the others at each fight. DETAILED uses the user's own picture
 // "mewmew_skin.png" beside data.win for her standing pose and colour set 1, adjusted to it, for all others; without the file it is COLOUR_1.
-typedef enum { BS_MEW_RANDOM = 0, BS_MEW_WHITE, BS_MEW_COLOUR_1, BS_MEW_COLOUR_2, BS_MEW_COLOUR_3, BS_MEW_DETAILED } BSMewSkin;
+typedef enum { BS_MEW_RANDOM = 0, BS_MEW_WHITE, BS_MEW_COLOUR_1, BS_MEW_DETAILED } BSMewSkin;
 void bs_set_mewmew_skin(int32_t skin); // any time; takes effect at the next fight
 
 #ifdef __cplusplus
