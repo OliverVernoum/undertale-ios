@@ -19,6 +19,7 @@
 #include "extras.h"
 #include "extras_console.h"
 #include "extras_borders.h"
+#include "extras_visual.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -190,6 +191,7 @@ bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFrame
     bs_set_master_volume(gMasterVolume);
 
     ExtrasConsole_start(runner);
+    VisualExtras_start(runner, savesPath);
     Runner_initFirstRoom(runner);
     gRunner = runner;
     return true;
@@ -201,6 +203,7 @@ void bs_stop(void) {
     gRunner = nullptr;
     gAudioDevice = nullptr;
     ExtrasConsole_stop();
+    VisualExtras_stop();
 
     // Audio first: its mixer thread reads sound data owned by the data.win
     runner->audioSystem->vtable->destroy(runner->audioSystem);
@@ -246,6 +249,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     ExtrasConsole_beforeStep(runner);
     Runner_step(runner);
     ExtrasConsole_afterStep(runner);
+    VisualExtras_beginFrame(runner);
     // Capped so that a lag spike does not finish an audio fade at once
     runner->audioSystem->vtable->update(runner->audioSystem, deltaSeconds > 0.1f ? 0.1f : deltaSeconds);
 
@@ -285,8 +289,9 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     Runner_drawGUI(runner, widthPx, heightPx, gameW, gameH);
     if (border) runner->appSurfaceAutoDraw = gameAutoDraw;
 
+    if (VisualExtras_dojoFinished(runner)) return BS_FRAME_EXIT;
     // Like the original runner, a frame that queued a room change is not presented
-    bool present = runner->pendingRoom == -1;
+    bool present = runner->pendingRoom == -1 && !VisualExtras_dojoWaiting();
     Runner_handlePendingRoomChange(runner);
     return present ? BS_FRAME_PRESENT : BS_FRAME_SKIP_PRESENT;
 }
