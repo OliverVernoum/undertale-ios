@@ -3,13 +3,14 @@ import UniformTypeIdentifiers
 
 /// Mod files the user supplies. They are only copied next to data.win; the engine reads them there.
 enum Mod: CaseIterable {
-    case colour, mewMew, border
+    case colour, mewMew, border, mewPicture
 
     var fileName: String {
         switch self {
         case .colour: return "colour_mod.win"
         case .mewMew: return "mewmew.pck"
         case .border: return "border_mod.win"
+        case .mewPicture: return "mewmew_skin.png"
         }
     }
     /// Where the engine reads it: in the active game folder.
@@ -49,6 +50,8 @@ final class ModLibrary: ObservableObject {
             if !Extras.hasBorder { defaults.set(Int(BS_BORDER_DYNAMIC.rawValue), forKey: Extras.border) }
         case .mewMew:
             defaults.set(true, forKey: Extras.console)
+        case .mewPicture:
+            break // Extras.skin picks it up while no look has been chosen.
         }
     }
 
@@ -75,6 +78,10 @@ final class ModLibrary: ObservableObject {
                     guard bs_probe_mewmew(file.path) else { throw ShellError("This is not a usable Mad Mew Mew file.") }
                 case .border:
                     guard bs_probe_border_mod(file.path) > 0 else { throw ShellError("This is not a usable border mod.") }
+                case .mewPicture:
+                    let header = try Data(contentsOf: file, options: .mappedIfSafe).prefix(4)
+                    guard header.elementsEqual([0x89, 0x50, 0x4E, 0x47]), UIImage(contentsOfFile: file.path) != nil
+                    else { throw ShellError("This is not a usable PNG picture.") }
                 }
                 // The import screen can be closed and a game started while the file is copying.
                 guard !bs_is_running() else { throw ShellError("A game is running. Quit it and import again.") }
@@ -152,6 +159,10 @@ struct ModsView: View {
             Section {
                 if Mod.mewMew.isInstalled, !GameLibrary.usesBundled { Text("Installed") }
                 buttons(.mewMew, choose: "Choose MMMP.exe or .pck")
+                if !GameLibrary.usesBundled {
+                    if Mod.mewPicture.isInstalled { Text("Picture added") }
+                    buttons(.mewPicture, choose: "Add a picture (PNG)", remove: "Remove picture")
+                }
             } header: {
                 Text("Mad Mew Mew")
             } footer: {
@@ -168,13 +179,13 @@ struct ModsView: View {
         }
         .disabled(running || !hasGame || library.isImporting)
         .navigationTitle("Mods")
-        .fileImporter(isPresented: $showPicker, allowedContentTypes: [.item]) { result in
+        .fileImporter(isPresented: $showPicker, allowedContentTypes: picking == .mewPicture ? [.png] : [.item]) { result in
             if case .success(let url) = result { library.install(picking, from: url) }
         }
     }
 
     @ViewBuilder
-    private func buttons(_ mod: Mod, choose: String) -> some View {
+    private func buttons(_ mod: Mod, choose: String, remove: String = "Remove") -> some View {
         if GameLibrary.usesBundled {
             Text(mod.isInstalled ? "Built in" : "Not included")
         } else {
@@ -183,7 +194,7 @@ struct ModsView: View {
                 showPicker = true
             }
             if mod.isInstalled {
-                Button("Remove", role: .destructive) { library.remove(mod) }
+                Button(remove, role: .destructive) { library.remove(mod) }
             }
         }
     }

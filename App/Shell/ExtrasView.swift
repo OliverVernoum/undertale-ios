@@ -8,6 +8,18 @@ enum Extras {
     static let colored = "extras.coloredSprites"
     static let backgrounds = "extras.battleBackgrounds"
     static let damaged = "extras.damagedSprites"
+    static let mewSkin = "extras.mewSkin"
+
+    /// Until one is chosen: Detailed if the user's picture is there, otherwise Random.
+    static func skin(stored: Int?) -> Int {
+        let hasPicture = Mod.mewPicture.isInstalled
+        let skin = stored.flatMap { $0 < 0 ? nil : $0 }
+            ?? Int(hasPicture ? BS_MEW_DETAILED.rawValue : BS_MEW_RANDOM.rawValue)
+        // Without the picture the engine draws Colour 1 for Detailed.
+        return skin == Int(BS_MEW_DETAILED.rawValue) && !hasPicture ? Int(BS_MEW_COLOUR_1.rawValue) : skin
+    }
+
+    static var currentSkin: Int32 { Int32(skin(stored: UserDefaults.standard.object(forKey: mewSkin) as? Int)) }
 
     static var hasBorder: Bool { UserDefaults.standard.integer(forKey: border) != Int(BS_BORDER_OFF.rawValue) }
 
@@ -26,6 +38,7 @@ enum Extras {
         for key in [border, title, console, colored, backgrounds, damaged] {
             UserDefaults.standard.removeObject(forKey: key)
         }
+        UserDefaults.standard.set(Int(BS_MEW_WHITE.rawValue), forKey: mewSkin)
     }
 }
 
@@ -36,11 +49,14 @@ struct ExtrasView: View {
     @AppStorage(Extras.colored) private var colored = false
     @AppStorage(Extras.backgrounds) private var backgrounds = false
     @AppStorage(Extras.damaged) private var damaged = false
+    @AppStorage(Extras.mewSkin) private var mewSkin = -1 // not chosen yet
     @State private var unlocked: UInt32 = 1
 
     /// In BSBorder order.
     private static let borders = ["Off", "Simple", "Sepia", "Dynamic (area)", "True Lab", "Castle", "Fire",
                                   "Water", "Tundra", "Ruins", "Rad"]
+    /// In BSMewSkin order.
+    private static let skins = ["Random", "Original (white)", "Colour 1", "Colour 2", "Colour 3", "Detailed"]
     /// In BSTitle order.
     private static let titles: [(name: String, hint: String)] = [
         ("Original", ""),
@@ -75,6 +91,21 @@ struct ExtrasView: View {
                 Toggle("Colored sprites", isOn: $colored)
                 Toggle("Battle backgrounds", isOn: $backgrounds)
                 Toggle("Damaged sprites", isOn: $damaged)
+            }
+            if Mod.mewMew.isInstalled {
+                Section {
+                    Picker("Mad Mew Mew look", selection: Binding(
+                        get: { Extras.skin(stored: mewSkin) },
+                        set: { mewSkin = $0 }
+                    )) {
+                        // Detailed is last, and needs the picture.
+                        ForEach(0..<(Self.skins.count - (Mod.mewPicture.isInstalled ? 0 : 1)), id: \.self) {
+                            Text(Self.skins[$0]).tag($0)
+                        }
+                    }
+                } footer: {
+                    Text("Takes effect at the next fight.")
+                }
             }
             Section {
                 Button("Original game") { Extras.reset() }

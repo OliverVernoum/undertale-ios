@@ -37,6 +37,11 @@
 - An imported game does not see the built-in mods (they are never copied); mods must be imported for it.
 - Not tested: a real bundle with these files, the Settings import flow.
 
+## Mad Mew Mew look
+- Extras picker, shown when mewmew.pck is in the active folder; Detailed only with mewmew_skin.png. Default Detailed
+  with the picture, else Random; "Original game" stores Original (white). bs_set_mewmew_skin goes with bs_set_extras.
+- Imported folders: Mods can add/remove the PNG; kept across re-import. Not tested on device.
+
 ## Assumptions to check against the engine
 - The game inside a border picture is the centred 2/3 width x 8/9 height (1280x960 in 1920x1080). If the engine draws
   it elsewhere, change GameViewController.gameRect(inBorder:) and the integer unit (60).

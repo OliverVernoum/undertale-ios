@@ -131,6 +131,7 @@ final class GameViewController: UIViewController {
         GL.makeCurrent()
         let safe = view.safeAreaLayoutGuide.layoutFrame
         bs_set_extras(Extras.current(portrait: safe.height > safe.width))
+        bs_set_mewmew_skin(Extras.currentSkin)
     }
 
     /// Exact 4:3 (16:9 with a border), so the engine's own letterboxing has nothing to do. Portrait: at the
