@@ -540,7 +540,7 @@ static const Palette PALETTES[] = {
     { "obj_asgoreb_body", "feet", 0xFFF6E4, 0xFFF6E4, 0, 100 },
     { "obj_asgoreb_body", nullptr, 0xF4D070, 0xC89C48, 10, 90 },
     { "obj_asgorespear", nullptr, 0xF4D070, 0xF0D8A0, 10, 90 },
-    { "obj_sansb_body", "face", 0xFFFFFF, 0xFFFFFF, 0, 100 }, { "obj_sansb_body", "strike", 0, NO_TINT }, { "obj_sansb_body", "legs", 0xE8E8F0, 0xF0A8C0, 60, 90 },
+    { "obj_sansb_body", "face", 0xFFFFFF, 0xFFFFFF, 0, 100 }, { "obj_sansb_body", "blueeye", 0, NO_TINT }, { "obj_sansb_body", "strike", 0, NO_TINT }, { "obj_sansb_body", "legs", 0xE8E8F0, 0xF0A8C0, 60, 90 },
     { "obj_sansb_body", nullptr, 0x78B0F0, 0x5890D8, 10, 90 },
     { "obj_asriel_body", "head", 0xFFFCF0, 0xFFFCF0, 0, 100 }, { "obj_asriel_body", "locket", 0xF4D070, 0xF4D070, 0, 100 }, { "obj_asriel_body", "feet", 0xFFFCF0, 0xFFFCF0, 0, 100 },
     { "obj_asriel_body", nullptr, 0xB098F0, 0x8868D0, 10, 90 },
@@ -557,6 +557,7 @@ static const char* const NO_WEAR[] = {
 typedef struct { uint32_t ids[5]; int32_t stage; } WearSlot;
 static WearSlot gWear[3];
 static uint32_t gTpagCount;    // sprites made at runtime get higher numbers and are left alone
+static struct { char* key; bool value; }* gPackObjects; // enemies the colour mod has painted: what it left white in them is meant to be white
 static int32_t* gTpagSprite;   // tpag -> sprite index, -1 = none
 static int8_t* gTpagGrey;      // tpag -> 0 unknown, 1 line art, 2 coloured
 static bool* gTpagCleared;     // clearSurround has looked at it
@@ -711,7 +712,8 @@ static bool drawStyled(Part p) {
     const Palette* palette = nullptr;
     bool covered = gTpagSprite[p.tpag] >= 0 && ExtrasPack_covers(gTpagSprite[p.tpag]); // has a replacement picture: no tint, but wear
     if (gBackdrop && !gTpagCleared[p.tpag] && (gNow.dust || findPalette(gNow.object, p.tpag) != nullptr)) clearSurround(p.tpag);
-    if (gExtras.coloredSprites && !covered && isLineArt(p.tpag)) {
+    if (covered) shput(gPackObjects, (char*) gNow.object, true);
+    if (gExtras.coloredSprites && !covered && 0 > shgeti(gPackObjects, (char*) gNow.object) && isLineArt(p.tpag)) {
         if (gNow.dust) {
             int16_t known = gTpagPalette[p.tpag] != 0 ? gTpagPalette[p.tpag] : gLastDust;
             if (gTpagPalette[p.tpag] != 0) gLastDust = known;
@@ -1025,6 +1027,7 @@ void VisualExtras_start(Runner* runner, const char* savesPath) {
 void VisualExtras_stop(void) {
     if (gRun == nullptr) return;
     gRun->renderer->vtable = gReal;
+    shfree(gPackObjects);
     free(gTpagSprite); free(gTpagGrey); free(gTpagCleared); free(gTpagPalette); free(gSavesPath);
     gTpagSprite = nullptr; gTpagGrey = nullptr; gTpagCleared = nullptr; gTpagPalette = nullptr; gSavesPath = nullptr;
     shfree(gGlobals);
