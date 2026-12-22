@@ -49,6 +49,7 @@ struct SettingsView: View {
             ControlsSettingsView()
             Section {
                 NavigationLink("Extras") { ExtrasView() }
+                NavigationLink("Mods") { ModsView() }
             }
         }
         .navigationTitle("Settings")

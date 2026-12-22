@@ -1,7 +1,7 @@
-# app (round 2): ready (never compiled)
+# app (rounds 2-3): ready (never compiled)
 
 ## Lead must do
-- Run `python3 tools/make_xcodeproj.py`: new files App/Controls/TouchLayout.swift, App/Shell/{TextEntryView,ExtrasView,DojoView}.swift.
+- Run `python3 tools/make_xcodeproj.py`: new files App/Controls/TouchLayout.swift, App/Shell/{TextEntryView,ExtrasView,DojoView,ModsView}.swift.
 - The app calls every v2 function in bs_bridge.h, so it links only once the engine side is merged.
 
 ## Done
@@ -16,6 +16,15 @@
 - Border: 16:9 picture in landscape, BS_BORDER_OFF in portrait.
 - Battle Dojo: list by area, boss tag, LV 1-20, spoiler alert until accepted, Restart / Quit to Dojo, fresh
   tmp/Dojo-<uuid> per start, removed on stop and at launch. Dojo mode never passes the saves folder to the engine.
+
+## Round 3: mods
+- Settings > Mods (App/Shell/ModsView.swift). Copy to staging off main, probe the copy, atomic install as
+  Game/colour_mod.win or Game/mewmew.pck; staging removed on success and failure; full disk has its own message.
+- Game re-import copies installed mods into the new folder before the swap.
+- Disabled while a game runs. Colour import turns Colored sprites on. The sprite count is cached at import.
+- Dojo shows Mad Mew Mew when mewmew.pck exists (battle -1, bs_mewmew_start).
+- Probes run on the main thread (bridge contract), so a slow probe would stall the UI.
+- Not tested: compilation, picking .exe/.pck in Files, probes with real mods, low disk space, re-import keeping mods.
 
 ## Assumptions to check against the engine
 - The game inside a border picture is the centred 2/3 width x 8/9 height (1280x960 in 1920x1080). If the engine draws

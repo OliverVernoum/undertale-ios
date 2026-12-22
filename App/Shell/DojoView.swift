@@ -2,6 +2,9 @@ import SwiftUI
 
 /// One practice battle and the LV to fight it at.
 struct DojoRun: Equatable {
+    /// Not an index into the engine's list: this fight has its own start call.
+    static let mewMew: Int32 = -1
+
     let battle: Int32
     let level: Int32
 }
@@ -62,6 +65,11 @@ struct DojoView: View {
                     Section {
                         Stepper("LV \(level)", value: $level, in: 1...20)
                     }
+                    if Mod.mewMew.isInstalled {
+                        Section("Mod") {
+                            row(Battle(id: Int(DojoRun.mewMew), name: "Mad Mew Mew", area: "Mod", boss: true))
+                        }
+                    }
                     ForEach(areas) { area in
                         Section(area.id) {
                             ForEach(area.battles) { row($0) }
@@ -76,7 +84,7 @@ struct DojoView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") { start(DojoRun(battle: Int32(selected), level: Int32(level))) }
-                        .disabled(!accepted || !areas.contains { $0.battles.contains { $0.id == selected } })
+                        .disabled(!accepted || !canStart)
                 }
             }
         }
@@ -90,6 +98,11 @@ struct DojoView: View {
         } message: {
             Text("The battle list names bosses from the whole game.")
         }
+    }
+
+    private var canStart: Bool {
+        if selected == Int(DojoRun.mewMew) { return Mod.mewMew.isInstalled }
+        return areas.contains { $0.battles.contains { $0.id == selected } }
     }
 
     private func row(_ battle: Battle) -> some View {

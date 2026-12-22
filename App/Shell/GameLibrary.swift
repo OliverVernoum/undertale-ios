@@ -44,6 +44,14 @@ func installFolder(_ staged: URL, at target: URL) throws {
     }
 }
 
+/// A full disk is the likely failure with large files, so say it plainly.
+func importFailureReason(_ error: Error) -> String {
+    let underlying = (error as NSError).userInfo[NSUnderlyingErrorKey] as? NSError
+    let full = (error as? CocoaError)?.code == .fileWriteOutOfSpace
+        || (underlying?.domain == NSPOSIXErrorDomain && underlying?.code == Int(ENOSPC))
+    return full ? "Not enough free space on this device. Free some space and try again." : error.localizedDescription
+}
+
 /// A fresh empty folder on the same volume as `target`.
 func makeStagingFolder(for target: URL) throws -> URL {
     let fm = FileManager.default
@@ -78,6 +86,10 @@ final class GameLibrary: ObservableObject {
                 defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
                 try validate(staged.appendingPathComponent("data.win"))
                 try excludeFromBackup(staged)
+                // The user's mods live in the folder about to be replaced. On APFS these copies take no space.
+                for mod in Mod.allCases where mod.isInstalled {
+                    try FileManager.default.copyItem(at: mod.url, to: staged.appendingPathComponent(mod.fileName))
+                }
                 try installFolder(staged, at: Self.gameFolder)
                 try excludeFromBackup(Self.gameFolder)
                 hasGame = true
@@ -86,7 +98,7 @@ final class GameLibrary: ObservableObject {
                     ? "Game imported, but only \(oggCount) music files were found, so music will be missing. Re-import the complete game folder to fix this."
                     : "Game imported with \(oggCount) music and sound files."
             } catch {
-                message = "Import failed: \(error.localizedDescription)"
+                message = "Import failed: \(importFailureReason(error))"
             }
         }
     }
