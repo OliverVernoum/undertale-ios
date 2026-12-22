@@ -2,6 +2,8 @@
 #include "extras_pack.h"
 
 #include <fcntl.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,6 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "gl/gl_renderer.h"
 #include "image/image_decoder.h"
 #include "log.h"
 #include "stb_ds.h"
@@ -18,14 +21,14 @@
 
 #define MAX_PAGES 1024
 #define MAX_PAGE_SIDE 4096
-#define MAX_SPRITES 65536
+#define MAX_ENTRIES 65536
 #define MAX_NAME 128
 
 typedef struct { uint32_t offset, size; int32_t w, h; } Page; // size 0 = unusable
 typedef struct {
     const uint8_t* data;
     size_t size;
-    uint32_t sprt, txtr;
+    uint32_t sprt, bgnd, txtr;
     uint32_t pageCount;
     Page* pages;
 } Wad;
@@ -46,6 +49,7 @@ static uint32_t listCount(const Wad* wad, uint32_t offset) {
     uint32_t count = u32(wad, offset);
     return offset != 0 && inside(wad, (uint64_t) offset + 4, (uint64_t) count * 4) ? count : 0;
 }
+static uint32_t chunkCount(const Wad* wad, uint32_t chunk) { uint32_t count = listCount(wad, chunk); return count > MAX_ENTRIES ? 0 : count; }
 static uint32_t listItem(const Wad* wad, uint32_t offset, uint32_t i) { return u32(wad, (uint64_t) offset + 4 + (uint64_t) i * 4); }
 
 static Page readPage(const Wad* wad, uint32_t offset) {
@@ -86,14 +90,15 @@ static bool openWad(Wad* wad, const char* path, struct stat* st) {
             if (!inside(wad, at + 8, length)) break;
             if (memcmp(id, "GEN8", 4) == 0) gen8 = (uint32_t) at + 8;
             if (memcmp(id, "SPRT", 4) == 0) wad->sprt = (uint32_t) at + 8;
+            if (memcmp(id, "BGND", 4) == 0) wad->bgnd = (uint32_t) at + 8;
             if (memcmp(id, "TXTR", 4) == 0) wad->txtr = (uint32_t) at + 8;
             at += 8 + length;
         }
     }
     uint32_t version = gen8 != 0 && inside(wad, gen8, 2) ? wad->data[gen8 + 1] : 0;
-    // 14 to 16 (GameMaker Studio 1) share these layouts, and every Undertale is one of them
-    if (version >= 14 && 16 >= version) wad->pageCount = listCount(wad, wad->txtr);
-    if (wad->pageCount == 0 || wad->pageCount > MAX_PAGES || listCount(wad, wad->sprt) == 0 || listCount(wad, wad->sprt) > MAX_SPRITES) { closeWad(wad); return false; }
+    // 14 to 16 (GameMaker Studio 1, every Undertale on PC) share these layouts. In 17 the backgrounds still do, its sprites all count as special.
+    if (version >= 14 && 17 >= version) wad->pageCount = listCount(wad, wad->txtr);
+    if (wad->pageCount == 0 || wad->pageCount > MAX_PAGES) { closeWad(wad); return false; }
     wad->pages = safeCalloc(wad->pageCount, sizeof(Page));
     repeat(wad->pageCount, i) {
         uint32_t entry = listItem(wad, wad->txtr, i);
@@ -102,25 +107,50 @@ static bool openWad(Wad* wad, const char* path, struct stat* st) {
     return true;
 }
 
+static const char* readName(const Wad* wad, uint32_t entry) {
+    uint32_t name = u32(wad, entry);
+    return name != 0 && inside(wad, name, MAX_NAME) && memchr(wad->data + name, 0, MAX_NAME) != nullptr ? (const char*) wad->data + name : nullptr;
+}
+
 static bool readSprite(const Wad* wad, uint32_t offset, SpriteInfo* out) {
     if (offset == 0 || !inside(wad, offset, 60)) return false;
-    uint32_t name = u32(wad, offset);
-    if (name == 0 || !inside(wad, name, MAX_NAME) || memchr(wad->data + name, 0, MAX_NAME) == nullptr) return false;
+    const char* name = readName(wad, offset);
+    if (name == nullptr) return false;
     // A special sprite (Spine, vector) has -1 here, which listCount turns into 0
-    *out = (SpriteInfo) { (const char*) wad->data + name, (int32_t) u32(wad, (uint64_t) offset + 4), (int32_t) u32(wad, (uint64_t) offset + 8), listCount(wad, offset + 56), offset + 56 };
+    *out = (SpriteInfo) { name, (int32_t) u32(wad, (uint64_t) offset + 4), (int32_t) u32(wad, (uint64_t) offset + 8), listCount(wad, offset + 56), offset + 56 };
     return out->frames > 0 && out->w > 0 && out->h > 0 && MAX_PAGE_SIDE >= out->w && MAX_PAGE_SIDE >= out->h;
 }
 
-static bool readFrame(const Wad* wad, const SpriteInfo* sprite, uint32_t index, Frame* out) {
-    uint64_t at = listItem(wad, sprite->list, index);
+static bool readPicture(const Wad* wad, uint64_t at, int32_t fullW, int32_t fullH, Frame* out) {
     if (at == 0 || !inside(wad, at, 22)) return false;
     int32_t v[11];
     repeat(11, i) v[i] = (int32_t) u16(wad, at + i * 2);
     *out = (Frame) { v[0], v[1], v[2], v[3], v[4], v[5], v[10] };
-    if (v[2] != v[6] || v[3] != v[7] || v[8] != sprite->w || v[9] != sprite->h) return false; // stored scaled, see frameHidden
+    if (v[2] != v[6] || v[3] != v[7] || v[8] != fullW || v[9] != fullH) return false; // stored scaled, see frameHidden
     if (out->page >= (int32_t) wad->pageCount) return false;
     const Page* page = &wad->pages[out->page];
-    return page->size != 0 && page->w >= v[0] + v[2] && page->h >= v[1] + v[3] && sprite->w >= v[4] + v[2] && sprite->h >= v[5] + v[3];
+    return page->size != 0 && v[2] > 0 && v[3] > 0 && page->w >= v[0] + v[2] && page->h >= v[1] + v[3] && fullW >= v[4] + v[2] && fullH >= v[5] + v[3];
+}
+
+static bool readFrame(const Wad* wad, const SpriteInfo* sprite, uint32_t index, Frame* out) {
+    return readPicture(wad, listItem(wad, sprite->list, index), sprite->w, sprite->h, out);
+}
+
+// null if there is no such entry or it has no picture
+static const char* readBackground(const Wad* wad, uint32_t entry, Frame* out, int32_t* w, int32_t* h) {
+    const char* name = entry != 0 ? readName(wad, entry) : nullptr;
+    uint64_t picture = u32(wad, (uint64_t) entry + 16);
+    *w = (int32_t) u16(wad, picture + 16);
+    *h = (int32_t) u16(wad, picture + 18);
+    return name != nullptr && readPicture(wad, picture, *w, *h, out) ? name : nullptr;
+}
+
+static uint8_t* decode(const Wad* wad, int32_t page) {
+    const Page* source = &wad->pages[page];
+    int w = 0, h = 0;
+    uint8_t* pixels = ImageDecoder_decodeToRgba(wad->data + source->offset, source->size, false, &w, &h);
+    if (pixels != nullptr && (w != source->w || h != source->h)) { free(pixels); pixels = nullptr; }
+    return pixels;
 }
 
 // Undertale 1.08 shrinks the first picture of a dozen monsters to one pixel, because their moving parts are drawn on top of it.
@@ -242,9 +272,7 @@ static const uint8_t* decodePage(Decoded** cache, const Wad* wad, int32_t page) 
         free((*cache)[0].pixels);
         arrdel(*cache, 0);
     }
-    int w = 0, h = 0;
-    uint8_t* pixels = ImageDecoder_decodeToRgba(wad->data + source->offset, source->size, false, &w, &h);
-    if (pixels != nullptr && (w != source->w || h != source->h)) { free(pixels); pixels = nullptr; }
+    uint8_t* pixels = decode(wad, page);
     arrput(*cache, ((Decoded) { wad, page, pixels, pixels != nullptr ? bytes : 0 }));
     return pixels;
 }
@@ -285,14 +313,14 @@ static void judgeAll(const Wad* game, const Wad* mod, Pair* pairs) {
 // Sprites with the same name, size and number of frames in both files
 static Pair* pairSprites(const Wad* game, const Wad* mod) {
     struct { char* key; uint32_t value; }* byName = nullptr;
-    uint32_t count = listCount(mod, mod->sprt);
+    uint32_t count = chunkCount(mod, mod->sprt);
     repeat(count, i) {
         SpriteInfo sprite;
         uint32_t offset = listItem(mod, mod->sprt, i);
         if (readSprite(mod, offset, &sprite)) shput(byName, (char*) sprite.name, offset);
     }
     Pair* pairs = nullptr;
-    count = listCount(game, game->sprt);
+    count = chunkCount(game, game->sprt);
     repeat(count, i) {
         Pair pair = { .index = (int32_t) i };
         if (!readSprite(game, listItem(game, game->sprt, i), &pair.game)) continue;
@@ -304,7 +332,7 @@ static Pair* pairSprites(const Wad* game, const Wad* mod) {
     return pairs;
 }
 
-// The verdicts are kept in a text file beside the mod: a line that names both files and the rules, then one 0 or 1 per pair.
+// The verdicts are kept in a text file in the temporary folder: a line that names both files and the rules, then one 0 or 1 per pair.
 #define RULES_VERSION 2
 
 static bool loadVerdicts(const char* path, const char* key, Pair* pairs) {
@@ -324,7 +352,7 @@ static void saveVerdicts(const char* path, const char* key, const Pair* pairs) {
     char temporary[1100];
     if ((size_t) snprintf(temporary, sizeof(temporary), "%s.tmp", path) >= sizeof(temporary)) return;
     FILE* file = fopen(temporary, "wb");
-    if (file == nullptr) return; // a read-only folder only costs time
+    if (file == nullptr) return; // without the file the next start only takes a second longer
     bool good = fputs(key, file) >= 0;
     repeat(arrlen(pairs), i) good = good && fputc(pairs[i].take ? '1' : '0', file) != EOF;
     good = fclose(file) == 0 && good;
@@ -340,7 +368,8 @@ static Pair* choose(const char* dataWinPath, const char* modPath, Wad* game, Wad
     Pair* pairs = pairSprites(game, mod);
     char path[1024], key[160];
     snprintf(key, sizeof(key), "colours %d %lld %lld %lld %lld\n", RULES_VERSION, (long long) gameStat.st_size, (long long) gameStat.st_mtime, (long long) modStat.st_size, (long long) modStat.st_mtime);
-    bool named = sizeof(path) > (size_t) snprintf(path, sizeof(path), "%s.list", modPath);
+    const char* folder = getenv("TMPDIR"); // not beside the mod: that may be the read-only app bundle
+    bool named = sizeof(path) > (size_t) snprintf(path, sizeof(path), "%s/colour_mod.list", folder != nullptr && folder[0] != 0 ? folder : "/tmp");
     if (arrlen(pairs) > 0 && (!named || !loadVerdicts(path, key, pairs))) {
         judgeAll(game, mod, pairs);
         if (named) saveVerdicts(path, key, pairs);
@@ -376,11 +405,27 @@ static void show(bool coloured) {
     gShown = coloured;
 }
 
-void ExtrasPack_start(DataWin* dataWin, const char* dataWinPath) {
-    const char* slash = strrchr(dataWinPath, '/');
-    char modPath[1024];
-    int folder = slash != nullptr ? (int) (slash - dataWinPath) + 1 : 0;
-    if ((size_t) snprintf(modPath, sizeof(modPath), "%.*scolour_mod.win", folder, dataWinPath) >= sizeof(modPath)) return;
+static void appendPictures(DataWin* dataWin, TexturePageItem* items, Texture* textures) {
+    if (arrlen(items) == 0) return;
+    uint32_t itemCount = (uint32_t) arrlen(items), textureCount = (uint32_t) arrlen(textures);
+    dataWin->tpag.items = safeRealloc(dataWin->tpag.items, (dataWin->tpag.count + itemCount) * sizeof(TexturePageItem));
+    memcpy(dataWin->tpag.items + dataWin->tpag.count, items, itemCount * sizeof(TexturePageItem));
+    dataWin->tpag.count += itemCount;
+    dataWin->txtr.textures = safeRealloc(dataWin->txtr.textures, (dataWin->txtr.count + textureCount) * sizeof(Texture));
+    memcpy(dataWin->txtr.textures + dataWin->txtr.count, textures, textureCount * sizeof(Texture));
+    dataWin->txtr.count += textureCount;
+}
+
+static TexturePageItem pageItem(const Frame* frame, int32_t w, int32_t h, int32_t page) {
+    return (TexturePageItem) {
+        .present = true, .texturePageId = (int16_t) page,
+        .sourceX = (uint16_t) frame->srcX, .sourceY = (uint16_t) frame->srcY, .sourceWidth = (uint16_t) frame->w, .sourceHeight = (uint16_t) frame->h,
+        .targetX = (uint16_t) frame->x, .targetY = (uint16_t) frame->y, .targetWidth = (uint16_t) frame->w, .targetHeight = (uint16_t) frame->h,
+        .boundingWidth = (uint16_t) w, .boundingHeight = (uint16_t) h,
+    };
+}
+
+static void startColours(DataWin* dataWin, const char* dataWinPath, const char* modPath) {
 
     Wad game;
     Pair* pairs = choose(dataWinPath, modPath, &game, &gMod);
@@ -416,29 +461,15 @@ void ExtrasPack_start(DataWin* dataWin, const char* dataWinPath) {
                 arrput(textures, texture);
             }
             swap.coloured[f] = (int32_t) (gFirstTpag + (uint32_t) arrlen(items));
-            TexturePageItem item = {
-                .present = true, .texturePageId = (int16_t) pageIds[frame.page],
-                .sourceX = (uint16_t) frame.srcX, .sourceY = (uint16_t) frame.srcY, .sourceWidth = (uint16_t) frame.w, .sourceHeight = (uint16_t) frame.h,
-                .targetX = (uint16_t) frame.x, .targetY = (uint16_t) frame.y, .targetWidth = (uint16_t) frame.w, .targetHeight = (uint16_t) frame.h,
-                .boundingWidth = (uint16_t) pair->mod.w, .boundingHeight = (uint16_t) pair->mod.h,
-            };
-            arrput(items, item);
+            arrput(items, pageItem(&frame, pair->mod.w, pair->mod.h, pageIds[frame.page]));
             arrput(gTpagSprite, pair->index);
         }
         arrput(gSwaps, swap);
         gCovered[pair->index] = true;
     }
 
-    if (arrlen(items) > 0) {
-        uint32_t itemCount = (uint32_t) arrlen(items), textureCount = (uint32_t) arrlen(textures);
-        dataWin->tpag.items = safeRealloc(dataWin->tpag.items, (gFirstTpag + itemCount) * sizeof(TexturePageItem));
-        memcpy(dataWin->tpag.items + gFirstTpag, items, itemCount * sizeof(TexturePageItem));
-        dataWin->tpag.count += itemCount;
-        dataWin->txtr.textures = safeRealloc(dataWin->txtr.textures, (dataWin->txtr.count + textureCount) * sizeof(Texture));
-        memcpy(dataWin->txtr.textures + dataWin->txtr.count, textures, textureCount * sizeof(Texture));
-        dataWin->txtr.count += textureCount;
-        logInfo("Colour mod: %d sprites on %u texture pages\n", (int) arrlen(gSwaps), textureCount);
-    }
+    appendPictures(dataWin, items, textures);
+    if (arrlen(gSwaps) > 0) logInfo("Colour mod: %d sprites on %d texture pages\n", (int) arrlen(gSwaps), (int) arrlen(textures));
     arrfree(items);
     arrfree(textures);
     arrfree(pairs);
@@ -447,11 +478,212 @@ void ExtrasPack_start(DataWin* dataWin, const char* dataWinPath) {
     show(gExtras.coloredSprites);
 }
 
+// ===[ Borders. The PC game names its bg_border_* backgrounds but has no pictures for them; the mod's go in by name. ]===
+
+// One texture page of the mod, cut down to the part the borders use. 8 to 17 MB each, so only the ones on screen are kept.
+// A page is decoded on its own thread. Until it is there nothing is drawn: a new border fades in from nothing anyway.
+typedef enum { PAGE_IDLE, PAGE_DECODING, PAGE_DECODED, PAGE_SHOWN, PAGE_BROKEN } PageState;
+typedef struct {
+    int32_t page, x, y, w, h; // page of the mod and the part of it
+    _Atomic(int) state;
+    pthread_t thread;
+    uint8_t* pixels;
+    uint32_t lastUse;
+} BorderPage;
+#define BORDER_KEEP_STEPS 30
+
+static Wad gBorderMod;
+static BorderPage* gBorderPages = nullptr;
+static int32_t gBorderPageCount = 0;
+static uint32_t gFirstBorderPage = 0; // the renderer's number of the first one
+static bool* gBorders = nullptr;      // by background
+static uint32_t gBackgroundCount = 0;
+static uint32_t gStep = 0;
+static GLRenderer* gBorderRenderer = nullptr; // known once something was drawn
+
+static bool isBorderName(const char* name) { return strncmp(name, "bg_border_", 10) == 0; }
+
+static void logLargeBackgrounds(const Wad* mod) {
+    logInfo("Border mod: no bg_border_* pictures\n");
+    uint32_t count = chunkCount(mod, mod->bgnd);
+    repeat(count, i) {
+        Frame frame;
+        int32_t w, h;
+        const char* name = readBackground(mod, listItem(mod, mod->bgnd, i), &frame, &w, &h);
+        if (name != nullptr && w >= 1900) logInfo("Border mod: it does have %s, %dx%d\n", name, w, h);
+    }
+}
+
+int32_t bs_probe_border_mod(const char* modPath) {
+    Wad mod;
+    struct stat st;
+    if (!openWad(&mod, modPath, &st)) return 0;
+    int8_t* pages = safeCalloc(mod.pageCount, 1); // 0 not tried, 1 good, -1 broken
+    int32_t good = 0;
+    uint32_t count = chunkCount(&mod, mod.bgnd);
+    repeat(count, i) {
+        Frame frame;
+        int32_t w, h;
+        const char* name = readBackground(&mod, listItem(&mod, mod.bgnd, i), &frame, &w, &h);
+        if (name == nullptr || !isBorderName(name)) continue;
+        if (pages[frame.page] == 0) {
+            uint8_t* pixels = decode(&mod, frame.page);
+            pages[frame.page] = pixels != nullptr ? 1 : -1;
+            free(pixels);
+        }
+        good += pages[frame.page] == 1;
+    }
+    if (good == 0) logLargeBackgrounds(&mod);
+    free(pages);
+    closeWad(&mod);
+    return good;
+}
+
+static void startBorders(DataWin* dataWin, const char* modPath) {
+    struct stat st;
+    if (!openWad(&gBorderMod, modPath, &st)) return;
+    gBackgroundCount = dataWin->bgnd.count;
+    gBorders = safeCalloc(gBackgroundCount, sizeof(bool));
+    gBorderPages = safeCalloc(gBorderMod.pageCount, sizeof(BorderPage));
+    gFirstBorderPage = dataWin->txtr.count;
+    int32_t* pageIds = safeCalloc(gBorderMod.pageCount, sizeof(int32_t)); // index in gBorderPages + 1
+    TexturePageItem* items = nullptr;
+    Texture* textures = nullptr;
+    uint32_t count = chunkCount(&gBorderMod, gBorderMod.bgnd);
+    repeat(count, i) {
+        Frame frame;
+        int32_t w, h;
+        const char* name = readBackground(&gBorderMod, listItem(&gBorderMod, gBorderMod.bgnd, i), &frame, &w, &h);
+        if (name == nullptr || !isBorderName(name)) continue;
+        repeat(gBackgroundCount, b) {
+            Background* background = &dataWin->bgnd.backgrounds[b];
+            if (background->tpagIndex >= 0 || background->name == nullptr || strcmp(background->name, name) != 0) continue;
+            if (pageIds[frame.page] == 0) {
+                if (gFirstBorderPage + (uint32_t) gBorderPageCount >= INT16_MAX) break;
+                gBorderPages[gBorderPageCount++] = (BorderPage) { .page = frame.page, .x = frame.srcX, .y = frame.srcY, .w = frame.w, .h = frame.h };
+                pageIds[frame.page] = gBorderPageCount;
+                arrput(textures, ((Texture) { .present = true })); // no data: ExtrasPack_borderPage supplies it
+            }
+            BorderPage* page = &gBorderPages[pageIds[frame.page] - 1];
+            int32_t right = page->x + page->w, bottom = page->y + page->h;
+            if (frame.srcX + frame.w > right) right = frame.srcX + frame.w;
+            if (frame.srcY + frame.h > bottom) bottom = frame.srcY + frame.h;
+            if (page->x > frame.srcX) page->x = frame.srcX;
+            if (page->y > frame.srcY) page->y = frame.srcY;
+            page->w = right - page->x;
+            page->h = bottom - page->y;
+            background->tpagIndex = (int32_t) (dataWin->tpag.count + (uint32_t) arrlen(items));
+            arrput(items, pageItem(&frame, w, h, (int32_t) gFirstBorderPage + pageIds[frame.page] - 1));
+            gBorders[b] = true;
+        }
+    }
+    repeat(arrlen(items), i) {
+        const BorderPage* page = &gBorderPages[items[i].texturePageId - (int32_t) gFirstBorderPage];
+        items[i].sourceX = (uint16_t) (items[i].sourceX - page->x);
+        items[i].sourceY = (uint16_t) (items[i].sourceY - page->y);
+    }
+    appendPictures(dataWin, items, textures);
+    if (arrlen(items) > 0) logInfo("Border mod: %d pictures on %d texture pages\n", (int) arrlen(items), gBorderPageCount);
+    else logLargeBackgrounds(&gBorderMod);
+    arrfree(items);
+    arrfree(textures);
+    free(pageIds);
+}
+
+static void* decodeBorder(void* argument) {
+    BorderPage* page = argument;
+    uint8_t* pixels = decode(&gBorderMod, page->page);
+    if (pixels != nullptr) {
+        size_t row = (size_t) page->w * 4, from = (size_t) gBorderMod.pages[page->page].w * 4;
+        repeat(page->h, y) memmove(pixels + (size_t) y * row, pixels + (size_t) (page->y + y) * from + (size_t) page->x * 4, row);
+    }
+    page->pixels = pixels;
+    atomic_store(&page->state, pixels != nullptr ? PAGE_DECODED : PAGE_BROKEN);
+    return nullptr;
+}
+
+bool ExtrasPack_borderPage(GLRenderer* gl, uint32_t pageId) {
+    if (gFirstBorderPage > pageId || pageId - gFirstBorderPage >= (uint32_t) gBorderPageCount) return false;
+    BorderPage* page = &gBorderPages[pageId - gFirstBorderPage];
+    gBorderRenderer = gl;
+    page->lastUse = gStep;
+    int state = atomic_load(&page->state);
+    if (state == PAGE_IDLE) {
+        atomic_store(&page->state, PAGE_DECODING);
+        if (pthread_create(&page->thread, nullptr, decodeBorder, page) != 0) atomic_store(&page->state, PAGE_IDLE);
+    } else if (page->pixels != nullptr && state == PAGE_DECODED) {
+        pthread_join(page->thread, nullptr);
+        glBindTexture(GL_TEXTURE_2D, gl->glTextures[pageId]);
+        glTexImage2D(GL_TEXTURE_2D, 0, gl->textureFormat, page->w, page->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, page->pixels);
+        GLCommon_applyTexFilter(gl->base.texFilter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        gl->textureWidths[pageId] = page->w;
+        gl->textureHeights[pageId] = page->h;
+        free(page->pixels);
+        page->pixels = nullptr;
+        atomic_store(&page->state, PAGE_SHOWN);
+    }
+    return true;
+}
+
+static void dropUnusedBorders(void) {
+    gStep++;
+    repeat(gBorderPageCount, i) {
+        BorderPage* page = &gBorderPages[i];
+        int state = atomic_load(&page->state);
+        if (BORDER_KEEP_STEPS >= gStep - page->lastUse || (state != PAGE_SHOWN && state != PAGE_DECODED)) continue;
+        if (state == PAGE_DECODED) {
+            pthread_join(page->thread, nullptr);
+            free(page->pixels);
+            page->pixels = nullptr;
+        } else {
+            uint32_t pageId = gFirstBorderPage + (uint32_t) i;
+            glDeleteTextures(1, &gBorderRenderer->glTextures[pageId]);
+            glGenTextures(1, &gBorderRenderer->glTextures[pageId]);
+            gBorderRenderer->textureWidths[pageId] = gBorderRenderer->textureHeights[pageId] = 0;
+        }
+        atomic_store(&page->state, PAGE_IDLE);
+    }
+}
+
+static void stopBorders(void) {
+    repeat(gBorderPageCount, i) {
+        int state = atomic_load(&gBorderPages[i].state);
+        if (state == PAGE_DECODING || state == PAGE_DECODED || state == PAGE_BROKEN) pthread_join(gBorderPages[i].thread, nullptr);
+        free(gBorderPages[i].pixels);
+    }
+    free(gBorderPages);
+    free(gBorders);
+    gBorderPages = nullptr;
+    gBorders = nullptr;
+    gBorderPageCount = 0;
+    gBackgroundCount = 0;
+    gBorderRenderer = nullptr;
+    closeWad(&gBorderMod);
+}
+
+bool ExtrasPack_hasBorder(int32_t backgroundIndex) {
+    return backgroundIndex >= 0 && gBackgroundCount > (uint32_t) backgroundIndex && gBorders[backgroundIndex];
+}
+
+// ===[ Both ]===
+
+void ExtrasPack_start(DataWin* dataWin, const char* dataWinPath) {
+    const char* slash = strrchr(dataWinPath, '/');
+    int folder = slash != nullptr ? (int) (slash - dataWinPath) + 1 : 0;
+    char path[1024];
+    if ((size_t) snprintf(path, sizeof(path), "%.*scolour_mod.win", folder, dataWinPath) < sizeof(path)) startColours(dataWin, dataWinPath, path);
+    if ((size_t) snprintf(path, sizeof(path), "%.*sborder_mod.win", folder, dataWinPath) < sizeof(path)) startBorders(dataWin, path);
+}
+
 void ExtrasPack_beginStep(void) {
     if (gShown != gExtras.coloredSprites) show(gExtras.coloredSprites);
+    dropUnusedBorders();
 }
 
 void ExtrasPack_stop(void) {
+    stopBorders();
     show(false); // DataWin_free frees the original lists
     repeat(arrlen(gSwaps), i) free(gSwaps[i].coloured);
     arrfree(gSwaps);

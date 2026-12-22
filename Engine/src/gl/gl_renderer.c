@@ -1,4 +1,7 @@
 #include "gl_renderer.h"
+#ifdef BS_EXTRAS
+#include "ios/extras_pack.h"
+#endif
 #include "matrix_math.h"
 #include "text_utils.h"
 #include "runner.h"
@@ -1243,6 +1246,9 @@ static void glClearScreen(Renderer* renderer, uint32_t color, float alpha) {
 // Lazily decodes and uploads a TXTR page on first access.
 // Returns true if the texture is ready, false if it failed to decode.
 bool GLRenderer_ensureTextureLoaded(GLRenderer* gl, uint32_t pageId) {
+#ifdef BS_EXTRAS
+    if (ExtrasPack_borderPage(gl, pageId)) return gl->textureWidths[pageId] != 0;
+#endif
     if (gl->textureLoaded[pageId]) return (gl->textureWidths[pageId] != 0);
 
     gl->textureLoaded[pageId] = true;

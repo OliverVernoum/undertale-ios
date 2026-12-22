@@ -1,7 +1,8 @@
 // Runs a data.win through the bs_* API with a surfaceless GLES3 context: there is no FBO 0 to draw to, as on iOS.
 //   harness run   data.win saves/ out/ WxH frames "frame:vk:hold,..." "shotframe,..." [suspendframe [cycles]]
 //   harness probe data.win scratch/
-//   harness colour mod.win data.win   prints how many sprites it recolours; leaves its verdicts beside the mod
+//   harness colour mod.win data.win   prints how many sprites it recolours; keeps its verdicts in TMPDIR
+//   harness border mod.win            prints how many border pictures it has
 //   env: EXTRAS="title,colours,backdrops,damage" (numbers), COLOURS_AT=frame (switches the colours over at that frame)
 #include "bs_bridge.h"
 
@@ -111,6 +112,7 @@ static bool listed(const char* list, int frame) {
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc == 4 && strcmp(argv[1], "probe") == 0) return probeTests(argv[2], argv[3]);
+    if (argc == 3 && strcmp(argv[1], "border") == 0) { printf("%d pictures\n", bs_probe_border_mod(argv[2])); return 0; }
     if (argc == 4 && strcmp(argv[1], "colour") == 0) {
         double t0 = now();
         int count = bs_probe_colour_mod(argv[2], argv[3]);
