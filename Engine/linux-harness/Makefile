@@ -1,6 +1,6 @@
 # Builds exactly ../sources.txt against Mesa GLES3. Two iOS-only files are swapped for their Linux equivalents:
 #   src/ios/ma_audio_ios.m -> src/audio/miniaudio/ma_audio_system.c,  include-ios/ -> the system GLES3/gl3.h
-# make OUT=/tmp/bs [SAN=1]
+# make OUT=/tmp/bs [SAN=1]        make OUT=/tmp/bs SAN=1 mods   checks extras_pack.c on made-up files
 E := ..
 OUT ?= /tmp/bs-harness
 section = $(shell awk '/^\[/{s=$$0} !/^\[/&&NF&&s=="$(1)"' $(E)/sources.txt)
@@ -13,6 +13,13 @@ OBJS := $(addprefix $(OUT)/,$(addsuffix .o,$(SRCS))) $(OUT)/main.o
 
 $(OUT)/harness: $(OBJS)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
+mods: $(OUT)/mods_fuzz
+	@mkdir -p $(OUT)/mods
+	python3 -I mods_sample.py $(OUT)/mods
+	$(OUT)/mods_fuzz $(OUT)/mods 20000 1 2>/dev/null
+$(OUT)/mods_fuzz: mods_fuzz.c $(filter-out $(OUT)/main.o,$(OBJS))
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -o $@ $(LDLIBS)
+.PHONY: mods
 $(OUT)/main.o: main.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
