@@ -33,3 +33,8 @@ Write handoffs/<you>.md: status (ready/blocked), files, evidence (exact commands
 - data.win stays unmodified: extras are engine hooks, in Engine/src/ios/extras_*.c/.h with the smallest possible call sites elsewhere, compiled out unless BS_EXTRAS is defined.
 - Object, room, sprite and script lookups go by NAME, never by index (the data.win of another 1.08 build may differ).
 - Save files must stay valid for the PC game.
+
+# Round 3: the user's own mod files
+- He supplies them; the app imports them on the device. They, and anything extracted from them, never enter this repo.
+- Colour mod sample: "/mnt/user-data/uploads/CSM.2/Colored Sprites Mod/PC/data.win" (WAD 15). Mew Mew sample: /tmp/mmmp/x/MMMP.exe, already unpacked in /tmp/mmmp/pck (Godot 3.2.2 pack at offset 33738240). NEVER execute the exe or its dlls.
+- Without the files everything works as before.
