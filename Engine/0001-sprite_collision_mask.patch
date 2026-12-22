@@ -1,0 +1,49 @@
+diff --git a/src/vm_builtins.c b/src/vm_builtins.c
+index 704942f..c738e31 100644
+--- a/src/vm_builtins.c
++++ b/src/vm_builtins.c
+@@ -13669,6 +13669,36 @@ static RValue builtin_sprite_set_bbox(VMContext* ctx, RValue* args, int32_t argC
+     return RValue_makeUndefined();
+ }
+ 
++// sprite_collision_mask(ind, sepmasks, bboxmode, bbleft, bbtop, bbright, bbbottom, kind, tolerance)
++static RValue builtin_sprite_collision_mask(VMContext* ctx, RValue* args, int32_t argCount) {
++    REQUIRE_ARGC_AT_LEAST("sprite_collision_mask", 9, RValue_makeUndefined());
++    Runner* runner = ctx->runner;
++    int32_t spriteIndex = RValue_toInt32(args[0]);
++    if (0 > spriteIndex || (uint32_t) spriteIndex >= ctx->dataWin->sprt.count) return RValue_makeUndefined();
++
++    // shortcut: only user-defined rectangle masks (bboxmode 2, kind 1), add others when a game needs them
++    if (RValue_toInt32(args[2]) != 2 || RValue_toInt32(args[7]) != 1) {
++        logWarn("sprite_collision_mask: unsupported bboxmode/kind, mask left unchanged\n");
++        return RValue_makeUndefined();
++    }
++
++    Sprite* spr = &ctx->dataWin->sprt.sprites[spriteIndex];
++    spr->sepMasks = 0; // SEPM field: 0 = axis-aligned rectangle
++    spr->bboxMode = 2;
++    spr->marginLeft = RValue_toInt32(args[3]);
++    spr->marginTop = RValue_toInt32(args[4]);
++    spr->marginRight = RValue_toInt32(args[5]);
++    spr->marginBottom = RValue_toInt32(args[6]);
++
++    int32_t instanceCount = (int32_t) arrlen(runner->instances);
++    repeat(instanceCount, i) {
++        Instance* inst = runner->instances[i];
++        if (!inst->active || inst->destroyed) continue;
++        if ((inst->maskIndex >= 0 ? inst->maskIndex : inst->spriteIndex) == spriteIndex) SpatialGrid_markInstanceAsDirty(runner->spatialGrid, inst);
++    }
++    return RValue_makeUndefined();
++}
++
+ // sprite_set_offset(sprite_index, xoff, yoff)
+ static RValue builtin_sprite_set_offset(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
+     int32_t spriteIndex = (int32_t) RValue_toReal(args[0]);
+@@ -25554,6 +25584,7 @@ void VMBuiltins_registerAll(VMContext* ctx) {
+     VM_registerBuiltin(ctx, "sprite_get_bbox_bottom", builtin_sprite_get_bbox_bottom);
+     VM_registerBuiltin(ctx, "sprite_set_bbox_mode", builtin_sprite_set_bbox_mode);
+     VM_registerBuiltin(ctx, "sprite_set_bbox", builtin_sprite_set_bbox);
++    VM_registerBuiltin(ctx, "sprite_collision_mask", builtin_sprite_collision_mask);
+     VM_registerBuiltin(ctx, "sprite_set_offset", builtin_sprite_set_offset);
+     VM_registerBuiltin(ctx, "sprite_create_from_surface", builtin_sprite_create_from_surface);
+     VM_registerBuiltin(ctx, "sprite_delete", builtin_sprite_delete);

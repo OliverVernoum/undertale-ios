@@ -1,0 +1,306 @@
+#include "bs_bridge.h"
+
+#include <errno.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <GLES3/gl3.h>
+
+#include "common.h"
+#include "stdio_compat.h"
+#include "string_compat.h"
+#include "data_win.h"
+#include "runner.h"
+#include "overlay_file_system.h"
+#include "ma_audio_system.h"
+#include "noop_audio_system.h"
+#include "gl/gl_renderer.h"
+#include "utils.h"
+#include "log.h"
+
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_NO_STDIO
+#define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
+#define STBI_ONLY_GIF
+#include "stb_image.h"
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "stb_image_write.h"
+
+static Runner* gRunner = nullptr;
+static ma_device* gAudioDevice = nullptr; // null when the silent fallback is in use
+static float gMasterVolume = 1.0f;
+static GLuint gHostFramebuffer = 0;
+static int32_t gWindowW = 0;
+static int32_t gWindowH = 0;
+
+void platformLog(const logType type, const char* format, va_list va) {
+    static const char* const prefixes[] = { "", "Warning: ", "Error: ", "Debug: " };
+    fputs(prefixes[type], stderr);
+    vfprintf(stderr, format, va);
+}
+
+// ===[ data.win probe ]===
+
+static uint32_t readU32(const uint8_t* p) {
+    return (uint32_t) p[0] | (uint32_t) p[1] << 8 | (uint32_t) p[2] << 16 | (uint32_t) p[3] << 24;
+}
+
+static bool readAt(FILE* file, uint64_t offset, void* out, size_t size) {
+    return fseeko(file, (off_t) offset, SEEK_SET) == 0 && fread(out, 1, size, file) == size;
+}
+
+// DataWin_parse calls exit()/abort() on bad input, so everything it needs is checked here first.
+int32_t bs_probe(const char* dataWinPath, char* name, int32_t nameSize) {
+    if (name != nullptr && nameSize > 0) name[0] = '\0';
+    if (dataWinPath == nullptr) return 0;
+
+    struct stat st;
+    if (stat(dataWinPath, &st) != 0 || !S_ISREG(st.st_mode)) return 0;
+    uint64_t fileSize = (uint64_t) st.st_size;
+    FILE* file = fopen(dataWinPath, "rb");
+    if (file == nullptr) return 0;
+
+    int32_t version = 0;
+    bool hasStrings = false;
+    bool hasCode = false;
+    uint8_t header[60]; // FORM header (8) + GEN8 header (8) + GEN8 body up to and including the name pointer
+    if (!readAt(file, 0, header, sizeof(header))) goto done;
+    if (memcmp(header, "FORM", 4) != 0 || memcmp(header + 8, "GEN8", 4) != 0) goto done;
+    uint64_t end = 8 + (uint64_t) readU32(header + 4);
+    if (end > fileSize) goto done;
+
+    uint64_t offset = 8;
+    while (end >= offset + 8) {
+        uint8_t chunk[8];
+        if (!readAt(file, offset, chunk, sizeof(chunk))) goto done;
+        uint32_t length = readU32(chunk + 4);
+        if (offset + 8 + length > end) goto done;
+        if (memcmp(chunk, "STRG", 4) == 0) hasStrings = true;
+        if (memcmp(chunk, "CODE", 4) == 0 && length > 0) hasCode = true;
+        offset += 8 + (uint64_t) length;
+    }
+
+    // Below 10 the GEN8 layout differs, above 17 is unknown to the engine
+    if (!hasStrings || !hasCode || 10 > header[17] || header[17] > 17) goto done;
+    version = header[17];
+
+    // String pointers point at the characters; the length is the uint32 before them
+    uint32_t nameOffset = readU32(header + 56);
+    uint8_t rawLength[4];
+    if (name != nullptr && nameSize > 0 && nameOffset >= 4 && readAt(file, nameOffset - 4, rawLength, sizeof(rawLength))) {
+        uint32_t length = readU32(rawLength);
+        if (length > (uint32_t) nameSize - 1) length = (uint32_t) nameSize - 1;
+        name[fread(name, 1, length, file)] = '\0';
+    }
+
+done:
+    fclose(file);
+    return version;
+}
+
+// ===[ Lifecycle ]===
+
+static bool getWindowSize(int32_t* outW, int32_t* outH) {
+    if (gWindowW <= 0 || gWindowH <= 0) return false;
+    if (outW != nullptr) *outW = gWindowW;
+    if (outH != nullptr) *outH = gWindowH;
+    return true;
+}
+
+bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFramebuffer) {
+    if (gRunner != nullptr) {
+        logWarn("bs_start called while a runner is already alive; ignoring\n");
+        return false;
+    }
+    if (savesPath == nullptr || bs_probe(dataWinPath, nullptr, 0) == 0) {
+        logError("Not a usable data.win: %s\n", dataWinPath != nullptr ? dataWinPath : "(null)");
+        return false;
+    }
+    if (mkdir(savesPath, 0777) != 0 && errno != EEXIST) {
+        logError("Could not create saves dir %s: %s\n", savesPath, strerror(errno));
+        return false;
+    }
+
+    DataWin* dataWin = DataWin_parse(
+        dataWinPath,
+        (DataWinParserOptions) {
+            .parseGen8 = true,
+            .parseOptn = true,
+            .parseLang = true,
+            .parseExtn = true,
+            .parseSond = true,
+            .parseAgrp = true,
+            .parseSprt = true,
+            .parseBgnd = true,
+            .parsePath = true,
+            .parseScpt = true,
+            .parseGlob = true,
+            .parseShdr = true,
+            .parseFont = true,
+            .parseTmln = true,
+            .parseObjt = true,
+            .parseRoom = true,
+            .parseTgin = true,
+            .parseTpag = true,
+            .parseCode = true,
+            .parseVari = true,
+            .parseFunc = true,
+            .parseStrg = true,
+            .parseTxtr = true,
+            .parseAudo = true,
+            .skipLoadingPreciseMasksForNonPreciseSprites = true,
+            .loadType = DATAWINLOADTYPE_LOAD_IN_MEMORY_AHEAD_OF_TIME,
+        }
+    );
+    if (dataWin == nullptr) return false;
+
+    VMContext* vm = VM_create(dataWin);
+    Renderer* renderer = GLRenderer_create();
+    gHostFramebuffer = hostFramebuffer;
+    ((GLModernRenderer*) renderer)->hostFramebuffer = hostFramebuffer;
+    ((GLRenderer*) renderer)->textureFormat = GL_RGBA;
+
+    char* bundleDir = safeStrdup(dataWinPath);
+    bsGetDirname(bundleDir);
+    OverlayFileSystem* overlayFs = OverlayFileSystem_create(bundleDir, savesPath);
+    free(bundleDir);
+
+    MaAudioSystem* maAudio = MaAudioSystem_create(dataWin);
+    AudioSystem* audioSystem = (AudioSystem*) maAudio;
+    if (audioSystem == nullptr) {
+        logWarn("MaAudioSystem_create returned NULL; falling back to silent audio\n");
+        audioSystem = (AudioSystem*) NoopAudioSystem_create();
+    }
+
+    gWindowW = 0;
+    gWindowH = 0;
+    Runner* runner = Runner_create(dataWin, vm, renderer, (FileSystem*) overlayFs, audioSystem, 0);
+    runner->osType = OS_WINDOWS; // Undertale picks its touch/console code paths from os_type; we want the PC ones
+    runner->getWindowSize = getWindowSize;
+    char* gameArgs[] = { "butterscotch" };
+    Runner_setGameArgs(runner, gameArgs, 1);
+
+    gAudioDevice = maAudio != nullptr ? &maAudio->device : nullptr;
+    bs_set_master_volume(gMasterVolume);
+
+    Runner_initFirstRoom(runner);
+    gRunner = runner;
+    return true;
+}
+
+void bs_stop(void) {
+    Runner* runner = gRunner;
+    if (runner == nullptr) return;
+    gRunner = nullptr;
+    gAudioDevice = nullptr;
+
+    // Audio first: its mixer thread reads sound data owned by the data.win
+    runner->audioSystem->vtable->destroy(runner->audioSystem);
+    runner->audioSystem = nullptr;
+    runner->renderer->vtable->destroy(runner->renderer);
+
+    DataWin* dataWin = runner->dataWin;
+    VMContext* vm = runner->vmContext;
+    OverlayFileSystem* overlayFs = (OverlayFileSystem*) runner->fileSystem;
+    Runner_free(runner);
+    OverlayFileSystem_destroy(overlayFs);
+    VM_free(vm);
+    DataWin_free(dataWin);
+}
+
+bool bs_is_running(void) {
+    return gRunner != nullptr;
+}
+
+int32_t bs_target_hz(void) {
+    if (gRunner == nullptr || gRunner->currentRoom == nullptr || gRunner->currentRoom->speed == 0) return 30;
+    return (int32_t) gRunner->currentRoom->speed;
+}
+
+// ===[ Frame ]===
+
+void bs_begin_frame(void) {
+    if (gRunner == nullptr) return;
+    RunnerKeyboard_beginFrame(gRunner->keyboard);
+    RunnerMouse_beginFrame(gRunner->mouse);
+}
+
+BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSeconds) {
+    Runner* runner = gRunner;
+    if (runner == nullptr || runner->shouldExit) return BS_FRAME_EXIT;
+    if (runner->pendingWorkingDirectory != nullptr) {
+        logError("game_change is not supported\n");
+        return BS_FRAME_EXIT;
+    }
+
+    if (0.0f > deltaSeconds) deltaSeconds = 0.0f;
+    runner->deltaTime = deltaSeconds * 1000000;
+    Runner_step(runner);
+    // Capped so that a lag spike does not finish an audio fade at once
+    runner->audioSystem->vtable->update(runner->audioSystem, deltaSeconds > 0.1f ? 0.1f : deltaSeconds);
+
+    if (widthPx < 1) widthPx = 1;
+    if (heightPx < 1) heightPx = 1;
+    gWindowW = widthPx;
+    gWindowH = heightPx;
+
+    runner->usingAppSurface = runner->appSurfaceEnabled;
+    if (!runner->appSurfaceEnabled) {
+        runner->applicationWidth = widthPx;
+        runner->applicationHeight = heightPx;
+    } else if (runner->applicationWidth <= 0 || runner->applicationHeight <= 0) {
+        runner->applicationWidth = (int32_t) runner->dataWin->gen8.defaultWindowWidth;
+        runner->applicationHeight = (int32_t) runner->dataWin->gen8.defaultWindowHeight;
+    }
+    int32_t gameW = runner->applicationWidth;
+    int32_t gameH = runner->applicationHeight;
+
+    glBindFramebuffer(GL_FRAMEBUFFER, gHostFramebuffer);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    Runner_drawPre(runner, widthPx, heightPx);
+    Runner_beginFrame(runner, gameW, gameH, widthPx, heightPx, widthPx, heightPx);
+    Runner_drawViews(runner, gameW, gameH, false);
+    runner->renderer->vtable->endFrameInit(runner->renderer);
+    Runner_drawPost(runner, widthPx, heightPx);
+    runner->renderer->vtable->endFrameEnd(runner->renderer);
+    Runner_drawGUI(runner, widthPx, heightPx, gameW, gameH);
+
+    // Like the original runner, a frame that queued a room change is not presented
+    bool present = runner->pendingRoom == -1;
+    Runner_handlePendingRoomChange(runner);
+    return present ? BS_FRAME_PRESENT : BS_FRAME_SKIP_PRESENT;
+}
+
+// ===[ Input ]===
+
+void bs_key(int32_t vk, bool down) {
+    if (gRunner == nullptr) return; // the keyboard functions range-check vk
+    if (down) RunnerKeyboard_onKeyDown(gRunner->keyboard, vk);
+    else RunnerKeyboard_onKeyUp(gRunner->keyboard, vk);
+}
+
+void bs_release_all_keys(void) {
+    if (gRunner == nullptr) return;
+    // simulateRelease because keyDown[] is already past the game's key map
+    repeat(GML_KEY_COUNT, vk) {
+        if (gRunner->keyboard->keyDown[vk]) RunnerKeyboard_simulateRelease(gRunner->keyboard, (int32_t) vk);
+    }
+}
+
+// ===[ Audio ]===
+
+void bs_audio_suspend(void) {
+    if (gRunner != nullptr) gRunner->audioSystem->vtable->suspend(gRunner->audioSystem);
+}
+
+void bs_audio_resume(void) {
+    if (gRunner != nullptr) gRunner->audioSystem->vtable->resume(gRunner->audioSystem);
+}
+
+// On the device, not through setMasterGain: the game owns that one (audio_master_gain) and would overwrite it.
+void bs_set_master_volume(float volume) {
+    gMasterVolume = volume > 0.0f ? (volume < 1.0f ? volume : 1.0f) : 0.0f; // NaN becomes 0
+    if (gAudioDevice != nullptr) ma_device_set_master_volume(gAudioDevice, gMasterVolume);
+}

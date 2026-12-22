@@ -1,0 +1,25 @@
+# Builds exactly ../sources.txt against Mesa GLES3. Two iOS-only files are swapped for their Linux equivalents:
+#   src/ios/ma_audio_ios.m -> src/audio/miniaudio/ma_audio_system.c,  include-ios/ -> the system GLES3/gl3.h
+# make OUT=/tmp/bs [SAN=1]
+E := ..
+OUT ?= /tmp/bs-harness
+section = $(shell awk '/^\[/{s=$$0} !/^\[/&&NF&&s=="$(1)"' $(E)/sources.txt)
+SRCS := $(patsubst src/ios/ma_audio_ios.m,src/audio/miniaudio/ma_audio_system.c,$(call section,))
+CFLAGS := -std=gnu17 -g -O2 -ffp-contract=off -Wall -Wno-unused-function -MMD
+CFLAGS += $(if $(SAN),-fsanitize=address -fsanitize=undefined -fno-omit-frame-pointer)
+CPPFLAGS := $(addprefix -I$(E)/,$(filter-out include-ios,$(call section,[include]))) $(addprefix -D,$(call section,[defines]))
+LDLIBS := -lEGL -lGLESv2 -lm -lpthread -ldl
+OBJS := $(addprefix $(OUT)/,$(addsuffix .o,$(SRCS))) $(OUT)/main.o
+
+$(OUT)/harness: $(OBJS)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
+$(OUT)/main.o: main.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+$(OUT)/vendor/%.o: $(E)/vendor/%
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -w -c $< -o $@
+$(OUT)/src/%.o: $(E)/src/%
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+-include $(OBJS:.o=.d)

@@ -1,0 +1,85 @@
+// C bridge between the iOS app and the Butterscotch runner.
+// Every function must be called on the main thread with the app's EAGLContext current.
+#ifndef BS_BRIDGE_H
+#define BS_BRIDGE_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum { BS_FRAME_PRESENT = 0, BS_FRAME_EXIT = 1, BS_FRAME_SKIP_PRESENT = 2 } BSFrameResult;
+
+// Reads the header only. Returns the WAD version (Undertale 1.08 = 16) or 0 if it is not a usable data.win.
+// name receives the game's internal name (UNDERTALE), always NUL-terminated.
+int32_t bs_probe(const char* dataWinPath, char* name, int32_t nameSize);
+
+// savesPath must exist. hostFramebuffer is the FBO that shows on screen (never 0 on iOS). Returns false on failure.
+bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFramebuffer);
+void bs_stop(void);
+bool bs_is_running(void);
+
+// Room speed in Hz (30 in Undertale). Read every frame: games can change it.
+int32_t bs_target_hz(void);
+
+// Call once per game step, in this order: bs_begin_frame, input calls, bs_step_and_draw.
+void bs_begin_frame(void);
+BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSeconds);
+
+// GameMaker virtual key codes: Enter 13, Shift 16, Control 17, Escape 27, Left 37, Up 38, Right 39, Down 40, Z 90, X 88, C 67.
+void bs_key(int32_t vk, bool down);
+void bs_release_all_keys(void);
+
+void bs_audio_suspend(void);
+void bs_audio_resume(void);
+void bs_set_master_volume(float volume); // 0...1
+
+// ===[ v2: extras. All off (0 / false) must behave exactly like the original game. ]===
+
+// Music = streamed .ogg files; everything else is an effect. 0...1, multiplied with the master volume. Survive restarts.
+void bs_set_music_volume(float volume);
+void bs_set_effects_volume(float volume);
+
+// Typed text (Mettaton's essay). One Unicode code point per call; 8 = backspace. Call between bs_begin_frame and bs_step_and_draw.
+void bs_text(uint32_t codepoint);
+// True while the game is waiting for typed text, so the app can show the keyboard.
+bool bs_wants_text(void);
+
+typedef enum {
+    BS_BORDER_OFF = 0, BS_BORDER_SIMPLE = 1, BS_BORDER_SEPIA = 2, BS_BORDER_DYNAMIC = 3, // the area-themed one
+    BS_BORDER_TRUELAB = 4, BS_BORDER_CASTLE = 5, BS_BORDER_FIRE = 6, BS_BORDER_WATER = 7, BS_BORDER_TUNDRA = 8, BS_BORDER_RUINS = 9, BS_BORDER_RAD = 10
+} BSBorder;
+
+typedef enum {
+    BS_TITLE_ORIGINAL = 0, BS_TITLE_RUINS, BS_TITLE_SNOWDIN, BS_TITLE_WATERFALL, BS_TITLE_HOTLAND, BS_TITLE_CORE, BS_TITLE_NEW_HOME, BS_TITLE_TRUE_LAB, BS_TITLE_COUNT,
+    BS_TITLE_SHUFFLE = 100
+} BSTitle;
+
+typedef struct {
+    int32_t border;           // BSBorder. When not off, the engine draws a 16:9 picture (game centred, border around it) into the given size.
+    int32_t title;            // BSTitle. A locked one falls back to the original.
+    bool consoleContent;      // the Dog Shrine and the other console-only content present in data.win
+    bool coloredSprites;
+    bool battleBackgrounds;
+    bool damagedSprites;
+} BSExtras;
+
+// May be called at any time, also before bs_start; takes effect on the next step.
+void bs_set_extras(BSExtras extras);
+
+// Bit n set = BSTitle n unlocked, judged from the save files in savesPath (works when nothing is running). Bit 0 is always set.
+uint32_t bs_unlocked_titles(const char* savesPath);
+
+// Battle Dojo: a fixed list of practice battles.
+typedef struct { const char* name; const char* area; bool boss; } BSDojoBattle;
+int32_t bs_dojo_count(void);
+BSDojoBattle bs_dojo_battle(int32_t index);
+// Like bs_start, but goes straight into the battle with the given LV (1...20). scratchPath is an EMPTY throwaway folder: real saves are never
+// read or written. bs_step_and_draw returns BS_FRAME_EXIT when the battle is over, won or lost.
+bool bs_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, int32_t index, int32_t level);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
