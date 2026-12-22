@@ -1,6 +1,9 @@
 // Runs a data.win through the bs_* API with a surfaceless GLES3 context: there is no FBO 0 to draw to, as on iOS.
 //   harness run   data.win saves/ out/ WxH frames "frame:vk:hold,..." "shotframe,..." [suspendframe [cycles]]
 //   harness probe data.win scratch/
+//   env: EXTRAS="title,colours,backdrops,damage" (numbers), DOJO=index:level (starts that battle in saves/)
+//   harness dojo           lists the battles
+//   harness titles saves/  prints the unlocked title screens
 #include "bs_bridge.h"
 
 #undef NDEBUG
@@ -109,6 +112,11 @@ static bool listed(const char* list, int frame) {
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc == 4 && strcmp(argv[1], "probe") == 0) return probeTests(argv[2], argv[3]);
+    if (argc == 2 && strcmp(argv[1], "dojo") == 0) {
+        for (int i = 0; i < bs_dojo_count(); i++) printf("%d|%s|%s|%d\n", i, bs_dojo_battle(i).name, bs_dojo_battle(i).area, bs_dojo_battle(i).boss);
+        return 0;
+    }
+    if (argc == 3 && strcmp(argv[1], "titles") == 0) { printf("%#x\n", bs_unlocked_titles(argv[2])); return 0; }
     int w, h;
     if (argc < 9 || strcmp(argv[1], "run") != 0 || sscanf(argv[5], "%dx%d", &w, &h) != 2) {
         fprintf(stderr, "bad arguments, see main.c\n");
@@ -119,6 +127,11 @@ int main(int argc, char** argv) {
     int cycles = argc > 10 ? atoi(argv[10]) : 1;
     bool realtime = getenv("REALTIME") != NULL;
     if (getenv("VOLUME")) bs_set_master_volume((float) atof(getenv("VOLUME")));
+
+    int title = 0, coloured = 0, backdrops = 0, damaged = 0, dojo = -1, level = 1;
+    if (getenv("EXTRAS")) sscanf(getenv("EXTRAS"), "%d,%d,%d,%d", &title, &coloured, &backdrops, &damaged);
+    bs_set_extras((BSExtras) { .title = title, .coloredSprites = coloured, .battleBackgrounds = backdrops, .damagedSprites = damaged });
+    if (getenv("DOJO")) sscanf(getenv("DOJO"), "%d:%d", &dojo, &level);
 
     initGL();
     GLuint fbo[8], color;
@@ -133,7 +146,7 @@ int main(int argc, char** argv) {
     int glErrors = 0;
     for (int cycle = 0; cycle < cycles; cycle++) {
         double t0 = now();
-        assert(bs_start(argv[2], argv[3], fbo[7]) && bs_is_running());
+        assert((dojo >= 0 ? bs_dojo_start(argv[2], argv[3], fbo[7], dojo, level) : bs_start(argv[2], argv[3], fbo[7])) && bs_is_running());
         assert(!bs_start(argv[2], argv[3], fbo[7])); // second start is refused, the first keeps running
         printf("cycle %d: start %.2fs, %d Hz\n", cycle, now() - t0, bs_target_hz());
         double worst = 0, total = 0;

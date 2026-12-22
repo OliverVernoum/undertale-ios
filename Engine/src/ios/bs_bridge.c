@@ -16,6 +16,8 @@
 #include "gl/gl_renderer.h"
 #include "utils.h"
 #include "log.h"
+#include "extras.h"
+#include "extras_visual.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -32,6 +34,11 @@ static float gMasterVolume = 1.0f;
 static GLuint gHostFramebuffer = 0;
 static int32_t gWindowW = 0;
 static int32_t gWindowH = 0;
+BSExtras gExtras;
+
+void bs_set_extras(BSExtras extras) {
+    gExtras = extras;
+}
 
 void platformLog(const logType type, const char* format, va_list va) {
     static const char* const prefixes[] = { "", "Warning: ", "Error: ", "Debug: " };
@@ -183,6 +190,7 @@ bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFrame
     gAudioDevice = maAudio != nullptr ? &maAudio->device : nullptr;
     bs_set_master_volume(gMasterVolume);
 
+    VisualExtras_start(runner, savesPath);
     Runner_initFirstRoom(runner);
     gRunner = runner;
     return true;
@@ -193,6 +201,7 @@ void bs_stop(void) {
     if (runner == nullptr) return;
     gRunner = nullptr;
     gAudioDevice = nullptr;
+    VisualExtras_stop();
 
     // Audio first: its mixer thread reads sound data owned by the data.win
     runner->audioSystem->vtable->destroy(runner->audioSystem);
@@ -236,6 +245,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     if (0.0f > deltaSeconds) deltaSeconds = 0.0f;
     runner->deltaTime = deltaSeconds * 1000000;
     Runner_step(runner);
+    VisualExtras_beginFrame(runner);
     // Capped so that a lag spike does not finish an audio fade at once
     runner->audioSystem->vtable->update(runner->audioSystem, deltaSeconds > 0.1f ? 0.1f : deltaSeconds);
 
@@ -267,8 +277,9 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     runner->renderer->vtable->endFrameEnd(runner->renderer);
     Runner_drawGUI(runner, widthPx, heightPx, gameW, gameH);
 
+    if (VisualExtras_dojoFinished(runner)) return BS_FRAME_EXIT;
     // Like the original runner, a frame that queued a room change is not presented
-    bool present = runner->pendingRoom == -1;
+    bool present = runner->pendingRoom == -1 && !VisualExtras_dojoWaiting();
     Runner_handlePendingRoomChange(runner);
     return present ? BS_FRAME_PRESENT : BS_FRAME_SKIP_PRESENT;
 }

@@ -1,0 +1,14 @@
+// Visual extras and Battle Dojo: engine hooks. With every extra off none of them draws or changes anything.
+#ifndef BS_EXTRAS_VISUAL_H
+#define BS_EXTRAS_VISUAL_H
+#include "runner.h"
+
+void VisualExtras_start(Runner* runner, const char* savesPath); // after Runner_create, before the first room
+void VisualExtras_stop(void);
+void VisualExtras_beginFrame(Runner* runner);  // once per step, after Runner_step
+void VisualExtras_drawBackdrop(Runner* runner); // before everything else in Runner_draw
+void VisualExtras_beginInstance(Runner* runner, Instance* inst);
+void VisualExtras_endInstance(Runner* runner);
+bool VisualExtras_dojoFinished(Runner* runner); // end of a step, before the pending room change is handled
+bool VisualExtras_dojoWaiting(void);           // the battle has not been reached yet: do not show the frame
+#endif
