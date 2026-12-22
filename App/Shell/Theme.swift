@@ -311,6 +311,10 @@ struct PixelSlider: View {
         value = min(range.upperBound, max(range.lowerBound, (new / step).rounded() * step))
     }
 
+    private func set(at x: CGFloat, width: CGFloat) {
+        set(range.lowerBound + Double(x / max(1, width)) * (range.upperBound - range.lowerBound))
+    }
+
     var body: some View {
         MenuItem(activate: {}, adjust: { set(value + Double($0) * step) }) { chosen in
             VStack(alignment: .leading, spacing: 2) {
@@ -332,13 +336,9 @@ struct PixelSlider: View {
                     .contentShape(Rectangle())
                     // A minimum distance leaves vertical swipes to the scroll view.
                     .gesture(DragGesture(minimumDistance: 8).onChanged { drag in
-                        set(range.lowerBound + drag.location.x / max(1, proxy.size.width)
-                            * (range.upperBound - range.lowerBound))
+                        set(at: drag.location.x, width: proxy.size.width)
                     })
-                    .onTapGesture { point in
-                        set(range.lowerBound + point.x / max(1, proxy.size.width)
-                            * (range.upperBound - range.lowerBound))
-                    }
+                    .onTapGesture { point in set(at: point.x, width: proxy.size.width) }
                 }
                 .frame(height: 44)
             }
