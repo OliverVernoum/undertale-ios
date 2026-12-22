@@ -92,6 +92,16 @@ bool bs_probe_mewmew(const char* path);
 // Dog Shrine, when BSExtras.consoleContent is on and the file is present.
 bool bs_mewmew_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, int32_t level);
 
+// Border mod: any data.win whose bg_border_* backgrounds have pictures, stored as "border_mod.win". The PC game has the border code but not
+// the pictures; the mod's are used by NAME, otherwise our own. Only pictures are used, never its code.
+// Returns how many border pictures it holds, 0 if unusable. Safe on garbage files. Works when nothing is running.
+int32_t bs_probe_border_mod(const char* modPath);
+
+// How Mad Mew Mew looks. RANDOM = one of the others at each fight. DETAILED uses the user's own picture
+// "mewmew_skin.png" beside data.win for her standing pose and colour set 1, adjusted to it, for all others; without the file it is COLOUR_1.
+typedef enum { BS_MEW_RANDOM = 0, BS_MEW_WHITE, BS_MEW_COLOUR_1, BS_MEW_DETAILED } BSMewSkin;
+void bs_set_mewmew_skin(int32_t skin); // any time; takes effect at the next fight
+
 #ifdef __cplusplus
 }
 #endif

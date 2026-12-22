@@ -124,6 +124,15 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
         }
     }
 
+    /// Where the game picture is, in this view's coordinates. Default controls stay off it.
+    var pictureFrame = CGRect.zero {
+        didSet { if pictureFrame != oldValue { setNeedsLayout() } }
+    }
+    /// Hides the controls while the on-screen keyboard is up.
+    var suppressed = false {
+        didSet { if suppressed != oldValue { applySettings() } }
+    }
+
     private struct Finger {
         let onPad: Bool
         var point: CGPoint
@@ -200,7 +209,7 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
     // MARK: State
 
     private func applySettings() {
-        let hide = !isEditing && (!settings.touchEnabled
+        let hide = !isEditing && (suppressed || !settings.touchEnabled
             || (settings.hideWithController && ControllerManager.shared.isConnected))
         if hide { releaseTouches() }
         isHidden = hide
@@ -238,39 +247,17 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
     private var layoutKey: String { "\(isLandscape ? "landscape" : "portrait")-\(isPad ? "pad" : "phone")" }
     private var safeRect: CGRect { bounds.inset(by: safeAreaInsets) }
 
-    private func defaultLayout() -> [TouchControl: (center: CGPoint, diameter: CGFloat)] {
-        let safe = safeRect
-        var pad: CGFloat = isPad ? 200 : 150
-        var button: CGFloat = isPad ? 90 : 68
+    private func defaultLayout() -> [TouchControl: TouchLayout.Spot] {
+        let layout = TouchLayout.defaults(bounds: bounds.size, safe: safeRect, isPad: isPad,
+                                          size: CGFloat(settings.size), picture: pictureFrame)
+        return [.dpad: layout.dpad, .confirm: layout.confirm, .cancel: layout.cancel, .menu: layout.menu]
+    }
 
-        if isLandscape {
-            // Side bars beside a centered 4:3 picture. Where they are too narrow (iPad, small
-            // phones) the floors below make the controls overlap the picture's lower corners.
-            let bar = (bounds.width - min(bounds.width, bounds.height * 4 / 3)) / 2
-            let leftBar = bar - safeAreaInsets.left
-            let rightBar = bar - safeAreaInsets.right
-            pad = min(pad, max(leftBar - 6, pad * 0.75))
-            button = min(button, max((rightBar - 6) / 1.7, button * 0.82))
-            let z = CGPoint(x: safe.maxX - 6 - button / 2, y: safe.maxY - 6 - button * 1.5)
-            return [
-                .dpad: (CGPoint(x: safe.minX + 6 + pad / 2, y: safe.maxY - 16 - pad / 2), pad),
-                .confirm: (z, button),
-                .cancel: (CGPoint(x: z.x - button * 0.7, y: z.y + button * 0.95), button),
-                .menu: (CGPoint(x: z.x, y: z.y - button * 1.3), button),
-            ]
-        }
-
-        let shrink = min(1, safe.width / 360)   // Slide Over and other narrow windows
-        pad *= shrink
-        button *= shrink
-        let y = safe.maxY - 16 - safe.height * 0.06 - pad / 2
-        let right = safe.maxX - 16 - button / 2
-        return [
-            .dpad: (CGPoint(x: safe.minX + 16 + pad / 2, y: y), pad),
-            .confirm: (CGPoint(x: right, y: y - button * 0.4), button),
-            .cancel: (CGPoint(x: right - button - 6, y: y + button * 0.5), button),
-            .menu: (CGPoint(x: right, y: y - button * 1.6), button),
-        ]
+    /// Diameter before the size settings, used for controls the user has placed.
+    private func baseDiameter(_ control: TouchControl) -> CGFloat {
+        let narrow = isLandscape ? 1 : min(1, safeRect.width / 360)
+        if control == .dpad { return (isPad ? 200 : 150) * narrow }
+        return (isPad ? 90 : 68) * narrow
     }
 
     override func layoutSubviews() {
@@ -281,15 +268,15 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
         for (control, standard) in defaultLayout() {
             guard let view = views[control] else { continue }
             var center = standard.center
-            var diameter = standard.diameter * CGFloat(settings.size)
+            var diameter = standard.diameter // already sized and fitted
             if let placement = saved[control.rawValue] {
                 center = CGPoint(x: safe.minX + CGFloat(placement.x) * safe.width,
                                  y: safe.minY + CGFloat(placement.y) * safe.height)
-                diameter *= CGFloat(placement.scale)
+                diameter = baseDiameter(control) * CGFloat(settings.size) * CGFloat(placement.scale)
             }
             diameter = min(diameter, safe.width, safe.height)
             view.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
-            view.center = clamp(center, radius: diameter / 2, in: safe)
+            view.center = TouchLayout.clamp(center, radius: diameter / 2, in: safe)
         }
         bringSubviewToFront(editBar)
     }
@@ -297,11 +284,6 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
     override func safeAreaInsetsDidChange() {
         super.safeAreaInsetsDidChange()
         setNeedsLayout()
-    }
-
-    private func clamp(_ point: CGPoint, radius: CGFloat, in rect: CGRect) -> CGPoint {
-        CGPoint(x: min(max(point.x, rect.minX + radius), rect.maxX - radius),
-                y: min(max(point.y, rect.minY + radius), rect.maxY - radius))
     }
 
     // MARK: Hit testing
@@ -433,8 +415,10 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
     private func store(_ control: TouchControl, center: CGPoint, scaleBy factor: Double) {
         let safe = safeRect
         guard safe.width > 0, safe.height > 0, let view = views[control] else { return }
-        let clamped = clamp(center, radius: view.bounds.width / 2, in: safe)
-        let oldScale = layouts[layoutKey]?[control.rawValue]?.scale ?? 1
+        let clamped = TouchLayout.clamp(center, radius: view.bounds.width / 2, in: safe)
+        // A first move keeps the size on screen, even if the default had been shrunk to fit.
+        let oldScale = layouts[layoutKey]?[control.rawValue]?.scale
+            ?? Double(view.bounds.width / (baseDiameter(control) * CGFloat(settings.size)))
         layouts[layoutKey, default: [:]][control.rawValue] = ControlsSettings.Placement(
             x: Double((clamped.x - safe.minX) / safe.width),
             y: Double((clamped.y - safe.minY) / safe.height),

@@ -44,6 +44,14 @@ func installFolder(_ staged: URL, at target: URL) throws {
     }
 }
 
+/// A full disk is the likely failure with large files, so say it plainly.
+func importFailureReason(_ error: Error) -> String {
+    let underlying = (error as NSError).userInfo[NSUnderlyingErrorKey] as? NSError
+    let full = (error as? CocoaError)?.code == .fileWriteOutOfSpace
+        || (underlying?.domain == NSPOSIXErrorDomain && underlying?.code == Int(ENOSPC))
+    return full ? "Not enough free space on this device. Free some space and try again." : error.localizedDescription
+}
+
 /// A fresh empty folder on the same volume as `target`.
 func makeStagingFolder(for target: URL) throws -> URL {
     let fm = FileManager.default
@@ -57,12 +65,27 @@ func makeStagingFolder(for target: URL) throws -> URL {
 
 @MainActor
 final class GameLibrary: ObservableObject {
-    nonisolated static var gameFolder: URL {
+    static let shared = GameLibrary()
+
+    /// The only game folder that is ever written to.
+    nonisolated static var importedFolder: URL {
         URL.applicationSupportDirectory.appendingPathComponent("Game", isDirectory: true)
     }
+    /// Files built into the app. Read-only: read in place, never copied or changed.
+    nonisolated static var bundledFolder: URL {
+        Bundle.main.bundleURL.appendingPathComponent("Bundled", isDirectory: true)
+    }
+    nonisolated private static func hasData(_ folder: URL) -> Bool {
+        FileManager.default.fileExists(atPath: folder.appendingPathComponent("data.win").path)
+    }
+    nonisolated static var usesBundled: Bool { !hasData(importedFolder) && hasData(bundledFolder) }
+    /// The active folder: an imported game wins over the built-in one.
+    nonisolated static var gameFolder: URL { usesBundled ? bundledFolder : importedFolder }
     nonisolated static var dataWin: URL { gameFolder.appendingPathComponent("data.win") }
+    nonisolated static var hasBundled: Bool { hasData(bundledFolder) }
 
-    @Published private(set) var hasGame = FileManager.default.fileExists(atPath: GameLibrary.dataWin.path)
+    @Published private(set) var hasImported = GameLibrary.hasData(GameLibrary.importedFolder)
+    var hasGame: Bool { hasImported || Self.hasBundled }
     @Published private(set) var isImporting = false
     @Published var message: String?
 
@@ -78,16 +101,33 @@ final class GameLibrary: ObservableObject {
                 defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
                 try validate(staged.appendingPathComponent("data.win"))
                 try excludeFromBackup(staged)
-                try installFolder(staged, at: Self.gameFolder)
-                try excludeFromBackup(Self.gameFolder)
-                hasGame = true
+                // The user's mods live in the folder about to be replaced. On APFS these copies take no space.
+                for mod in Mod.allCases where FileManager.default.fileExists(atPath: mod.importedURL.path) {
+                    try FileManager.default.copyItem(at: mod.importedURL,
+                                                     to: staged.appendingPathComponent(mod.fileName))
+                }
+                try installFolder(staged, at: Self.importedFolder)
+                try excludeFromBackup(Self.importedFolder)
+                hasImported = true
                 // A full Steam install has about 210.
                 message = oggCount < 100
                     ? "Game imported, but only \(oggCount) music files were found, so music will be missing. Re-import the complete game folder to fix this."
                     : "Game imported with \(oggCount) music and sound files."
             } catch {
-                message = "Import failed: \(error.localizedDescription)"
+                message = "Import failed: \(importFailureReason(error))"
             }
+        }
+    }
+
+    /// Deletes the imported game and its mods. Saves are elsewhere and stay.
+    func useBuiltInGame() {
+        guard !isImporting, !bs_is_running(), Self.hasBundled else { return }
+        do {
+            try FileManager.default.removeItem(at: Self.importedFolder)
+            hasImported = false
+            message = "Using the built-in game."
+        } catch {
+            message = "Could not remove the imported game: \(error.localizedDescription)"
         }
     }
 
@@ -133,7 +173,7 @@ final class GameLibrary: ObservableObject {
                 }
             }
 
-            let staged = try makeStagingFolder(for: gameFolder)
+            let staged = try makeStagingFolder(for: importedFolder)
             do {
                 for copy in copies {
                     try coordinatedRead(copy.source) {

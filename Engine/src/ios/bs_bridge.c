@@ -18,6 +18,8 @@
 #include "log.h"
 #include "extras.h"
 #include "extras_mewmew.h"
+#include "extras_console.h"
+#include "extras_borders.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -34,12 +36,7 @@ static float gMasterVolume = 1.0f;
 static GLuint gHostFramebuffer = 0;
 static int32_t gWindowW = 0;
 static int32_t gWindowH = 0;
-
-// Stubs: the console branch has the real ones. Drop these when merging.
 BSExtras gExtras;
-float gMusicVolume = 1.0f;
-float gEffectsVolume = 1.0f;
-void bs_set_extras(BSExtras extras) { gExtras = extras; }
 
 void platformLog(const logType type, const char* format, va_list va) {
     static const char* const prefixes[] = { "", "Warning: ", "Error: ", "Debug: " };
@@ -110,8 +107,10 @@ done:
 
 static bool getWindowSize(int32_t* outW, int32_t* outH) {
     if (gWindowW <= 0 || gWindowH <= 0) return false;
-    if (outW != nullptr) *outW = gWindowW;
-    if (outH != nullptr) *outH = gWindowH;
+    int32_t w = gWindowW, h = gWindowH;
+    ExtrasConsole_windowSize(&w, &h);
+    if (outW != nullptr) *outW = w;
+    if (outH != nullptr) *outH = h;
     return true;
 }
 
@@ -191,6 +190,7 @@ bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFrame
     gAudioDevice = maAudio != nullptr ? &maAudio->device : nullptr;
     bs_set_master_volume(gMasterVolume);
 
+    ExtrasConsole_start(runner);
     Runner_initFirstRoom(runner);
     gRunner = runner;
     ExtrasMewmew_start(runner, dataWinPath, savesPath);
@@ -210,6 +210,7 @@ void bs_stop(void) {
     gRunner = nullptr;
     gAudioDevice = nullptr;
     ExtrasMewmew_stop(runner);
+    ExtrasConsole_stop();
 
     // Audio first: its mixer thread reads sound data owned by the data.win
     runner->audioSystem->vtable->destroy(runner->audioSystem);
@@ -252,7 +253,11 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
 
     if (0.0f > deltaSeconds) deltaSeconds = 0.0f;
     runner->deltaTime = deltaSeconds * 1000000;
-    if (!ExtrasMewmew_step(runner)) Runner_step(runner);
+    if (!ExtrasMewmew_step(runner)) {
+        ExtrasConsole_beforeStep(runner);
+        Runner_step(runner);
+        ExtrasConsole_afterStep(runner);
+    }
     if (ExtrasMewmew_wantsExit()) return BS_FRAME_EXIT;
     // Capped so that a lag spike does not finish an audio fade at once
     runner->audioSystem->vtable->update(runner->audioSystem, deltaSeconds > 0.1f ? 0.1f : deltaSeconds);
@@ -273,6 +278,10 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     int32_t gameW = runner->applicationWidth;
     int32_t gameH = runner->applicationHeight;
 
+    bool border = ExtrasConsole_borderOn();
+    bool gameAutoDraw = runner->appSurfaceAutoDraw;
+    if (border) runner->appSurfaceAutoDraw = false; // obj_time draws it, inside the border
+
     glBindFramebuffer(GL_FRAMEBUFFER, gHostFramebuffer);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -281,9 +290,13 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     Runner_beginFrame(runner, gameW, gameH, widthPx, heightPx, widthPx, heightPx);
     if (!ExtrasMewmew_draw(runner, gameW, gameH)) Runner_drawViews(runner, gameW, gameH, false);
     runner->renderer->vtable->endFrameInit(runner->renderer);
+    if (border) ExtrasConsole_beginPostDraw(runner);
     Runner_drawPost(runner, widthPx, heightPx);
+    if (border) ExtrasConsole_endPostDraw(runner);
+    ExtrasBorders_endFrame(runner);
     runner->renderer->vtable->endFrameEnd(runner->renderer);
     Runner_drawGUI(runner, widthPx, heightPx, gameW, gameH);
+    if (border) runner->appSurfaceAutoDraw = gameAutoDraw;
 
     // Like the original runner, a frame that queued a room change is not presented
     bool present = runner->pendingRoom == -1;
@@ -295,6 +308,8 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
 
 void bs_key(int32_t vk, bool down) {
     if (gRunner == nullptr) return; // the keyboard functions range-check vk
+    // A hardware keyboard sends its letters both as keys and as text
+    if (down && (vk == 'Z' || vk == 'X' || vk == 'C') && bs_wants_text()) return;
     if (down) RunnerKeyboard_onKeyDown(gRunner->keyboard, vk);
     else RunnerKeyboard_onKeyUp(gRunner->keyboard, vk);
 }
@@ -307,6 +322,18 @@ void bs_release_all_keys(void) {
     }
 }
 
+void bs_text(uint32_t codepoint) {
+    if (bs_wants_text()) ExtrasConsole_queueText(codepoint);
+}
+
+bool bs_wants_text(void) {
+    return gRunner != nullptr && ExtrasConsole_wantsText(gRunner);
+}
+
+void bs_set_extras(BSExtras extras) {
+    gExtras = extras;
+}
+
 // ===[ Audio ]===
 
 void bs_audio_suspend(void) {
@@ -315,10 +342,25 @@ void bs_audio_suspend(void) {
 
 void bs_audio_resume(void) {
     if (gRunner != nullptr) gRunner->audioSystem->vtable->resume(gRunner->audioSystem);
+    bs_set_master_volume(gMasterVolume); // resume may have made a new device
+}
+
+static float clampVolume(float volume) {
+    return volume > 0.0f ? (volume < 1.0f ? volume : 1.0f) : 0.0f; // NaN becomes 0
+}
+
+void bs_set_music_volume(float volume) {
+    gMusicVolume = clampVolume(volume);
+    if (gAudioDevice != nullptr) MaAudioSystem_refreshVolumes((MaAudioSystem*) gRunner->audioSystem);
+}
+
+void bs_set_effects_volume(float volume) {
+    gEffectsVolume = clampVolume(volume);
+    if (gAudioDevice != nullptr) MaAudioSystem_refreshVolumes((MaAudioSystem*) gRunner->audioSystem);
 }
 
 // On the device, not through setMasterGain: the game owns that one (audio_master_gain) and would overwrite it.
 void bs_set_master_volume(float volume) {
-    gMasterVolume = volume > 0.0f ? (volume < 1.0f ? volume : 1.0f) : 0.0f; // NaN becomes 0
+    gMasterVolume = clampVolume(volume);
     if (gAudioDevice != nullptr) ma_device_set_master_volume(gAudioDevice, gMasterVolume);
 }

@@ -22,6 +22,7 @@
 #include "stb_ds.h"
 #ifdef BS_EXTRAS
 #include "extras_mewmew.h"
+#include "extras_console.h"
 #endif
 
 #include <errno.h>
@@ -440,6 +441,9 @@ static void Runner_executeResolvedEvent(Runner* runner, Instance* instance, Inst
     }
 #endif
 
+#ifdef BS_EXTRAS
+    bool consolePrevious = ExtrasConsole_enterEvent(runner, codeId);
+#endif
     VM_executeCodeIgnoreInvalidCodeIndices(
         runner->vmContext,
         codeId,
@@ -450,6 +454,9 @@ static void Runner_executeResolvedEvent(Runner* runner, Instance* instance, Inst
         eventSubtype,
         0
     );
+#ifdef BS_EXTRAS
+    ExtrasConsole_leaveEvent(runner, consolePrevious);
+#endif
 
     vm->actionRelativeFlag = savedActionRelativeFlag;
 }
@@ -1288,7 +1295,11 @@ void Runner_drawPost(Runner* runner, int32_t windowW, int32_t windowH) {
     Drawable* drawables = runner->cachedDrawables;
     int32_t drawableCount = (int32_t) arrlen(drawables);
 
-    beginGuiPass(runner, windowW, windowH, windowW, windowH, RENDER_TARGET_HOST_FRAMEBUFFER);
+    int32_t guiW = windowW, guiH = windowH;
+#ifdef BS_EXTRAS
+    ExtrasConsole_postDrawSize(&guiW, &guiH);
+#endif
+    beginGuiPass(runner, guiW, guiH, windowW, windowH, RENDER_TARGET_HOST_FRAMEBUFFER);
     fireDrawSubtype(runner, drawables, drawableCount, DRAW_POST);
     endGuiPass(runner);
 }
@@ -2489,7 +2500,7 @@ static void flattenCollisionEvents(Runner* runner) {
             depth++;
         }
 
-        qsort(dst->events, dst->eventCount, sizeof(FlattenedCollisionEvent), compareTargetObjectIndexAscending);
+        if (dst->eventCount > 0) qsort(dst->events, dst->eventCount, sizeof(FlattenedCollisionEvent), compareTargetObjectIndexAscending);
     }
 }
 
