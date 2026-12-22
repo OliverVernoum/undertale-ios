@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "extras.h"
+#include "extras_borders.h"
 #include "instance.h"
 #include "runner.h"
 #include "runner_keyboard.h"
@@ -45,7 +46,8 @@ static const struct { uint8_t id; const char* background; } borders[] = {
     [BS_BORDER_RAD] = { 10, "bg_border_rad_1080" },
 };
 
-static const Background* gBorderBackgrounds[BS_BORDER_RAD + 1];
+static int32_t gBorderBackgrounds[BS_BORDER_RAD + 1];
+static Runner* gConsoleRunner = nullptr;
 static uint8_t* gCodeFlags = nullptr; // per code entry
 static bool gSeesPs4 = false;
 static uint32_t gPrimedTime = 0; // instance id of the obj_time whose border was switched on
@@ -91,6 +93,8 @@ static Instance* findInstance(Runner* runner, int32_t objectIndex) {
 void ExtrasConsole_start(Runner* runner) {
     DataWin* dataWin = runner->dataWin;
     ExtrasConsole_stop();
+    gConsoleRunner = runner;
+    ExtrasBorders_start(runner);
     gCodeFlags = safeCalloc(dataWin->code.count, 1);
     repeat(dataWin->code.count, i) {
         repeat(sizeof(allowlist) / sizeof(*allowlist), j) {
@@ -99,7 +103,7 @@ void ExtrasConsole_start(Runner* runner) {
     }
     repeat(dataWin->bgnd.count, i) {
         repeat(sizeof(borders) / sizeof(*borders), j) {
-            if (j > 0 && strcmp(dataWin->bgnd.backgrounds[i].name, borders[j].background) == 0) gBorderBackgrounds[j] = &dataWin->bgnd.backgrounds[i];
+            if (j > 0 && strcmp(dataWin->bgnd.backgrounds[i].name, borders[j].background) == 0) gBorderBackgrounds[j] = (int32_t) i;
         }
     }
     repeat(dataWin->objt.count, i) {
@@ -113,7 +117,9 @@ void ExtrasConsole_start(Runner* runner) {
 void ExtrasConsole_stop(void) {
     free(gCodeFlags);
     gCodeFlags = nullptr;
-    memset(gBorderBackgrounds, 0, sizeof(gBorderBackgrounds));
+    repeat(BS_BORDER_RAD + 1, i) gBorderBackgrounds[i] = -1;
+    gConsoleRunner = nullptr;
+    ExtrasBorders_stop();
     gSeesPs4 = false;
     gPrimedTime = 0;
     gShownBorder = BS_BORDER_OFF;
@@ -161,11 +167,10 @@ static void placeDogShrine(Runner* runner) {
 
 // ===[ Borders ]===
 
-// The PC data.win names the border backgrounds but has no picture for them. Without one the game would only get smaller, so the border stays off.
+// The PC data.win names the border backgrounds but has no picture for them; extras_borders.c steps in.
 bool ExtrasConsole_borderOn(void) {
-    if (BS_BORDER_OFF >= gExtras.border || gExtras.border > BS_BORDER_RAD) return false;
-    const Background* background = gBorderBackgrounds[gExtras.border];
-    return background != nullptr && background->tpagIndex >= 0;
+    if (gConsoleRunner == nullptr || BS_BORDER_OFF >= gExtras.border || gExtras.border > BS_BORDER_RAD) return false;
+    return ExtrasBorders_has(gConsoleRunner, gBorderBackgrounds[gExtras.border]);
 }
 
 // The app's choice must not reach the game's own setting, which its settings menu saves in config.ini.

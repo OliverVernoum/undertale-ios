@@ -5,7 +5,6 @@
 //   VOLUMES=frame:music:effects,...  frame -1 is before the first start
 //   EXTRAS=frame:border:consoleContent,...  TEXT=frame:words (backspace is <)
 //   POKE=frame:name=value,...  name is a global, object.variable, flag.N, or room with a room name as value
-//   FAKEART=1                  gives the border backgrounds, which have no picture on PC, a piece of another background each
 //   PEEK=frame:name,...        prints it after that frame
 #include "bs_bridge.h"
 
@@ -144,26 +143,6 @@ static RValue* findVar(char* name) {
     return value && dot && strcmp(name, "flag") == 0 ? GMLArray_slot(value->array, atoi(dot + 1)) : value;
 }
 
-static void fakeArt(void) {
-    DataWin* dw = gGame->dataWin;
-    uint32_t source = 0;
-    for (uint32_t i = 0; i < dw->bgnd.count; i++) {
-        Background* bg = &dw->bgnd.backgrounds[i];
-        if (strncmp(bg->name, "bg_border_", 10) != 0 || !strstr(bg->name, "1080") || bg->tpagIndex >= 0) continue;
-        // the middle of some other background, stretched; a few items at the end of the table are overwritten for it
-        int32_t from;
-        do from = dw->bgnd.backgrounds[source++].tpagIndex; while (0 > from || dw->tpag.items[from].sourceWidth < 60 || dw->tpag.items[from].sourceHeight < 60);
-        TexturePageItem item = dw->tpag.items[from];
-        item.sourceX += item.sourceWidth / 2; item.sourceY += item.sourceHeight / 2;
-        item.sourceWidth = item.sourceHeight = 16;
-        item.targetX = item.targetY = 0;
-        item.targetWidth = item.boundingWidth = strstr(bg->name, "1080_") ? 80 : 1920;
-        item.targetHeight = item.boundingHeight = strstr(bg->name, "1080_") ? 80 : 1080;
-        bg->tpagIndex = (int32_t) (dw->tpag.count - 1 - source);
-        dw->tpag.items[bg->tpagIndex] = item;
-    }
-}
-
 static void pokes(const char* list, int frame) {
     for (const char* p = list; p; p = next(p)) {
         int f;
@@ -255,7 +234,6 @@ int main(int argc, char** argv) {
             volumes(frame);
             const char* text = getenv("TEXT");
             if (text && atoi(text) == frame) for (text = strchr(text, ':') + 1; *text; text++) bs_text(*text == '<' ? 8 : (uint32_t) *text);
-            if (gGame && frame == 1 && getenv("FAKEART")) fakeArt();
             if (gGame) pokes(getenv("POKE"), frame);
             BSFrameResult result = bs_step_and_draw(w, h, 1.0f / 30);
             double spent = now() - t0;

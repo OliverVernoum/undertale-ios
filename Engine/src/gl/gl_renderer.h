@@ -87,4 +87,10 @@ typedef struct GLModernRenderer {
 bool GLRenderer_ensureTextureLoaded(GLRenderer* gl, uint32_t pageId);
 Renderer* GLRenderer_create(void);
 
+#ifdef BS_EXTRAS
+// A picture that is no sprite: returns its TPAG index. scale: how many units one of its pixels covers.
+int32_t GLRenderer_createPicture(GLRenderer* gl, const uint8_t* rgba, int32_t w, int32_t h, int32_t scale);
+void GLRenderer_deletePicture(GLRenderer* gl, int32_t tpagIndex);
+#endif
+
 #endif /* _BS_GL_RENDERER_H_ */

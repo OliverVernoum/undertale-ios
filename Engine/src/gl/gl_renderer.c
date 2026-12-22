@@ -3057,6 +3057,44 @@ static int32_t glCreateSpriteFromSurface(Renderer* renderer, int32_t surfaceID, 
     return (int32_t) spriteIndex;
 }
 
+#ifdef BS_EXTRAS
+int32_t GLRenderer_createPicture(GLRenderer* gl, const uint8_t* rgba, int32_t w, int32_t h, int32_t scale) {
+    DataWin* dw = gl->base.dataWin;
+    flushBatch(gl);
+    GLint prevTexture = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevTexture);
+    GLuint texture;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, gl->textureFormat, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    GLCommon_applyTexFilter(gl->base.texFilter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, (GLuint) prevTexture);
+
+    uint32_t pageId = findOrAllocTexturePageSlot(gl);
+    gl->glTextures[pageId] = texture;
+    gl->textureWidths[pageId] = w;
+    gl->textureHeights[pageId] = h;
+    gl->textureLoaded[pageId] = true;
+    uint32_t tpagIndex = findOrAllocTpagSlot(dw, gl->originalTpagCount);
+    dw->tpag.items[tpagIndex] = (TexturePageItem) {
+        .present = true, .sourceWidth = (uint16_t) w, .sourceHeight = (uint16_t) h,
+        .targetWidth = (uint16_t) (w * scale), .targetHeight = (uint16_t) (h * scale),
+        .boundingWidth = (uint16_t) (w * scale), .boundingHeight = (uint16_t) (h * scale), .texturePageId = (int16_t) pageId,
+    };
+    return (int32_t) tpagIndex;
+}
+
+void GLRenderer_deletePicture(GLRenderer* gl, int32_t tpagIndex) {
+    TexturePageItem* tpag = &gl->base.dataWin->tpag.items[tpagIndex];
+    flushBatch(gl);
+    glDeleteTextures(1, &gl->glTextures[tpag->texturePageId]);
+    gl->glTextures[tpag->texturePageId] = 0;
+    tpag->texturePageId = -1;
+}
+#endif
+
 static void glDeleteSprite(Renderer* renderer, int32_t spriteIndex) {
     GLRenderer* gl = (GLRenderer*) renderer;
     DataWin* dw = renderer->dataWin;

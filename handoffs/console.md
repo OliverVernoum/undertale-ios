@@ -1,17 +1,20 @@
-# console: ready, EXCEPT borders, which cannot show anything with this data.win
+# console: ready
 
-## Needs a decision: there is no border art in the user's data.win
-- All 52 `bg_border_*` backgrounds are there by name only: their texture pointer is 0. The 26 texture pages hold no border and no TPAG item is unreferenced (all PNGs in the file were counted). The PC build has the border code, not the pictures.
-- The original border code is wired up and works, but it has nothing to draw. `ExtrasConsole_borderOn()` therefore stays false when the chosen border has no picture, and the frame is identical to border off. Otherwise the game would only shrink inside a black frame.
-- **As it stands the app's border setting does nothing.** Hide it, or decide on our own procedural borders. They would plug in by giving those backgrounds a picture (`bgnd.backgrounds[i].tpagIndex`) after bs_start; fades, areas and battle rules then come from the original code. Not done here: it was not asked for, and it would not be the PS4 art.
+## Border pictures
+- His data.win names 52 `bg_border_*` backgrounds but holds no picture for any of them (null texture pointers, no unreferenced TPAG item, no such page). The code is there, the art is not.
+- Order: data.win's own picture, then a border pack (to be merged), then our own from `extras_borders.c`.
+- **Merge point for the pack: `ExtrasBorders_want()`**, plus `ExtrasBorders_has()`, which decides whether a border counts as on. `want` runs for every background whose size the game asks for, so also for the 18 sepia overlays, which we do not draw. A pack may also set `bgnd.backgrounds[i].tpagIndex` itself: ours then steps back, and only ever frees what it made.
+- Ours: nine 480x270 patterns drawn in code (one pixel = one pixel of the game's art, nearest scaling), no characters, not modelled on the PS4 art. Made when first drawn, freed the first frame they are not: 0.5 MB each, at most two during a fade. Sepia has no idle animation in ours.
+- `bg_border_water2_1080` is never asked for: border 6 and Dynamic draw water1. The pack not having it does not matter.
 
 ## Files
 - `Engine/src/ios/extras_console.{c,h}`: everything below. `Engine/src/ios/extras.h`: the shared declaration.
+- `Engine/src/ios/extras_borders.{c,h}`: our border pictures and when they are made. `gl_renderer`: GLRenderer_createPicture/deletePicture. `vm_builtins.c`: one call in background_get_width and background_get_height.
 - `bs_bridge.c`: `gExtras`, bs_set_extras, bs_text, bs_wants_text, the two volumes, border hooks around the draw, Z/X/C key-downs ignored while text is wanted.
 - `runner.c`: hook around each event handler, size of the Post Draw pass, qsort guard. `opword.h`: shift on the unsigned value.
 - `gl_renderer.c`: `sprite_create_from_surface` left its surface bound. Harmless on PC, but the lab camera room (room_fire_lab1) was black with a border.
 - `ma_audio_system.{c,h}`: user volumes, new device on resume. `sources.txt`: one line.
-- `linux-harness`: `--wrap=Runner_step` and environment options (EXTRAS, POKE, PEEK, TEXT, VOLUMES, FAKEART, WHILE_SUSPENDED), described at the top of main.c.
+- `linux-harness`: `--wrap=Runner_step` and environment options (EXTRAS, POKE, PEEK, TEXT, VOLUMES, WHILE_SUSPENDED), described at the top of main.c.
 
 ## How it works
 A short list of events, found by name, sees os_type 14 and global.osflavor 4 while it runs, if the matching extra is on. Scripts it calls see the same; events it triggers do not. Everything else stays PC: saves, buttons, controls, config.ini.
@@ -66,19 +69,20 @@ Every osflavor/os_type gate in dis.txt:
 
 ## Evidence (Linux harness, outputs in /tmp/w-console, nothing from the game is in the repo)
 - **Everything off = master:** with a fixed clock, 78 of 78 frames (2000-frame opening, 1179x900) and 59 of 59 (Papyrus's house, 2556x1179) are byte-identical, saves too. Without the fixed clock master does not even match itself.
-- **Border without art:** identical to off. Switching borders in mid-game and off again: later frames and saves identical.
-- **Border with placeholder pictures** (`FAKEART=1`, pieces of other backgrounds), looked at: all ten ids, the sepia flowers changing frame when idle, Dynamic fading ruins -> snow -> water and hotland -> castle, 5 screen shapes, Toriel, Sans, Omega Flowey and GAME OVER keep the border, Asgore (100) and Asriel (255) turn it off.
+- **Real pictures** (the borders mod's data.win run directly, read-only), looked at: the game sits exactly in the opening of all ten, the sepia flowers turn when idle and line up with the background, Dynamic fades ruins -> snow -> water -> hotland -> castle, a battle and GAME OVER keep the border, output sizes 960x540, 1334x750, 2556x1179, 1179x2556, 2732x2048.
+- **Our pictures** with his own data.win: same list except sepia idle and the extra sizes. 0.3-2 ms to draw on this machine. Contact sheet: /tmp/w-console/show/own-borders.png.
+- Earlier, with placeholder pictures: Sans and Omega Flowey keep the border, Asgore (100) and Asriel (255) turn it off; switching borders in mid-game and off again leaves later frames and saves identical.
 - **Dog Shrine:** hand-made save, walked in through the sink, gave 2G, walked out, saved at the castle elevator. Reloaded with consoleContent off: right room, frames identical to master's build on the same save, and the sink is a dead end. On again: fairy lights. Flag 294 set to 15: all decorations. Sink also opens for a save with the date done and flag 82 = 0.
 - Both frog texts differ on/off as expected; the box in the dump appears only with it on.
 - **Essay:** reached by playing Mettaton EX's turn. A 35-character burst with 5 backspaces and x X z Z c C arrived exactly, while Z was pressed every 20 frames; Mettaton answered "legs"; the fight went on. bs_wants_text true only during typing.
 - **Volumes** (RMS, null sink, intro): both on 3350, music off 0-617 (text blips), effects off 3320, both off 0, music 0.25 while playing 863. Kept over stop/start.
 - **Dead device:** sound server killed and restarted during a suspend: device remade, music went on, master volume 0.5 still applied (1683 before, 1675 after).
 - ASan + UBSan over the shrine run, the essay with border changes, and lab camera + Asgore: no reports; the two old UBSan ones are gone. `probe` passes.
-- clang -fsyntax-only for arm64-apple-ios17.0 against hand-written stubs: the 6 changed or related files pass.
+- clang -fsyntax-only for arm64-apple-ios17.0 against hand-written stubs: all changed files pass.
 
 ## NOT tested
 - Xcode, iOS, a real media services reset, a real on-screen or hardware keyboard.
-- Real border pictures: how they look scaled, memory, loading hitches.
+- Loading hitch and memory of the pack's full-size pictures on a phone; ours on a phone.
 - Borders in the cutscenes that switch them (flowey_wilt, asrielappear, barrier rooms, Napstablook, the ending): only read in the code. Forced battle jumps skip the code that turns the border back on, so that was not seen either.
 - Shrine donations past level 1 by playing, its music (those .ogg files were not in the test folder), talking to the box in the dump, the PS4 date itself, the Japanese essay.
 - A volume change during a game fade (same formula, not measured).

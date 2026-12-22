@@ -18,6 +18,7 @@
 #include "log.h"
 #include "extras.h"
 #include "extras_console.h"
+#include "extras_borders.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -279,6 +280,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     if (border) ExtrasConsole_beginPostDraw(runner);
     Runner_drawPost(runner, widthPx, heightPx);
     if (border) ExtrasConsole_endPostDraw(runner);
+    ExtrasBorders_endFrame(runner);
     runner->renderer->vtable->endFrameEnd(runner->renderer);
     Runner_drawGUI(runner, widthPx, heightPx, gameW, gameH);
     if (border) runner->appSurfaceAutoDraw = gameAutoDraw;

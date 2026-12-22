@@ -29,6 +29,9 @@
 
 #include "rvalue.h"
 #include "stb_ds.h"
+#ifdef BS_EXTRAS
+#include "extras_borders.h"
+#endif
 #include "text_utils.h"
 #include "collision.h"
 #include "ini.h"
@@ -12719,6 +12722,9 @@ static RValue builtin_draw_background_tiled_ext(VMContext* ctx, RValue* args, MA
 static RValue builtin_background_get_width(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
     REQUIRE_ARGC_AT_LEAST("background_get_width", 1, RValue_makeReal(0.0));
     int32_t bgIndex = RValue_toInt32(args[0]);
+#ifdef BS_EXTRAS
+    ExtrasBorders_want(ctx->runner, bgIndex); // the border code asks for the size right before it draws
+#endif
     int32_t tpagIndex = Renderer_resolveBackgroundTPAGIndex(ctx->dataWin, bgIndex);
     if (0 > tpagIndex) return RValue_makeReal(0.0);
     return RValue_makeReal((GMLReal) ctx->dataWin->tpag.items[tpagIndex].boundingWidth);
@@ -12735,6 +12741,9 @@ static RValue builtin_background_get_texture(VMContext* ctx, RValue* args, int32
 static RValue builtin_background_get_height(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
     REQUIRE_ARGC_AT_LEAST("background_get_height", 1, RValue_makeReal(0.0));
     int32_t bgIndex = RValue_toInt32(args[0]);
+#ifdef BS_EXTRAS
+    ExtrasBorders_want(ctx->runner, bgIndex); // the border code asks for the size right before it draws
+#endif
     int32_t tpagIndex = Renderer_resolveBackgroundTPAGIndex(ctx->dataWin, bgIndex);
     if (0 > tpagIndex) return RValue_makeReal(0.0);
     return RValue_makeReal((GMLReal) ctx->dataWin->tpag.items[tpagIndex].boundingHeight);
