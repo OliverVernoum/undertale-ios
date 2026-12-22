@@ -42,7 +42,20 @@
 #include "string_compat.h"
 #include "stb_ds.h"
 
+#ifdef BS_EXTRAS
+#include "extras_console.h"
+#endif
+
 // ===[ Helpers ]===
+
+// Everything between a sound's own gain (what the game sets, fades and reads back) and the mixer
+static float soundGain(const AudioSystem* audio, int32_t soundIndex) {
+    float gain = AudioSystem_soundGroupGain(audio, soundIndex);
+#ifdef BS_EXTRAS
+    gain *= ExtrasConsole_soundVolume(audio->audioGroups[0], soundIndex);
+#endif
+    return gain;
+}
 
 static SoundInstance* findFreeSlot(MaAudioSystem* ma) {
     // First pass: find an inactive slot
@@ -120,14 +133,12 @@ static char* resolveExternalPath(MaAudioSystem* ma, Sound* sound) {
 
 // ===[ Vtable Implementations ]===
 
-static void maInit(AudioSystem* audio, DataWin* dataWin, FileSystem* fileSystem) {
-    MaAudioSystem* ma = (MaAudioSystem*) audio;
-    arrput(ma->base.audioGroups, dataWin);
-    ma->fileSystem = fileSystem;
-
+// sampleRate 0 = whatever the hardware uses
+static ma_result initDevice(MaAudioSystem* ma, ma_uint32 sampleRate) {
     ma_device_config deviceConfig = ma_device_config_init(ma_device_type_playback);
     deviceConfig.playback.format   = ma_format_f32;
     deviceConfig.playback.channels = 2;
+    deviceConfig.sampleRate        = sampleRate;
     deviceConfig.periods           = 3;
     deviceConfig.periodSizeInMilliseconds = 10;
     deviceConfig.dataCallback = ma_engine_data_callback_internal;
@@ -137,7 +148,15 @@ static void maInit(AudioSystem* audio, DataWin* dataWin, FileSystem* fileSystem)
     contextConfig.coreaudio.sessionCategory = ma_ios_session_category_none;
     contextConfig.coreaudio.noAudioSessionActivate = MA_TRUE;
     contextConfig.coreaudio.noAudioSessionDeactivate = MA_TRUE;
-    ma_result deviceResult = ma_device_init_ex(NULL, 0, &contextConfig, &deviceConfig, &ma->device);
+    return ma_device_init_ex(NULL, 0, &contextConfig, &deviceConfig, &ma->device);
+}
+
+static void maInit(AudioSystem* audio, DataWin* dataWin, FileSystem* fileSystem) {
+    MaAudioSystem* ma = (MaAudioSystem*) audio;
+    arrput(ma->base.audioGroups, dataWin);
+    ma->fileSystem = fileSystem;
+
+    ma_result deviceResult = initDevice(ma, 0);
     if (deviceResult != MA_SUCCESS) {
         logError("Audio: Failed to initialize playback device (error %d)\n", deviceResult);
         return;
@@ -227,7 +246,7 @@ static void maUpdate(AudioSystem* audio, float deltaTime) {
             }
         }
         if (soundFading || groupChanged)
-            ma_sound_set_volume(&inst->maSound, inst->currentGain * AudioSystem_soundGroupGain(audio, inst->soundIndex));
+            ma_sound_set_volume(&inst->maSound, inst->currentGain * soundGain(audio, inst->soundIndex));
 
         // Clean up ended non-looping sounds (ma_sound_at_end avoids reaping still-loading async sounds)
         if (!inst->pendingStart && ma_sound_at_end(&inst->maSound) && !ma_sound_is_looping(&inst->maSound)) {
@@ -349,7 +368,7 @@ static int32_t maPlaySound(AudioSystem* audio, int32_t soundIndex, int32_t prior
     ma_sound_set_spatialization_enabled(&slot->maSound, MA_FALSE);
     float volume = isStream ? streamGain : sound->volume;
     float pitch = isStream ? streamPitch : sound->pitch;
-    ma_sound_set_volume(&slot->maSound, volume * AudioSystem_soundGroupGain(audio, soundIndex));
+    ma_sound_set_volume(&slot->maSound, volume * soundGain(audio, soundIndex));
     if (pitch != 1.0f) {
         ma_sound_set_pitch(&slot->maSound, pitch);
     }
@@ -553,7 +572,12 @@ static void maSuspend(AudioSystem* audio) {
 
 static void maResume(AudioSystem* audio) {
     MaAudioSystem* ma = (MaAudioSystem*) audio;
-    ma_device_start(ma_engine_get_device(&ma->engine));
+    if (ma_engine_get_device(&ma->engine) == nullptr || ma_device_start(&ma->device) == MA_SUCCESS) return;
+    // Dead for good, as after an iOS media services reset. The engine and its sounds do not depend on the device, only on its sample rate.
+    logWarn("Audio: device does not start again, making a new one\n");
+    ma_device_uninit(&ma->device);
+    if (initDevice(ma, ma_engine_get_sample_rate(&ma->engine)) != MA_SUCCESS || ma_device_start(&ma->device) != MA_SUCCESS)
+        logError("Audio: no new device; the next resume tries again\n");
 }
 
 static void maSetSoundGain(AudioSystem* audio, int32_t soundOrInstance, float gain, uint32_t timeMs) {
@@ -578,7 +602,7 @@ static void maSetSoundGain(AudioSystem* audio, int32_t soundOrInstance, float ga
                 inst->currentGain = gain;
                 inst->targetGain = gain;
                 inst->fadeTimeRemaining = 0.0f;
-                ma_sound_set_volume(&inst->maSound, gain * AudioSystem_soundGroupGain(audio, inst->soundIndex));
+                ma_sound_set_volume(&inst->maSound, gain * soundGain(audio, inst->soundIndex));
             } else {
                 inst->startGain = inst->currentGain;
                 inst->targetGain = gain;
@@ -601,7 +625,7 @@ static void maSetSoundGain(AudioSystem* audio, int32_t soundOrInstance, float ga
                         inst->currentGain = gain;
                         inst->targetGain = gain;
                         inst->fadeTimeRemaining = 0.0f;
-                        ma_sound_set_volume(&inst->maSound, gain * AudioSystem_soundGroupGain(audio, inst->soundIndex));
+                        ma_sound_set_volume(&inst->maSound, gain * soundGain(audio, inst->soundIndex));
                     } else {
                         inst->startGain = inst->currentGain;
                         inst->targetGain = gain;
@@ -873,13 +897,20 @@ static void maSetChannelCount(MAYBE_UNUSED AudioSystem* audio, MAYBE_UNUSED int3
     // miniaudio handles channel management internally, this is a no-op
 }
 
+void MaAudioSystem_refreshVolumes(MaAudioSystem* ma) {
+    repeat(MAX_SOUND_INSTANCES, i) {
+        SoundInstance* inst = &ma->instances[i];
+        if (inst->active) ma_sound_set_volume(&inst->maSound, inst->currentGain * soundGain(&ma->base, inst->soundIndex));
+    }
+}
+
 static void maSetGroupGain(AudioSystem* audio, int32_t groupIndex, float gain, uint32_t timeMs) {
     MaAudioSystem* ma = (MaAudioSystem*) audio;
     AudioSystem_setGroupGain(audio, groupIndex, gain, timeMs);
     repeat(MAX_SOUND_INSTANCES, i) {
         SoundInstance* inst = &ma->instances[i];
         if (inst->active && AudioSystem_soundGroup(audio, inst->soundIndex) == groupIndex)
-            ma_sound_set_volume(&inst->maSound, inst->currentGain * AudioSystem_soundGroupGain(audio, inst->soundIndex));
+            ma_sound_set_volume(&inst->maSound, inst->currentGain * soundGain(audio, inst->soundIndex));
     }
 }
 

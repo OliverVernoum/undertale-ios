@@ -32,7 +32,7 @@ static inline bool OpWord_hasOperand(OpWord opword) {
 }
 
 static inline int32_t OpWord_branchOffset(OpWord opword) {
-    return (((int32_t) opword.value) << 9) >> 7;
+    return ((int32_t) (opword.value << 9)) >> 7;
 }
 
 static uint32_t OpWord_operandSize(OpWord opword) {
