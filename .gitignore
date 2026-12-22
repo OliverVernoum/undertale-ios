@@ -3,3 +3,7 @@ xcuserdata/
 __pycache__/
 Engine/tests/
 Engine/artifacts/
+Bundled/*
+!Bundled/README.txt
+build/
+*.ipa
