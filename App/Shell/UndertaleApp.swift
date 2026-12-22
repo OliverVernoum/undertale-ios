@@ -20,11 +20,12 @@ final class AppModel: ObservableObject {
     @Published var screen = Screen.home
     @Published var showSettings = false
     var editAfterSettings = false
-    let library = GameLibrary()
+    let library = GameLibrary.shared
 
     init() {
         AppSettings.register()
         DojoScratch.removeLeftovers()
+        ModLibrary.applyBundledDefaults()
         ControllerManager.shared.start()
         assert(GameViewController.pictureRectSelfCheck())
     }
@@ -91,6 +92,7 @@ struct HomeView: View {
     @State private var showSaves = false
 
     var body: some View {
+        // Settings covers this screen and shows messages itself; the alert waits until it closes.
         ScrollView {
             VStack(spacing: 16) {
                 Text("Undertale")
@@ -101,9 +103,11 @@ struct HomeView: View {
                     button("Battle Dojo") { model.screen = .dojo }
                     button("Settings") { model.showSettings = true }
                     button("Import / Export saves") { showSaves = true }
-                    Button("Re-import game folder") { pickingFolder = true }
-                        .font(.footnote)
-                        .padding(.top, 8)
+                    if library.hasImported {
+                        Button("Re-import game folder") { pickingFolder = true }
+                            .font(.footnote)
+                            .padding(.top, 8)
+                    }
                 } else {
                     Text("This app needs your own copy of Undertale. Copy the game folder from your computer to Files, then import it here.")
                         .multilineTextAlignment(.center)
@@ -132,8 +136,8 @@ struct HomeView: View {
             }
         }
         .alert("Undertale", isPresented: Binding(
-            get: { library.message != nil },
-            set: { if !$0 { library.message = nil } }
+            get: { library.message != nil && !model.showSettings },
+            set: { if !$0, !model.showSettings { library.message = nil } }
         )) {
             Button("OK", role: .cancel) {}
         } message: {

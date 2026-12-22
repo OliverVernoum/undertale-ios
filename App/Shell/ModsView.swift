@@ -12,7 +12,10 @@ enum Mod: CaseIterable {
         case .border: return "border_mod.win"
         }
     }
+    /// Where the engine reads it: in the active game folder.
     var url: URL { GameLibrary.gameFolder.appendingPathComponent(fileName) }
+    /// Where imports and removals go.
+    var importedURL: URL { GameLibrary.importedFolder.appendingPathComponent(fileName) }
     var isInstalled: Bool { FileManager.default.fileExists(atPath: url.path) }
 }
 
@@ -25,8 +28,32 @@ final class ModLibrary: ObservableObject {
     @Published private(set) var isImporting = false
     @Published private(set) var message: String?
 
+    /// Turns each built-in mod's setting on the first time it is seen; later choices win.
+    static func applyBundledDefaults() {
+        let defaults = UserDefaults.standard
+        for mod in Mod.allCases {
+            let done = "mods.bundledDefault.\(mod.fileName)"
+            let file = GameLibrary.bundledFolder.appendingPathComponent(mod.fileName)
+            guard !defaults.bool(forKey: done), FileManager.default.fileExists(atPath: file.path) else { continue }
+            enable(mod)
+            defaults.set(true, forKey: done)
+        }
+    }
+
+    private static func enable(_ mod: Mod) {
+        let defaults = UserDefaults.standard
+        switch mod {
+        case .colour:
+            defaults.set(true, forKey: Extras.colored)
+        case .border:
+            if !Extras.hasBorder { defaults.set(Int(BS_BORDER_DYNAMIC.rawValue), forKey: Extras.border) }
+        case .mewMew:
+            defaults.set(true, forKey: Extras.console)
+        }
+    }
+
     func install(_ mod: Mod, from source: URL) {
-        guard !isImporting, !bs_is_running() else { return }
+        guard !isImporting, !bs_is_running(), !GameLibrary.usesBundled else { return }
         isImporting = true
         message = nil
         Task {
@@ -51,14 +78,11 @@ final class ModLibrary: ObservableObject {
                 }
                 // The import screen can be closed and a game started while the file is copying.
                 guard !bs_is_running() else { throw ShellError("A game is running. Quit it and import again.") }
-                try installFolder(file, at: mod.url) // Works for a single file too.
-                if mod == .colour {
-                    UserDefaults.standard.set(Int(count), forKey: Self.colourCount)
-                    UserDefaults.standard.set(true, forKey: Extras.colored)
-                }
-                if mod == .border, !Extras.hasBorder {
-                    UserDefaults.standard.set(Int(BS_BORDER_DYNAMIC.rawValue), forKey: Extras.border)
-                }
+                guard !GameLibrary.usesBundled else { throw ShellError("The imported game was removed.") }
+                try installFolder(file, at: mod.importedURL) // Works for a single file too.
+                if mod == .colour { UserDefaults.standard.set(Int(count), forKey: Self.colourCount) }
+                // Mad Mew Mew is reached from the Dojo, so importing it changes no setting.
+                if mod != .mewMew { Self.enable(mod) }
                 message = "Mod imported."
             } catch {
                 message = "Import failed: \(importFailureReason(error))"
@@ -67,7 +91,7 @@ final class ModLibrary: ObservableObject {
     }
 
     func remove(_ mod: Mod) {
-        guard !isImporting, !bs_is_running() else { return }
+        guard !isImporting, !bs_is_running(), !GameLibrary.usesBundled else { return }
         do {
             try FileManager.default.removeItem(at: mod.url)
             message = "Mod removed."
@@ -81,7 +105,7 @@ final class ModLibrary: ObservableObject {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
 
-        let staged = try makeStagingFolder(for: mod.url)
+        let staged = try makeStagingFolder(for: mod.importedURL)
         do {
             try coordinatedRead(source) {
                 try FileManager.default.copyItem(at: $0, to: staged.appendingPathComponent(mod.fileName))
@@ -103,12 +127,14 @@ struct ModsView: View {
     var body: some View {
         // Mod files must not change under a running game (Settings from the pause menu).
         let running = bs_is_running()
-        let hasGame = FileManager.default.fileExists(atPath: GameLibrary.dataWin.path)
+        let hasGame = GameLibrary.shared.hasGame
         Form {
             if running {
                 Text("Quit the game to change mods.")
             } else if !hasGame {
                 Text("Import the game folder first.")
+            } else if GameLibrary.usesBundled {
+                Text("To import mods, first import a game folder in Settings.")
             }
             if library.isImporting {
                 ProgressView("Importing…")
@@ -116,7 +142,7 @@ struct ModsView: View {
                 Text(message)
             }
             Section {
-                if Mod.colour.isInstalled { Text("Recolours \(colourCount) sprites") }
+                if Mod.colour.isInstalled, !GameLibrary.usesBundled { Text("Recolours \(colourCount) sprites") }
                 buttons(.colour, choose: "Choose data.win or game.ios")
             } header: {
                 Text("Colour mod")
@@ -124,7 +150,7 @@ struct ModsView: View {
                 Text("From a coloured-sprites mod. Enemies the mod lacks get a simple tint.")
             }
             Section {
-                if Mod.mewMew.isInstalled { Text("Installed") }
+                if Mod.mewMew.isInstalled, !GameLibrary.usesBundled { Text("Installed") }
                 buttons(.mewMew, choose: "Choose MMMP.exe or .pck")
             } header: {
                 Text("Mad Mew Mew")
@@ -132,7 +158,7 @@ struct ModsView: View {
                 Text("The file is only read, never run; if you have a .7z, unpack it on a computer first.")
             }
             Section {
-                if Mod.border.isInstalled { Text("Installed") }
+                if Mod.border.isInstalled, !GameLibrary.usesBundled { Text("Installed") }
                 buttons(.border, choose: "Choose data.win or game.ios")
             } header: {
                 Text("Border mod")
@@ -149,12 +175,16 @@ struct ModsView: View {
 
     @ViewBuilder
     private func buttons(_ mod: Mod, choose: String) -> some View {
-        Button(choose) {
-            picking = mod
-            showPicker = true
-        }
-        if mod.isInstalled {
-            Button("Remove", role: .destructive) { library.remove(mod) }
+        if GameLibrary.usesBundled {
+            Text(mod.isInstalled ? "Built in" : "Not included")
+        } else {
+            Button(choose) {
+                picking = mod
+                showPicker = true
+            }
+            if mod.isInstalled {
+                Button("Remove", role: .destructive) { library.remove(mod) }
+            }
         }
     }
 }

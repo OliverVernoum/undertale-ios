@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum AppSettings {
     static let masterVolume = "masterVolume"
@@ -33,6 +34,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            GameSourceSection()
             Section("Sound") {
                 volumeSlider("Master", value: $volume)
                 volumeSlider("Music", value: $music)
@@ -70,5 +72,41 @@ struct SettingsView: View {
             Slider(value: value, in: 0...1)
                 .accessibilityLabel("\(name) volume")
         }
+    }
+}
+
+/// Which game is in use: the one built into the app or an imported folder.
+private struct GameSourceSection: View {
+    @ObservedObject private var library = GameLibrary.shared
+    @State private var pickingFolder = false
+    @State private var confirmingRemoval = false
+
+    var body: some View {
+        Section {
+            if GameLibrary.usesBundled {
+                Text("Built into the app")
+            } else {
+                Text(library.hasImported ? "Imported folder" : "Not imported yet")
+            }
+            if library.isImporting {
+                ProgressView("Importing…")
+            }
+            Button("Import a game folder") { pickingFolder = true }
+                .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
+                    if case .success(let url) = result { library.importGame(from: url) }
+                }
+            if library.hasImported, GameLibrary.hasBundled {
+                Button("Use the built-in game", role: .destructive) { confirmingRemoval = true }
+                    .confirmationDialog("Delete the imported game and its mods? Saves are kept.",
+                                        isPresented: $confirmingRemoval, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { library.useBuiltInGame() }
+                    }
+            }
+        } header: {
+            Text("Game")
+        } footer: {
+            Text(bs_is_running() ? "Quit the game to change this." : library.message ?? "")
+        }
+        .disabled(library.isImporting || bs_is_running())
     }
 }

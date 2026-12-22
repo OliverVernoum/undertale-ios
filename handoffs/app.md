@@ -29,6 +29,14 @@
 - Third mod, "Border mod": Game/border_mod.win, checked with bs_probe_border_mod; a successful import sets the border
   to Dynamic if it was Off. Kept across re-import like the others. Not tested with a real mod.
 
+## Built-in game
+- Active folder: Application Support/Game if it has data.win, else Bundle.main/Bundled. Writes only ever go to the
+  former. Bundled files are read in place.
+- Settings > Game: source, import another folder, "Use the built-in game" (deletes the imported folder and its mods).
+- Bundled mods switch their setting on once each (mods.bundledDefault.<file>).
+- An imported game does not see the built-in mods (they are never copied); mods must be imported for it.
+- Not tested: a real bundle with these files, the Settings import flow.
+
 ## Assumptions to check against the engine
 - The game inside a border picture is the centred 2/3 width x 8/9 height (1280x960 in 1920x1080). If the engine draws
   it elsewhere, change GameViewController.gameRect(inBorder:) and the integer unit (60).
