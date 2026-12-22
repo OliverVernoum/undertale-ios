@@ -22,4 +22,11 @@ $(OUT)/vendor/%.o: $(E)/vendor/%
 $(OUT)/src/%.o: $(E)/src/%
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
--include $(OBJS:.o=.d)
+-include $(OBJS:.o=.d) $(OUT)/mewmew.d
+
+# make OUT=/tmp/bs /tmp/bs/mewmew [SAN=1]: see mewmew.c, which includes extras_mewmew*.c
+$(OUT)/mewmew: $(filter-out $(OUT)/main.o %/extras_mewmew.c.o %/extras_mewmew_pck.c.o,$(OBJS)) $(OUT)/mewmew.o
+	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
+$(OUT)/mewmew.o: mewmew.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@

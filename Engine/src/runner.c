@@ -20,6 +20,9 @@
 #include "debug_overlay.h"
 #include "gettime.h"
 #include "stb_ds.h"
+#ifdef BS_EXTRAS
+#include "extras_mewmew.h"
+#endif
 
 #include <errno.h>
 #ifdef _WIN32
@@ -940,6 +943,9 @@ void Runner_draw(Runner* runner) {
     // Draw interleaved tiles and instances
     int32_t i = 0;
     DrawKey lastProcessedDrawKey;
+#ifdef BS_EXTRAS
+    int32_t previousDepth = INT32_MAX;
+#endif
 
     while (true) {
         if (runner->drawableListSortDirty || runner->drawableListStructureDirty) {
@@ -986,6 +992,10 @@ void Runner_draw(Runner* runner) {
 
         Drawable* d = &runner->cachedDrawables[i++];
         lastProcessedDrawKey = drawableKey(d);
+#ifdef BS_EXTRAS
+        ExtrasMewmew_drawRoom(runner, previousDepth, d->depth);
+        previousDepth = d->depth;
+#endif
 
         if (d->type == DRAWABLE_TILE) {
             if (runner->renderer != nullptr) {

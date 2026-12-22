@@ -16,6 +16,8 @@
 #include "gl/gl_renderer.h"
 #include "utils.h"
 #include "log.h"
+#include "extras.h"
+#include "extras_mewmew.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -32,6 +34,12 @@ static float gMasterVolume = 1.0f;
 static GLuint gHostFramebuffer = 0;
 static int32_t gWindowW = 0;
 static int32_t gWindowH = 0;
+
+// Stubs: the console branch has the real ones. Drop these when merging.
+BSExtras gExtras;
+float gMusicVolume = 1.0f;
+float gEffectsVolume = 1.0f;
+void bs_set_extras(BSExtras extras) { gExtras = extras; }
 
 void platformLog(const logType type, const char* format, va_list va) {
     static const char* const prefixes[] = { "", "Warning: ", "Error: ", "Debug: " };
@@ -185,7 +193,15 @@ bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFrame
 
     Runner_initFirstRoom(runner);
     gRunner = runner;
+    ExtrasMewmew_start(runner, dataWinPath, savesPath);
     return true;
+}
+
+bool bs_mewmew_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, int32_t level) {
+    if (!bs_start(dataWinPath, scratchPath, hostFramebuffer)) return false;
+    if (ExtrasMewmew_practice(level)) return true;
+    bs_stop();
+    return false;
 }
 
 void bs_stop(void) {
@@ -193,6 +209,7 @@ void bs_stop(void) {
     if (runner == nullptr) return;
     gRunner = nullptr;
     gAudioDevice = nullptr;
+    ExtrasMewmew_stop(runner);
 
     // Audio first: its mixer thread reads sound data owned by the data.win
     runner->audioSystem->vtable->destroy(runner->audioSystem);
@@ -235,7 +252,8 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
 
     if (0.0f > deltaSeconds) deltaSeconds = 0.0f;
     runner->deltaTime = deltaSeconds * 1000000;
-    Runner_step(runner);
+    if (!ExtrasMewmew_step(runner)) Runner_step(runner);
+    if (ExtrasMewmew_wantsExit()) return BS_FRAME_EXIT;
     // Capped so that a lag spike does not finish an audio fade at once
     runner->audioSystem->vtable->update(runner->audioSystem, deltaSeconds > 0.1f ? 0.1f : deltaSeconds);
 
@@ -261,7 +279,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
 
     Runner_drawPre(runner, widthPx, heightPx);
     Runner_beginFrame(runner, gameW, gameH, widthPx, heightPx, widthPx, heightPx);
-    Runner_drawViews(runner, gameW, gameH, false);
+    if (!ExtrasMewmew_draw(runner, gameW, gameH)) Runner_drawViews(runner, gameW, gameH, false);
     runner->renderer->vtable->endFrameInit(runner->renderer);
     Runner_drawPost(runner, widthPx, heightPx);
     runner->renderer->vtable->endFrameEnd(runner->renderer);
