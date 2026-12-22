@@ -37,6 +37,9 @@ lib = add('lib', 'PBXFileReference', explicitFileType='archive.ar', includeInInd
 app = add('app', 'PBXFileReference', explicitFileType='wrapper.application', includeInIndex='0', path='Undertale.app', sourceTree='BUILT_PRODUCTS_DIR')
 xct = add('xct', 'PBXFileReference', explicitFileType='wrapper.cfbundle', includeInIndex='0', path='UndertaleTests.xctest', sourceTree='BUILT_PRODUCTS_DIR')
 
+bundled = add('bundled', 'PBXFileReference', lastKnownFileType='folder', path='Bundled', sourceTree='SOURCE_ROOT')
+resources = add('resources', 'PBXResourcesBuildPhase', buildActionMask='2147483647', files=lst([add('bf bundled', 'PBXBuildFile', fileRef=bundled)]), runOnlyForDeploymentPostprocessing='0')
+
 def sources(target, ps):
     return add('src ' + target, 'PBXSourcesBuildPhase', buildActionMask='2147483647', runOnlyForDeploymentPostprocessing='0',
                files=lst([add(f'bf {target} {p}', 'PBXBuildFile', fileRef=uid('ref ' + p)) for p in ps]))
@@ -49,7 +52,7 @@ frameworks = add('frameworks', 'PBXFrameworksBuildPhase', buildActionMask='21474
 
 def group(name, children): return add('group ' + name, 'PBXGroup', children=lst(children), name=q(name), sourceTree=q('<group>'))
 def refs(prefix, ps): return [uid('ref ' + p) for p in ps if p.startswith(prefix)]
-top = group('root', [
+top = group('root', [bundled, 
     group('App', [uid('ref App/Info.plist'), group('Shell', refs('App/Shell', paths)), group('Controls', refs('App/Controls/', [p for p in paths if '/Tests/' not in p])), group('Tests', refs('App/Controls/Tests', paths))]),
     group('Engine', [group('iOS bridge', refs('Engine/src/ios', paths)), group('Butterscotch', refs('Engine/src/', [p for p in paths if '/src/ios/' not in p])), group('Vendor', refs('Engine/vendor', paths))]),
     group('Frameworks', fwrefs),
@@ -87,7 +90,7 @@ dep = add('dep', 'PBXTargetDependency', target=uid('target Engine'), targetProxy
 def target(name, kind, product, phases, cfg, deps=()):
     return add('target ' + name, 'PBXNativeTarget', name=name, productName=name, productType=q('com.apple.product-type.' + kind), productReference=product,
                buildPhases=lst(phases), buildRules='()', dependencies=lst(deps), buildConfigurationList=cfg)
-targets = [target('Undertale', 'application', app, [sources('Undertale', swift), frameworks], app_cfg, [dep]),
+targets = [target('Undertale', 'application', app, [sources('Undertale', swift), frameworks, resources], app_cfg, [dep]),
            target('Engine', 'library.static', lib, [sources('Engine', engine)], engine_cfg),
            target('UndertaleTests', 'bundle.unit-test', xct, [sources('UndertaleTests', tests)], test_cfg)]
 add('project', 'PBXProject', attributes='{BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; }', buildConfigurationList=project_cfg,
