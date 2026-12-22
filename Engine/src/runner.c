@@ -5,6 +5,9 @@
 #include "instance.h"
 #include "renderer.h"
 #include "vm.h"
+#ifdef BS_EXTRAS
+#include "ios/extras_visual.h"
+#endif
 #include "utils.h"
 #include "json_writer.h"
 #include "collision.h"
@@ -926,12 +929,18 @@ static void rebuildDrawableCacheIfDirty(Runner* runner) {
 
 void Runner_drawInstance(Runner* runner, Instance* inst) {
     if (runner->drawEnabled) {
+#ifdef BS_EXTRAS
+        VisualExtras_beginInstance(runner, inst);
+#endif
         int32_t ownerObjectIndex = -1;
         int32_t codeId = findEventCodeIdAndOwner(runner, inst->objectIndex, EVENT_DRAW, DRAW_NORMAL, &ownerObjectIndex);
         if (codeId >= 0)
             Runner_executeResolvedEvent(runner, inst, nullptr, EVENT_DRAW, DRAW_NORMAL, codeId, ownerObjectIndex);
         else if (runner->renderer != nullptr)
             Renderer_drawSelf(runner->renderer, inst);
+#ifdef BS_EXTRAS
+        VisualExtras_endInstance(runner);
+#endif
     }
 }
 
@@ -944,6 +953,9 @@ void Runner_draw(Runner* runner) {
     // Draw non-foreground backgrounds (behind everything)
     if (!DataWin_isVersionAtLeast(runner->dataWin, 2, 0, 0, 0))
         drawGMS1Backgrounds(runner, false);
+#ifdef BS_EXTRAS
+    VisualExtras_drawBackdrop(runner);
+#endif
 
     fireDrawSubtype(runner, runner->cachedDrawables, drawableCount, DRAW_BEGIN);
 
