@@ -40,6 +40,7 @@ src/gl/gl_renderer.c
 src/gl_common/gl_common.c
 src/image/image_decoder.c
 src/ios/bs_bridge.c
+src/ios/extras_missing.c
 src/ios/extras_console.c
 src/ios/extras_borders.c
 src/ios/ma_audio_ios.m
