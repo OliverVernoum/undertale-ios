@@ -1,7 +1,10 @@
 name: Build iOS app
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
-  contents: read
+  contents: write # pushes the finished app to the "ipa" branch
 concurrency:
   group: ipa
   cancel-in-progress: true
@@ -25,3 +28,9 @@ jobs:
             Undertale.ipa
             build.log
           retention-days: 7
+      - name: Save the app to the ipa branch
+        run: |
+          mkdir out && cp Undertale.ipa build.log out/ && cd out
+          git init -q -b ipa && git add -A
+          git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Build of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ipa
