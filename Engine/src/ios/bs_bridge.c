@@ -21,6 +21,7 @@
 #include "extras_console.h"
 #include "extras_borders.h"
 #include "extras_visual.h"
+#include "extras_pack.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -38,6 +39,7 @@ static GLuint gHostFramebuffer = 0;
 static int32_t gWindowW = 0;
 static int32_t gWindowH = 0;
 BSExtras gExtras;
+int32_t gFunValue;
 
 void platformLog(const logType type, const char* format, va_list va) {
     static const char* const prefixes[] = { "", "Warning: ", "Error: ", "Debug: " };
@@ -161,6 +163,7 @@ bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFrame
         }
     );
     if (dataWin == nullptr) return false;
+    ExtrasPack_start(dataWin, dataWinPath);
 
     VMContext* vm = VM_create(dataWin);
     Renderer* renderer = GLRenderer_create();
@@ -226,6 +229,7 @@ void bs_stop(void) {
     Runner_free(runner);
     OverlayFileSystem_destroy(overlayFs);
     VM_free(vm);
+    ExtrasPack_stop();
     DataWin_free(dataWin);
 }
 
@@ -258,6 +262,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     runner->deltaTime = deltaSeconds * 1000000;
     if (!ExtrasMewmew_step(runner)) {
         ExtrasConsole_beforeStep(runner);
+        ExtrasPack_beginStep();
         Runner_step(runner);
         ExtrasConsole_afterStep(runner);
     }
@@ -337,6 +342,10 @@ bool bs_wants_text(void) {
 
 void bs_set_extras(BSExtras extras) {
     gExtras = extras;
+}
+
+void bs_set_fun_value(int32_t fun) {
+    gFunValue = fun >= 1 && fun <= 100 ? fun : 0;
 }
 
 // ===[ Audio ]===

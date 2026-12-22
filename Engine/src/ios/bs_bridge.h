@@ -102,6 +102,10 @@ int32_t bs_probe_border_mod(const char* modPath);
 typedef enum { BS_MEW_RANDOM = 0, BS_MEW_WHITE, BS_MEW_COLOUR_1, BS_MEW_DETAILED } BSMewSkin;
 void bs_set_mewmew_skin(int32_t skin); // any time; takes effect at the next fight
 
+// The hidden "fun" value (1...100) that decides rare events. 0 = leave the save's own. Any time; rooms check it as they are entered.
+// While set, the game saves it like its own, and one-time events can happen again.
+void bs_set_fun_value(int32_t fun);
+
 #ifdef __cplusplus
 }
 #endif

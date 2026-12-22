@@ -9,6 +9,7 @@ enum Extras {
     static let backgrounds = "extras.battleBackgrounds"
     static let damaged = "extras.damagedSprites"
     static let mewSkin = "extras.mewSkin"
+    static let fun = "extras.funValue"
 
     /// Until one is chosen: Detailed if the user's picture is there, otherwise Random.
     static func skin(stored: Int?) -> Int {
@@ -35,7 +36,7 @@ enum Extras {
     }
 
     static func reset() {
-        for key in [border, title, console, colored, backgrounds, damaged] {
+        for key in [border, title, console, colored, backgrounds, damaged, fun] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         UserDefaults.standard.set(Int(BS_MEW_WHITE.rawValue), forKey: mewSkin)
@@ -50,6 +51,7 @@ struct ExtrasView: View {
     @AppStorage(Extras.backgrounds) private var backgrounds = false
     @AppStorage(Extras.damaged) private var damaged = false
     @AppStorage(Extras.mewSkin) private var mewSkin = -1 // not chosen yet
+    @AppStorage(Extras.fun) private var fun = 0 // 0 = the save's own
     @State private var unlocked: UInt32 = 1
 
     /// In BSBorder order.
@@ -68,6 +70,21 @@ struct ExtrasView: View {
         ("New Home", "Reach New Home"),
         ("True Lab", "Visit the True Lab"),
     ]
+
+    private static func funEvent(_ fun: Int) -> String {
+        switch fun {
+        case 1...39: return "Wrong number song (Snowdin)"
+        case 40...45: return "A phone call from Sans (Snowdin)"
+        case 46...50: return "A phone call from Alphys (Snowdin)"
+        case 56...57: return "Nightmare word search (Snowdin)"
+        case 61...63: return "A Gaster follower (Hotland)"
+        case 65: return "Sound test room (Snowdin fishing rod, later in the game)"
+        case 66: return "Mystery hallway (Waterfall)"
+        case 80...89: return "Clam girl (Waterfall)"
+        case 90...100: return "Goner Kid (Waterfall)"
+        default: return "No known event"
+        }
+    }
 
     var body: some View {
         Form {
@@ -106,6 +123,20 @@ struct ExtrasView: View {
                 } footer: {
                     Text("Takes effect at the next fight.")
                 }
+            }
+            Section {
+                Toggle("Choose the fun value", isOn: Binding(get: { fun != 0 }, set: { fun = $0 ? 66 : 0 }))
+                if fun != 0 {
+                    LabeledContent("Fun value", value: "\(fun)")
+                    Slider(value: Binding(get: { Double(fun) }, set: { fun = Int($0.rounded()) }), in: 1...100, step: 1) {
+                        Text("Fun value")
+                    } minimumValueLabel: { Text("1") } maximumValueLabel: { Text("100") }
+                    Text(Self.funEvent(fun)).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Fun value")
+            } footer: {
+                Text("The hidden number behind rare events. Set it before you enter the place. 61, 62, 63 and 65 stay a matter of luck even then, so leave and come back. The number is saved with your game.")
             }
             Section {
                 Button("Original game") { Extras.reset() }

@@ -1,5 +1,6 @@
 #include "extras.h"
 #include "extras_visual.h"
+#include "extras_pack.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -424,10 +425,6 @@ static void paintTitle(void) {
 
 // ===[ Enemy colours ]===
 
-// MERGE NOTE for the lead: extras_pack.c (branch colour) has the real one. Drop this stub when it is in.
-extern bool ExtrasPack_covers(int32_t spriteIndex);
-__attribute__((weak)) bool ExtrasPack_covers(MAYBE_UNUSED int32_t spriteIndex) { return false; }
-
 // A palette runs from the top of a sprite to its bottom: `top` down to `from` percent, blending into `bottom` until `to` percent.
 #define NO_TINT 0xFFFFFFFFu
 
@@ -543,7 +540,7 @@ static const Palette PALETTES[] = {
     { "obj_asgoreb_body", "feet", 0xFFF6E4, 0xFFF6E4, 0, 100 },
     { "obj_asgoreb_body", nullptr, 0xF4D070, 0xC89C48, 10, 90 },
     { "obj_asgorespear", nullptr, 0xF4D070, 0xF0D8A0, 10, 90 },
-    { "obj_sansb_body", "face", 0xFFFFFF, 0xFFFFFF, 0, 100 }, { "obj_sansb_body", "strike", 0, NO_TINT }, { "obj_sansb_body", "legs", 0xE8E8F0, 0xF0A8C0, 60, 90 },
+    { "obj_sansb_body", "face", 0xFFFFFF, 0xFFFFFF, 0, 100 }, { "obj_sansb_body", "blueeye", 0, NO_TINT }, { "obj_sansb_body", "strike", 0, NO_TINT }, { "obj_sansb_body", "legs", 0xE8E8F0, 0xF0A8C0, 60, 90 },
     { "obj_sansb_body", nullptr, 0x78B0F0, 0x5890D8, 10, 90 },
     { "obj_asriel_body", "head", 0xFFFCF0, 0xFFFCF0, 0, 100 }, { "obj_asriel_body", "locket", 0xF4D070, 0xF4D070, 0, 100 }, { "obj_asriel_body", "feet", 0xFFFCF0, 0xFFFCF0, 0, 100 },
     { "obj_asriel_body", nullptr, 0xB098F0, 0x8868D0, 10, 90 },
@@ -560,6 +557,7 @@ static const char* const NO_WEAR[] = {
 typedef struct { uint32_t ids[5]; int32_t stage; } WearSlot;
 static WearSlot gWear[3];
 static uint32_t gTpagCount;    // sprites made at runtime get higher numbers and are left alone
+static struct { char* key; bool value; }* gPackObjects; // enemies the colour mod has painted: what it left white in them is meant to be white
 static int32_t* gTpagSprite;   // tpag -> sprite index, -1 = none
 static int8_t* gTpagGrey;      // tpag -> 0 unknown, 1 line art, 2 coloured
 static bool* gTpagCleared;     // clearSurround has looked at it
@@ -713,8 +711,9 @@ static bool drawStyled(Part p) {
     const TexturePageItem* tpag = &gRun->dataWin->tpag.items[p.tpag];
     const Palette* palette = nullptr;
     bool covered = gTpagSprite[p.tpag] >= 0 && ExtrasPack_covers(gTpagSprite[p.tpag]); // has a replacement picture: no tint, but wear
-    if (gBackdrop && !covered && !gTpagCleared[p.tpag] && (gNow.dust || findPalette(gNow.object, p.tpag) != nullptr)) clearSurround(p.tpag);
-    if (gExtras.coloredSprites && !covered && isLineArt(p.tpag)) {
+    if (gBackdrop && !gTpagCleared[p.tpag] && (gNow.dust || findPalette(gNow.object, p.tpag) != nullptr)) clearSurround(p.tpag);
+    if (covered) shput(gPackObjects, (char*) gNow.object, true);
+    if (gExtras.coloredSprites && !covered && 0 > shgeti(gPackObjects, (char*) gNow.object) && isLineArt(p.tpag)) {
         if (gNow.dust) {
             int16_t known = gTpagPalette[p.tpag] != 0 ? gTpagPalette[p.tpag] : gLastDust;
             if (gTpagPalette[p.tpag] != 0) gLastDust = known;
@@ -987,6 +986,7 @@ void VisualExtras_drawBackdrop(Runner* runner) {
 
 void VisualExtras_beginFrame(Runner* runner) {
     if (gRun != runner) return;
+    if (gFunValue != 0) setGlobal("flag", 5, RValue_makeReal(gFunValue)); // after the step: a room it leads to is built later in this frame
     gTick++;
     updateWear();
     bool title = inRoom("room_introimage");
@@ -1020,12 +1020,14 @@ void VisualExtras_start(Runner* runner, const char* savesPath) {
         const Sprite* sprite = &runner->dataWin->sprt.sprites[i];
         for (uint32_t f = 0; f < sprite->textureCount; f++) if (sprite->tpagIndices[f] >= 0 && (uint32_t) sprite->tpagIndices[f] < count) gTpagSprite[sprite->tpagIndices[f]] = (int32_t) i;
     }
+    repeat(count, i) if (gTpagSprite[i] == -1) gTpagSprite[i] = ExtrasPack_spriteOfTpag((int32_t) i);
 }
 
 // Before the renderer is destroyed
 void VisualExtras_stop(void) {
     if (gRun == nullptr) return;
     gRun->renderer->vtable = gReal;
+    shfree(gPackObjects);
     free(gTpagSprite); free(gTpagGrey); free(gTpagCleared); free(gTpagPalette); free(gSavesPath);
     gTpagSprite = nullptr; gTpagGrey = nullptr; gTpagCleared = nullptr; gTpagPalette = nullptr; gSavesPath = nullptr;
     shfree(gGlobals);

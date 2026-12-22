@@ -9,6 +9,10 @@
 //   env: VISUAL="title,colours,backdrops,damage" (numbers), DOJO=index:level (starts that battle in saves/)
 //   harness dojo           lists the battles
 //   harness titles saves/  prints the unlocked title screens
+//   harness colour mod.win data.win   prints how many sprites it recolours; keeps its verdicts in TMPDIR
+//   harness border mod.win            prints how many border pictures it has
+//   FUN=1...100 (the fun value)
+//   COLOURS_AT=frame (switches the colours over at that frame)
 #include "bs_bridge.h"
 
 #undef NDEBUG
@@ -195,6 +199,13 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 3 && strcmp(argv[1], "titles") == 0) { printf("%#x\n", bs_unlocked_titles(argv[2])); return 0; }
+    if (argc == 3 && strcmp(argv[1], "border") == 0) { printf("%d pictures\n", bs_probe_border_mod(argv[2])); return 0; }
+    if (argc == 4 && strcmp(argv[1], "colour") == 0) {
+        double t0 = now();
+        int count = bs_probe_colour_mod(argv[2], argv[3]);
+        printf("%d sprites, %.2fs\n", count, now() - t0);
+        return 0;
+    }
     int w, h;
     if (argc < 9 || strcmp(argv[1], "run") != 0 || sscanf(argv[5], "%dx%d", &w, &h) != 2) {
         fprintf(stderr, "bad arguments, see main.c\n");
@@ -208,8 +219,11 @@ int main(int argc, char** argv) {
     volumes(-1);
 
     int title = 0, coloured = 0, backdrops = 0, damaged = 0, dojo = -1, level = 1;
+    int coloursAt = getenv("COLOURS_AT") ? atoi(getenv("COLOURS_AT")) : -1;
     if (getenv("VISUAL")) sscanf(getenv("VISUAL"), "%d,%d,%d,%d", &title, &coloured, &backdrops, &damaged);
-    bs_set_extras((BSExtras) { .title = title, .coloredSprites = coloured, .battleBackgrounds = backdrops, .damagedSprites = damaged });
+    BSExtras extras = { .title = title, .coloredSprites = coloured, .battleBackgrounds = backdrops, .damagedSprites = damaged };
+    bs_set_extras(extras);
+    if (getenv("FUN")) bs_set_fun_value(atoi(getenv("FUN")));
     if (getenv("DOJO")) sscanf(getenv("DOJO"), "%d:%d", &dojo, &level);
 
     initGL();
@@ -242,12 +256,13 @@ int main(int argc, char** argv) {
             for (const char* p = getenv("EXTRAS"); p; p = next(p)) {
                 int f, border, console;
                 assert(sscanf(p, "%d:%d:%d", &f, &border, &console) == 3);
-                if (f == frame) bs_set_extras((BSExtras) { .border = border, .consoleContent = console });
+                if (f == frame) { extras.border = border; extras.consoleContent = console; bs_set_extras(extras); }
             }
             volumes(frame);
             const char* text = getenv("TEXT");
             if (text && atoi(text) == frame) for (text = strchr(text, ':') + 1; *text; text++) bs_text(*text == '<' ? 8 : (uint32_t) *text);
             if (gGame) pokes(getenv("POKE"), frame);
+            if (frame == coloursAt) { extras.coloredSprites = !extras.coloredSprites; bs_set_extras(extras); }
             BSFrameResult result = bs_step_and_draw(w, h, 1.0f / 30);
             double spent = now() - t0;
             total += spent;

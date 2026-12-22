@@ -30,6 +30,7 @@
 #include "rvalue.h"
 #include "stb_ds.h"
 #ifdef BS_EXTRAS
+#include "extras.h"
 #include "extras_borders.h"
 #endif
 #include "text_utils.h"
@@ -9034,6 +9035,9 @@ static RValue builtin_ini_read_real(VMContext* ctx, RValue* args, int32_t argCou
         const char* section = iniArgToString(args[0], sectionBuf, sizeof(sectionBuf), ctx->dataWin);
         const char* key = iniArgToString(args[1], keyBuf, sizeof(keyBuf), ctx->dataWin);
 
+#ifdef BS_EXTRAS
+        if (gFunValue != 0 && strcmp(section, "General") == 0 && strcmp(key, "fun") == 0) return RValue_makeReal(gFunValue); // rare events compare it with flag 5
+#endif
         const char* value = Ini_getString(runner->currentIni, section, key);
         if (value != nullptr) {
             return RValue_makeReal(atof(value));
