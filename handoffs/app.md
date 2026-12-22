@@ -1,0 +1,53 @@
+# app (rounds 2-3): ready (never compiled)
+
+## Lead must do
+- Run `python3 tools/make_xcodeproj.py`: new files App/Controls/TouchLayout.swift, App/Shell/{TextEntryView,ExtrasView,DojoView,ModsView}.swift.
+- The app calls every v2 function in bs_bridge.h, so it links only once the engine side is merged.
+
+## Done
+- Rotate/resize while paused: GameView is `frozen` while stopped; no renderbuffer reallocation, the layer aspect-fits
+  the last frame. No snapshot kept.
+- Media services reset: session is re-activated first, then pause menu; Resume does activate then bs_audio_resume.
+- Touch layout: TouchLayout (pure) shrinks pad/buttons until clear of each other and the picture, down to 96 / 44 pt.
+  Larger sizes also widen the side bars (landscape) or the space below the picture (portrait). Moved controls are not fitted.
+- Text entry: TextEntryView (UIKeyInput), flushed after bs_begin_frame; Return = confirm; GameController keyboard
+  Z/X/C/Shift/Ctrl/Return ignored during entry; picture moves above a docked keyboard; touch controls hide under it.
+- Settings: music/effects sliders, Extras screen (all default off), "Original game". Applied before start and on any change.
+- Border: 16:9 picture in landscape, BS_BORDER_OFF in portrait.
+- Battle Dojo: list by area, boss tag, LV 1-20, spoiler alert until accepted, Restart / Quit to Dojo, fresh
+  tmp/Dojo-<uuid> per start, removed on stop and at launch. Dojo mode never passes the saves folder to the engine.
+
+## Round 3: mods
+- Settings > Mods (App/Shell/ModsView.swift). Copy to staging off main, probe the copy, atomic install as
+  Game/colour_mod.win or Game/mewmew.pck; staging removed on success and failure; full disk has its own message.
+- Game re-import copies installed mods into the new folder before the swap.
+- Disabled while a game runs. Colour import turns Colored sprites on. The sprite count is cached at import.
+- Dojo shows Mad Mew Mew when mewmew.pck exists (battle -1, bs_mewmew_start).
+- Probes run on the main thread (bridge contract), so a slow probe would stall the UI.
+- Not tested: compilation, picking .exe/.pck in Files, probes with real mods, low disk space, re-import keeping mods.
+
+- Third mod, "Border mod": Game/border_mod.win, checked with bs_probe_border_mod; a successful import sets the border
+  to Dynamic if it was Off. Kept across re-import like the others. Not tested with a real mod.
+
+## Built-in game
+- Active folder: Application Support/Game if it has data.win, else Bundle.main/Bundled. Writes only ever go to the
+  former. Bundled files are read in place.
+- Settings > Game: source, import another folder, "Use the built-in game" (deletes the imported folder and its mods).
+- Bundled mods switch their setting on once each (mods.bundledDefault.<file>).
+- An imported game does not see the built-in mods (they are never copied); mods must be imported for it.
+- Not tested: a real bundle with these files, the Settings import flow.
+
+## Assumptions to check against the engine
+- The game inside a border picture is the centred 2/3 width x 8/9 height (1280x960 in 1920x1080). If the engine draws
+  it elsewhere, change GameViewController.gameRect(inBorder:) and the integer unit (60).
+- Locked-title hints ("Save in Snowdin", "Reach New Home", ...) are guesses at the engine's unlock rules (ExtrasView).
+- bs_release_all_keys is safe with no runner (Restart battle reaches it).
+
+## Evidence
+- tree-sitter-swift parse of App/: "18 files 0 with errors". Syntax only.
+- Python port of TouchLayout + pictureRect, 16 screen shapes, sizes 60-150 % step 5, border and integer scaling on/off:
+  1216 cases, no control-control overlap, no control over the game picture, all inside the safe area. A port, not the Swift.
+
+## Not tested
+Compilation and type checking; all device behaviour: frozen layer on rotation, keyboard show/hide and hardware
+typing, media reset, border live switching, Dojo start/restart/exit, VoiceOver.

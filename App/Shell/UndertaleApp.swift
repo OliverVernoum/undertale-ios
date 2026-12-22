@@ -15,15 +15,17 @@ struct UndertaleApp: App {
 
 @MainActor
 final class AppModel: ObservableObject {
-    enum Screen { case home, playing, editingLayout }
+    enum Screen: Equatable { case home, playing, editingLayout, dojo, dojoBattle(DojoRun) }
 
     @Published var screen = Screen.home
     @Published var showSettings = false
     var editAfterSettings = false
-    let library = GameLibrary()
+    let library = GameLibrary.shared
 
     init() {
         AppSettings.register()
+        DojoScratch.removeLeftovers()
+        ModLibrary.applyBundledDefaults()
         ControllerManager.shared.start()
         assert(GameViewController.pictureRectSelfCheck())
     }
@@ -35,17 +37,17 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if model.screen == .home {
+            switch model.screen {
+            case .home:
                 HomeView(model: model, library: library)
-            } else {
-                GameScreen(editOnly: model.screen == .editingLayout) { errorMessage in
-                    model.screen = .home
-                    library.message = errorMessage
-                }
-                .ignoresSafeArea()
-                .statusBarHidden(true)
-                .persistentSystemOverlays(.hidden)
-                .defersSystemGestures(on: .all)
+            case .dojo:
+                DojoView(start: { model.screen = .dojoBattle($0) }, close: { model.screen = .home })
+            case .playing:
+                game()
+            case .editingLayout:
+                game(editOnly: true)
+            case .dojoBattle(let run):
+                game(dojo: run)
             }
         }
         .sheet(isPresented: $model.showSettings, onDismiss: {
@@ -69,6 +71,18 @@ struct RootView: View {
             }
         }
     }
+
+    private func game(editOnly: Bool = false, dojo: DojoRun? = nil) -> some View {
+        GameScreen(editOnly: editOnly, dojo: dojo) { errorMessage in
+            // A finished or quit practice battle goes back to the list.
+            model.screen = dojo != nil && errorMessage == nil ? .dojo : .home
+            library.message = errorMessage
+        }
+        .ignoresSafeArea()
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
+        .defersSystemGestures(on: .all)
+    }
 }
 
 struct HomeView: View {
@@ -78,6 +92,7 @@ struct HomeView: View {
     @State private var showSaves = false
 
     var body: some View {
+        // Settings covers this screen and shows messages itself; the alert waits until it closes.
         ScrollView {
             VStack(spacing: 16) {
                 Text("Undertale")
@@ -85,11 +100,14 @@ struct HomeView: View {
                     .accessibilityAddTraits(.isHeader)
                 if library.hasGame {
                     button("Play", prominent: true) { model.screen = .playing }
+                    button("Battle Dojo") { model.screen = .dojo }
                     button("Settings") { model.showSettings = true }
                     button("Import / Export saves") { showSaves = true }
-                    Button("Re-import game folder") { pickingFolder = true }
-                        .font(.footnote)
-                        .padding(.top, 8)
+                    if library.hasImported {
+                        Button("Re-import game folder") { pickingFolder = true }
+                            .font(.footnote)
+                            .padding(.top, 8)
+                    }
                 } else {
                     Text("This app needs your own copy of Undertale. Copy the game folder from your computer to Files, then import it here.")
                         .multilineTextAlignment(.center)
@@ -118,8 +136,8 @@ struct HomeView: View {
             }
         }
         .alert("Undertale", isPresented: Binding(
-            get: { library.message != nil },
-            set: { if !$0 { library.message = nil } }
+            get: { library.message != nil && !model.showSettings },
+            set: { if !$0, !model.showSettings { library.message = nil } }
         )) {
             Button("OK", role: .cancel) {}
         } message: {
