@@ -45,25 +45,22 @@ def rows(s): return s.split()
 
 HEART = rows('.##..##. ######## ######## ######## .######. ..####.. ...##...')
 
-# ---------- app icon: a sparkle comes down through the open lid of a frame, to a heart ----------
-def icon(white=WHITE, heart=RED):
-    im = canvas(32, bg=BLACK)
-    frame(im, (4, 16, 27, 29), 2, white)
-    d = ImageDraw.Draw(im)
-    d.rectangle((10, 16, 21, 17), fill=BLACK)
-    for x in (9, 22): d.line((x, 16, x, 17), fill=YELLOW)   # the light catches the broken ends
-    for x in (8, 23): d.line((x, 16, x, 17), fill=CREAM)
-    spark(im, 8, 2)
-    put(im, HEART, 12, 20, heart)
-    put(im, ["#"], 13, 21, PINK)
+# ---------- app icon: a heart ----------
+BIG_HEART = [half + half[::-1] for half in rows('..####.. .######. #######. ######## ######## ######## ######## .####### ..###### ...##### ....#### .....### ......## .......#')]
+
+def icon(heart=RED):
+    big = canvas(16, 14)
+    put(big, BIG_HEART, 0, 0, heart)
+    im = canvas(1024, bg=BLACK)
+    im.alpha_composite(big.resize((16 * 44, 14 * 44), Image.NEAREST), ((1024 - 16 * 44) // 2, (1024 - 14 * 44) // 2 + 12))
     return im
 
 def make_icon():
     out = CAT / 'AppIcon.appiconset'
     out.mkdir()
     images = []
-    for name, im in (('light', icon()), ('dark', icon((214, 214, 214, 255))), ('tinted', icon(heart=(175, 175, 175, 255)).convert('L'))):
-        im.convert('RGB').resize((1024, 1024), Image.NEAREST).save(out / f'icon-{name}.png', optimize=True)
+    for name, im in (('light', icon()), ('dark', icon()), ('tinted', icon(WHITE).convert('L'))):
+        im.convert('RGB').save(out / f'icon-{name}.png', optimize=True)
         e = {'filename': f'icon-{name}.png', 'idiom': 'universal', 'platform': 'ios', 'size': '1024x1024'}
         if name != 'light': e['appearances'] = [{'appearance': 'luminosity', 'value': name}]
         images.append(e)
