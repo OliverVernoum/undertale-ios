@@ -93,8 +93,10 @@ struct SettingsView: View {
                 PixelToggle(title: "Reduce flashing", note: "Softer flashes and less screen shake.", isOn: $calm)
             }
             if game == .undertale { gameBox }
+            UpdateBox()
             PixelButton(title: "About and licences") { page = .about }
         }
+        .updateDialogs()
         .onAppear { controls = ControlsSettings.load() } // the Controls page may have changed it
         .pixelDialog(isPresented: $confirmingRemoval, message: "Delete the imported game and its mods? Saves are kept.",
                      choices: [DialogChoice("Delete") { library.useBuiltInGame() }, DialogChoice("Cancel")])

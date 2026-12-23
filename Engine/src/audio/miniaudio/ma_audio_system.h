@@ -51,6 +51,7 @@ typedef struct {
 
 MaAudioSystem* MaAudioSystem_create(DataWin* dataWin);
 // Applies a changed user volume to the sounds that are already playing.
+void MaAudioSystem_setSpeed(int32_t speed); // 1...4 times, any time
 void MaAudioSystem_refreshVolumes(MaAudioSystem* ma);
 
 #endif /* _BS_MA_AUDIO_SYSTEM_H_ */

@@ -48,6 +48,7 @@
 #include "instance.h"
 #include "extras.h"
 #include "overlay_file_system.h"
+#include "audio/miniaudio/ma_audio_system.h"
 #include "gl/gl_renderer.h"
 #include "stb_ds.h"
 
@@ -604,6 +605,16 @@ int main(int argc, char** argv) {
                 if (sum - before > 0.1) printf("frame %d: flash %.2f -> %.2f\n", frame, before, sum);
                 before = sum;
                 free(pixels);
+            }
+            if (getenv("SPEED") && gGame) { // how much sound went by in a second of real time
+                ma_engine* engine = &((MaAudioSystem*) gGame->audioSystem)->engine;
+                if (frame == 100 || frame == 101) {
+                    bs_set_sound_speed(frame == 100 ? 1 : atoi(getenv("SPEED")));
+                    usleep(100000);
+                    ma_uint64 start = ma_engine_get_time_in_pcm_frames(engine);
+                    usleep(1000000);
+                    printf("sound speed %.2f\n", (double) (ma_engine_get_time_in_pcm_frames(engine) - start) / ma_engine_get_sample_rate(engine));
+                }
             }
             if (getenv("WALL") && frame == frames - 1) printf("area %d, wall %d\n", bs_look_area(), bs_save_wall(bs_look_area(), getenv("WALL")));
             if (getenv("AREA") && frame == frames - 1) printf("area %d\n", bs_area());

@@ -28,9 +28,10 @@ struct ControlsSettingsView: View {
                 }
                 PixelButton(title: "Reset layout") { confirmingReset = true }
             }
-            PixelBox(header: "Fast-forward", footer: "Hold the >> button, R1 or R2 on a controller, or Tab on a keyboard. Music keeps its own speed.") {
+            PixelBox(header: "Fast-forward", footer: "Hold the >> button, R1 or R2 on a controller, or Tab on a keyboard.") {
                 PixelToggle(title: "Show the button", isOn: $settings.fastButton)
                 PixelPicker(title: "Speed", selection: $settings.fastSpeed, options: (2...4).map { (value: $0, name: "\($0)x") })
+                PixelToggle(title: "Speed up music too", note: "Keeps scenes that follow the music in step.", isOn: $settings.fastMusic)
             }
             PixelBox(header: "Controller",
                      footer: "Right stick moves the red half in Mad Mew Mew's fight. The options button pauses.") {

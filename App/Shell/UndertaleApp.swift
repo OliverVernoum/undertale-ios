@@ -144,9 +144,13 @@ struct RootView: View {
         .overlay {
             if let progress = looks.progress { LookProgress(progress: progress) }
         }
+        .updateDialogs(isActive: !model.showSettings && looks.progress == nil && library.message == nil
+            && [.home, .chooser, .deltaruneHome].contains(model.screen))
         .onAppear {
             updateMusic(model.screen)
+            library.keepBuiltIn()
             looks.makeIfNeeded()
+            Updater.shared.checkAtStart()
         }
         .onChange(of: library.isImporting) { looks.makeIfNeeded() }
         .onChange(of: model.screen) { _, screen in updateMusic(screen) }

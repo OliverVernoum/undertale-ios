@@ -134,6 +134,48 @@ final class GameLibrary: ObservableObject {
         }
     }
 
+    /// Updates come without any game. So a build with one inside puts it, its mods and its look where they stay when the app is replaced.
+    /// Once for each build; on the device's own disk these copies take no space.
+    func keepBuiltIn() {
+        let key = "library.keptBuiltIn", build = "\(Updater.version) \(Updater.build)"
+        guard Self.hasBundled, !isImporting, !bs_is_running(), UserDefaults.standard.string(forKey: key) != build else { return }
+        isImporting = true
+        Task {
+            defer { isImporting = false }
+            do {
+                try await Task.detached(priority: .userInitiated) { try GameLibrary.copyBuiltIn() }.value
+                try excludeFromBackup(Self.importedFolder)
+                hasImported = true
+                LookMaker.keptBuiltIn()
+                UserDefaults.standard.set(build, forKey: key)
+            } catch {
+                message = "Could not keep a copy of the built-in game, so do not update yet: \(importFailureReason(error))"
+            }
+        }
+    }
+
+    nonisolated private static func copyBuiltIn() throws {
+        let fm = FileManager.default
+        let files = try folderFiles(bundledFolder).filter { !["README.txt", "licences.txt"].contains($0.lastPathComponent) }
+        let isLook: (URL) -> Bool = { $0.lastPathComponent.hasPrefix("game_") }
+        func install(_ files: [URL], at target: URL) throws {
+            let staged = try makeStagingFolder(for: target)
+            defer { try? fm.removeItem(at: staged.deletingLastPathComponent()) }
+            for file in files { try fm.copyItem(at: file, to: staged.appendingPathComponent(file.lastPathComponent)) }
+            try installFolder(staged, at: target)
+        }
+        if usesBundled {
+            try install(files.filter { !isLook($0) }, at: importedFolder)
+        } else { // the player's own import stays; only mods it does not have are added
+            for mod in Mod.allCases where !fm.fileExists(atPath: mod.importedURL.path) {
+                let file = bundledFolder.appendingPathComponent(mod.fileName)
+                if fm.fileExists(atPath: file.path) { try fm.copyItem(at: file, to: mod.importedURL) }
+            }
+        }
+        let look = files.filter(isLook)
+        if !look.isEmpty { try install(look, at: LookMaker.folder) }
+    }
+
     /// Deletes the imported game and its mods. Saves are elsewhere and stay.
     func useBuiltInGame() {
         guard !isImporting, !bs_is_running(), Self.hasBundled else { return }

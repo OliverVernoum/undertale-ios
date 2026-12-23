@@ -141,4 +141,23 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(fight(2, 5, hits: 9, of: 3), "You won 2 of 3 fights.")
         XCTAssertNil(DojoRecords.all(in: defaults)["b"])
     }
+
+    // MARK: Updates
+
+    func testUpdates() throws {
+        func source(_ build: String, _ url: String) -> Data {
+            Data("""
+            {"name": "x", "apps": [{"name": "y", "versions": [
+            {"version": "0.50", "buildVersion": "\(build)", "date": "2026-12-24", "downloadURL": "\(url)", "size": 1}]}]}
+            """.utf8)
+        }
+        let link = "https://example.com/a.ipa?build=50"
+        let update = try XCTUnwrap(UpdateInfo.newer(than: 49, in: source("50", link)))
+        XCTAssertEqual(update.version, "0.50")
+        XCTAssertEqual(update.installLink(for: "sidestore")?.absoluteString,
+                       "sidestore://install?url=https%3A%2F%2Fexample.com%2Fa.ipa%3Fbuild%3D50")
+        XCTAssertNil(try UpdateInfo.newer(than: 50, in: source("50", link)))
+        XCTAssertNil(try UpdateInfo.newer(than: 1, in: source("50", "http://example.com/a.ipa")))
+        XCTAssertThrowsError(try UpdateInfo.newer(than: 1, in: Data("404".utf8)))
+    }
 }

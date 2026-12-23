@@ -133,6 +133,34 @@ static char* resolveExternalPath(MaAudioSystem* ma, Sound* sound) {
 
 // ===[ Vtable Implementations ]===
 
+// Fast-forward: that many times the sound goes into each period, so music, effects and the times that games read from them all keep pace.
+static ma_atomic_uint32 gSpeed = { 1 };
+
+void MaAudioSystem_setSpeed(int32_t speed) {
+    ma_atomic_uint32_set(&gSpeed, (ma_uint32) (speed < 1 ? 1 : speed > 4 ? 4 : speed));
+}
+
+static void fillDevice(ma_device* device, void* output, const void* input, ma_uint32 frameCount) {
+    ma_uint32 speed = ma_atomic_uint32_get(&gSpeed), channels = device->playback.channels;
+    enum { SAMPLES = 2048 };
+    if (speed == 1 || channels == 0 || channels * speed > SAMPLES) {
+        ma_engine_data_callback_internal(device, output, input, frameCount);
+        return;
+    }
+    float mix[SAMPLES], *out = output;
+    ma_uint32 most = SAMPLES / (channels * speed);
+    while (frameCount > 0) {
+        ma_uint32 count = frameCount < most ? frameCount : most;
+        ma_engine_data_callback_internal(device, mix, nullptr, count * speed);
+        for (ma_uint32 i = 0; i < count; i++) for (ma_uint32 c = 0; c < channels; c++) {
+            float sum = 0;
+            for (ma_uint32 s = 0; s < speed; s++) sum += mix[(i * speed + s) * channels + c];
+            *out++ = sum / (float) speed;
+        }
+        frameCount -= count;
+    }
+}
+
 // sampleRate 0 = whatever the hardware uses
 static ma_result initDevice(MaAudioSystem* ma, ma_uint32 sampleRate) {
     ma_device_config deviceConfig = ma_device_config_init(ma_device_type_playback);
@@ -141,7 +169,7 @@ static ma_result initDevice(MaAudioSystem* ma, ma_uint32 sampleRate) {
     deviceConfig.sampleRate        = sampleRate;
     deviceConfig.periods           = 3;
     deviceConfig.periodSizeInMilliseconds = 10;
-    deviceConfig.dataCallback = ma_engine_data_callback_internal;
+    deviceConfig.dataCallback = fillDevice;
     deviceConfig.pUserData    = &ma->engine;
     // iOS: the app owns the AVAudioSession. ma_device_init(NULL, ...) would force the Playback category and activate it.
     ma_context_config contextConfig = ma_context_config_init();
@@ -155,6 +183,7 @@ static void maInit(AudioSystem* audio, DataWin* dataWin, FileSystem* fileSystem)
     MaAudioSystem* ma = (MaAudioSystem*) audio;
     arrput(ma->base.audioGroups, dataWin);
     ma->fileSystem = fileSystem;
+    MaAudioSystem_setSpeed(1);
 
     ma_result deviceResult = initDevice(ma, 0);
     if (deviceResult != MA_SUCCESS) {

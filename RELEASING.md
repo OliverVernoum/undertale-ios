@@ -15,7 +15,7 @@
 - [ ] Speed measured on the oldest iPhone we name.
 
 ## Each release
-1. Raise `MARKETING_VERSION` in `tools/make_xcodeproj.py` and run it.
+1. Say what is new in `WHATSNEW.txt`. Every push to `main` that builds is offered to everyone as an update; its number becomes the version.
 2. Publish only the app from the build server, never one filled by `tools/fill_ipa.sh`.
 3. `python3 tools/check_public.py App.ipa` must say "No game or mod files."
 4. Tag the exact source of that build.

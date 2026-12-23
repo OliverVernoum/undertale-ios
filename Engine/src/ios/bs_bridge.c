@@ -571,6 +571,8 @@ static float clampVolume(float volume) {
     return volume > 0.0f ? (volume < 1.0f ? volume : 1.0f) : 0.0f; // NaN becomes 0
 }
 
+void bs_set_sound_speed(int32_t speed) { MaAudioSystem_setSpeed(speed); }
+
 void bs_set_music_volume(float volume) {
     gMusicVolume = clampVolume(volume);
     if (gAudioDevice != nullptr) MaAudioSystem_refreshVolumes((MaAudioSystem*) gRunner->audioSystem);

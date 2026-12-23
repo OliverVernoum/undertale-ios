@@ -10,6 +10,9 @@ A test version. What is known to work, and what is not tested yet, is in [RELEAS
 ## Install
 There is no App Store version. Install the `.ipa` with a sideloading tool that signs it with your own Apple ID, such as AltStore or SideStore. With a free Apple ID it has to be refreshed every 7 days.
 
+## Updates
+The app looks for a new version when it starts, and in Settings. It hands it to SideStore or AltStore, which installs it over the old one. Never delete the app to update: that also deletes saves and imported games. You can also add this source to either of them: `https://raw.githubusercontent.com/OliverVernoum/undertale-ios/ipa/source.json`
+
 ## Add your games
 1. Copy the game folder from Steam on a Windows PC to the Files app on the device. In Steam: right-click the game, Manage, Browse local files.
 2. **Undertale:** tap Import and pick the `Undertale` folder.

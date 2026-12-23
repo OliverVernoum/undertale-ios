@@ -94,7 +94,7 @@ enum Art {
 
     // MARK: DELTARUNE's areas
 
-    static let lookAreas = Int(BS_LOOK_HOMETOWN.rawValue)...Int(BS_LOOK_FLOWER_CASTLE.rawValue)
+    static let lookAreas = Int(BS_LOOK_HOMETOWN.rawValue)...Int(BS_LOOK_OPENING.rawValue)
 
     private static let wallFolder = URL.applicationSupportDirectory.appendingPathComponent("AreaWalls", isDirectory: true)
     private static let wallNames = Set(lookAreas.map { "game_wall_area\($0).png" })

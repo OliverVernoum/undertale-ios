@@ -39,6 +39,8 @@ void bs_set_master_volume(float volume); // 0...1
 
 // Music = streamed .ogg files; everything else is an effect. 0...1, multiplied with the master volume. Survive restarts.
 void bs_set_music_volume(float volume);
+// Everything that sounds plays 1...4 times as fast, for fast-forward. Any time while a game runs; every start sets it back to 1.
+void bs_set_sound_speed(int32_t speed);
 void bs_set_effects_volume(float volume);
 
 // Typed text (Mettaton's essay). One Unicode code point per call; 8 = backspace. Call between bs_begin_frame and bs_step_and_draw.
@@ -192,7 +194,7 @@ bool bs_dojo_waiting(void);
 typedef enum {
     BS_LOOK_HOMETOWN = 8, BS_LOOK_CASTLE_TOWN, BS_LOOK_FIELD, BS_LOOK_FOREST, BS_LOOK_CARD_CASTLE, BS_LOOK_CYBER_FIELD, BS_LOOK_CYBER_CITY, BS_LOOK_MANSION,
     BS_LOOK_TV_WORLD, BS_LOOK_BACKSTAGE, BS_LOOK_COLD_PLACE, BS_LOOK_DARK_SANCTUARY, BS_LOOK_SECOND_SANCTUARY, BS_LOOK_THIRD_SANCTUARY,
-    BS_LOOK_GARDEN, BS_LOOK_CLIFFS, BS_LOOK_FLOWER_CASTLE
+    BS_LOOK_GARDEN, BS_LOOK_CLIFFS, BS_LOOK_FLOWER_CASTLE, BS_LOOK_OPENING // the file menu and the start of chapter 1
 } BSLookArea;
 // The area the player is in; 0 = a room that is part of none, another game or nothing.
 int32_t bs_look_area(void);

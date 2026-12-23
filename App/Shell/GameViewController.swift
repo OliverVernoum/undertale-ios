@@ -64,6 +64,7 @@ final class GameViewController: UIViewController {
     private var dojoSteps = 0.0 // seconds of game time
     private var dojoHits = 0
     private var fastTouched = false
+    private var lastSoundSpeed: Int32 = 0
     private var settings = ControlsSettings.load()
     private let hurtHaptic = UIImpactFeedbackGenerator(style: .heavy)
     private let hitHaptic = UIImpactFeedbackGenerator(style: .medium)
@@ -445,6 +446,11 @@ final class GameViewController: UIViewController {
         let slack = 0.002 // Absorbs display link jitter so 30 Hz steps do not alternate 1 and 3 refreshes.
         let fast = fastTouched || ControllerManager.shared.fastForward
         let speed = (fast ? Double(settings.fastSpeed) : 1) * (dojo?.slow == true ? 0.5 : 1)
+        let soundSpeed = fast && settings.fastMusic ? max(1, Int32(speed)) : 1
+        if soundSpeed != lastSoundSpeed {
+            lastSoundSpeed = soundSpeed
+            bs_set_sound_speed(soundSpeed)
+        }
         let mostSteps = fast ? 2 * settings.fastSpeed : 2
         if let lastTimestamp {
             accumulator += max(0, link.timestamp - lastTimestamp) * speed

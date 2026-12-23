@@ -479,7 +479,8 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
         held = keys
         // Re-asserted on every event, so a finger still down after releaseAll() presses again.
         InputHub.shared.hold(keys, source: "touch")
-        for view in views.values { view.pressed = keys }
+        for (control, view) in views where control != .dpad { view.pressed = keys }
+        views[.dpad]?.pressed = keys.intersection([.up, .down, .left, .right]) // not lit by the buttons
         views[.dpad]?.knob = knob
         views[.dpad]?.base = base
     }

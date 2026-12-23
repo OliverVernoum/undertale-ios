@@ -265,6 +265,7 @@ int32_t Assist_lookArea(const Runner* runner) {
     if (runner->currentRoom == nullptr || runner->currentRoom->name == nullptr) return 0;
     // The first that fits. Rooms that are part of no area (shops, menus, minigames) are left out: the last look stays.
     static const struct { const char* prefix; int32_t area; } prefixes[] = {
+        { "PLACE_CONTACT", BS_LOOK_OPENING }, { "PLACE_MENU", BS_LOOK_OPENING }, { "PLACE_LOGO", BS_LOOK_OPENING },
         { "town", BS_LOOK_HOMETOWN }, { "kris", BS_LOOK_HOMETOWN }, { "tor", BS_LOOK_HOMETOWN }, { "lw_", BS_LOOK_HOMETOWN },
         { "school", BS_LOOK_HOMETOWN }, { "alphys", BS_LOOK_HOMETOWN }, { "hospital", BS_LOOK_HOMETOWN }, { "library", BS_LOOK_HOMETOWN },
         { "diner", BS_LOOK_HOMETOWN }, { "flowershop", BS_LOOK_HOMETOWN }, { "beach", BS_LOOK_HOMETOWN }, { "graveyard", BS_LOOK_HOMETOWN },
@@ -313,10 +314,15 @@ bool Assist_saveWall(Runner* runner, int32_t area, const char* path) {
         [BS_LOOK_CLIFFS] = { "tiles_cliff_dark_new", 40, 2, 2, 90, { { 5, 18 }, { 6, 18 } } },
         [BS_LOOK_FLOWER_CASTLE] = { "tiles_flowercastle", 40, 3, 3, 80, { { 24, 22 }, { 25, 22 }, { 26, 22 } } },
     };
-    if (BS_LOOK_HOMETOWN > area || area > BS_LOOK_FLOWER_CASTLE) return false;
+    if (BS_LOOK_HOMETOWN > area || area > BS_LOOK_OPENING) return false;
+    bool opening = area == BS_LOOK_OPENING;
     DataWin* data = runner->dataWin;
     int32_t item = -1;
-    repeat(data->bgnd.count, i) {
+    if (opening) {
+        ptrdiff_t slot = shgeti(runner->assetsByName, "IMAGE_DEPTH");
+        int32_t sprite = 0 > slot ? -1 : runner->assetsByName[slot].value;
+        if (sprite >= 0 && (uint32_t) sprite < data->sprt.count && data->sprt.sprites[sprite].textureCount > 0) item = data->sprt.sprites[sprite].tpagIndices[0];
+    } else repeat(data->bgnd.count, i) {
         const Background* background = &data->bgnd.backgrounds[i];
         if (background->present && background->name != nullptr && strcmp(background->name, walls[area].tiles) == 0) item = background->tpagIndex;
     }
@@ -328,6 +334,21 @@ bool Assist_saveWall(Runner* runner, int32_t area, const char* path) {
     int pageW, pageH;
     uint8_t* pixels = ImageDecoder_decodeToRgba(page->blobData, page->blobSize, DataWin_isVersionAtLeast(data, 2022, 5, 0, 0), &pageW, &pageH);
     if (pixels == nullptr) return false;
+    if (opening) { // the swirls behind the vessel, mirrored both ways as the game does, which also makes them repeat
+        int32_t w = set->sourceWidth, h = set->sourceHeight;
+        uint8_t* wall = safeCalloc((size_t) w * h * 4, 3);
+        repeat(h * 2, y) repeat(w * 2, x) {
+            int32_t fromX = set->sourceX + (x < w ? x : w * 2 - 1 - x), fromY = set->sourceY + (y < h ? y : h * 2 - 1 - y);
+            if (fromX >= pageW || fromY >= pageH) continue;
+            int32_t grey = pixels[((size_t) fromY * pageW + fromX) * 4 + 1];
+            uint8_t* to = &wall[((size_t) y * w * 2 + x) * 3];
+            to[0] = (uint8_t) (10 + grey * 26 / 100); to[1] = (uint8_t) (6 + grey * 24 / 100); to[2] = (uint8_t) (30 + grey * 36 / 100);
+        }
+        free(pixels);
+        bool saved = stbi_write_png(path, w * 2, h * 2, 3, wall, w * 6) != 0;
+        free(wall);
+        return saved;
+    }
     int32_t stride = walls[area].size + 4, step = walls[area].size / 20;
     int32_t columns = walls[area].columns, count = walls[area].count, half = 20, w = columns * half, h = count / columns * half;
     uint8_t* wall = safeCalloc((size_t) w * h, 3);

@@ -11,6 +11,7 @@ struct ControlsSettings: Codable, Equatable {
     var hitHaptics = true
     var fastButton = true
     var fastSpeed = 3
+    var fastMusic = true
     var style = Style.dpad
     /// The handheld look in portrait: 0 follows the area, 1... = that area (a BSTitle), -1 = off.
     var portraitLook = 0
@@ -42,6 +43,7 @@ struct ControlsSettings: Codable, Equatable {
         hitHaptics = (try? c.decode(Bool.self, forKey: .hitHaptics)) ?? true
         fastButton = (try? c.decode(Bool.self, forKey: .fastButton)) ?? true
         fastSpeed = ((try? c.decode(Int.self, forKey: .fastSpeed)) ?? 3).clamped(to: 2...4)
+        fastMusic = (try? c.decode(Bool.self, forKey: .fastMusic)) ?? true
         style = (try? c.decode(Style.self, forKey: .style)) ?? .dpad
         portraitLook = ((try? c.decode(Int.self, forKey: .portraitLook)) ?? 0).clamped(to: -1...7)
     }

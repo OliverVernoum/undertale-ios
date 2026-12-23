@@ -38,6 +38,12 @@ final class LookMaker: ObservableObject {
         }
     }
 
+    /// The look of a build with a game inside is in place: do not make it again after an update.
+    static func keptBuiltIn() {
+        guard let size = try? GameLibrary.dataWin.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return }
+        UserDefaults.standard.set("\(version) \(size)", forKey: doneKey)
+    }
+
     private func make(from game: URL) async -> Bool {
         guard let scratch = try? DojoScratch.make() else { return false }
         defer { try? FileManager.default.removeItem(at: scratch) }
@@ -74,6 +80,8 @@ final class LookMaker: ObservableObject {
         bs_stop()
         guard percent == 100 else { return false }
         do {
+            // Not made here, but kept from an earlier build.
+            try? FileManager.default.copyItem(at: Self.folder.appendingPathComponent("game_title.ttf"), to: staged.appendingPathComponent("game_title.ttf"))
             try installFolder(staged, at: Self.folder)
             return true
         } catch {
