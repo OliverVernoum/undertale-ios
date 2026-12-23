@@ -63,6 +63,23 @@ final class GameTests: XCTestCase {
         }
     }
 
+    func testMusicIsFoundWhereverItLanded() throws {
+        try make("DELTARUNE/data.win", "DELTARUNE/chapter1_windows/data.win")
+        let game = folder.appendingPathComponent("DELTARUNE")
+        XCTAssertEqual(try DeltaruneTree.plan(picked: game).songs, 0)
+        XCTAssertThrowsError(try DeltaruneTree.musicPlan(picked: game))
+        try make("mus/a.ogg") // beside the game
+        XCTAssertEqual(try DeltaruneTree.plan(picked: folder).songs, 1)
+        try make("DELTARUNE/mus/mus/a.ogg", "DELTARUNE/mus/mus/b.ogg") // twice
+        let nested = try DeltaruneTree.plan(picked: game)
+        XCTAssertEqual(nested.files.map(\.path).filter { $0.hasPrefix("mus") }.sorted(), ["mus/a.ogg", "mus/b.ogg"])
+        try make("DELTARUNE/mus 2/a.ogg", "DELTARUNE/mus 2/b.ogg", "DELTARUNE/mus 2/c.ogg")
+        XCTAssertEqual(try DeltaruneTree.plan(picked: game).songs, 3)
+        let alone = try DeltaruneTree.musicPlan(picked: folder.appendingPathComponent("mus"))
+        XCTAssertEqual(alone.files.map(\.path), ["a.ogg"])
+        XCTAssertEqual(try DeltaruneTree.musicPlan(picked: game).songs, 3)
+    }
+
     func testBrokenCopies() throws {
         try make("half/data.win", "half/chapter1_windows/lang/en.json",
                  "mac/DELTARUNE.app/Contents/Resources/game.ios", "noroot/chapter1_windows/data.win")

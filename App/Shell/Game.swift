@@ -89,6 +89,8 @@ enum DeltaruneTree {
     struct Plan {
         let files: [File]
         let chapters: [Int]
+        /// How many .ogg files the shared music folder has. A full copy has more than 300.
+        let songs: Int
         var bytes: Int64 { files.reduce(0) { $0 + $1.size } }
     }
 
@@ -140,9 +142,39 @@ enum DeltaruneTree {
         }
     }
 
+    private static func isMusicFolder(_ entry: Entry) -> Bool {
+        entry.isFolder && entry.name.lowercased().hasPrefix("mus")
+    }
+
+    private static func songs(in list: [Entry]) -> Int {
+        list.filter { !$0.isFolder && $0.name.lowercased().hasSuffix(".ogg") }.count
+    }
+
+    /// The music folder with the most songs. Unzipping and moving can leave it as "mus 2", as mus/mus or beside the game.
+    private static func music(near lists: [[Entry]]) throws -> [Entry] {
+        var found: [[Entry]] = []
+        for folder in lists.joined().filter(isMusicFolder) {
+            let inside = try entries(folder.url)
+            found.append(inside)
+            found += try inside.filter(isMusicFolder).map { try entries($0.url) }
+        }
+        return found.max { songs(in: $0) < songs(in: $1) } ?? []
+    }
+
+    /// Only the music, for a game that was imported without it. `picked` is the music folder or one that holds it.
+    static func musicPlan(picked: URL) throws -> Plan {
+        let list = try entries(picked)
+        let best = songs(in: list) > 0 ? list : try music(near: [list])
+        let files = best.filter { !$0.isFolder && $0.name.lowercased().hasSuffix(".ogg") }
+            .map { File(source: $0.url, path: $0.name, size: $0.size) }
+        guard !files.isEmpty else { throw ShellError("No music found. Pick the folder called mus.") }
+        return Plan(files: files, chapters: [], songs: files.count)
+    }
+
     /// `picked` may be the game folder or the folder one level above it.
     static func plan(picked: URL) throws -> Plan {
         var list = try entries(picked)
+        var around = [list]
         if !hasChapters(list) {
             let below = try list.filter(\.isFolder).map { try entries($0.url) }
             let games = below.filter(hasChapters)
@@ -156,6 +188,7 @@ enum DeltaruneTree {
                 throw ShellError("No DELTARUNE game found. Pick the folder that holds data.win and chapter1_windows.")
             }
             list = found
+            around.append(found)
         }
         guard list.contains(where: { !$0.isFolder && $0.name.lowercased() == "data.win" }) else {
             throw ShellError("data.win is missing from the game folder. Copy the whole DELTARUNE folder again.")
@@ -182,8 +215,10 @@ enum DeltaruneTree {
                 }
             }
         }
-        try add(list, under: "")
-        return Plan(files: files, chapters: chapters.sorted())
+        try add(list.filter { !isMusicFolder($0) }, under: "")
+        let music = try music(near: around)
+        try add(music, under: "mus/")
+        return Plan(files: files, chapters: chapters.sorted(), songs: songs(in: music))
     }
 
     /// `available` is nil when the system cannot say.

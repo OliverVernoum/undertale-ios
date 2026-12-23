@@ -89,9 +89,18 @@ final class GameLibrary: ObservableObject {
     func has(_ game: Game) -> Bool {
         game == .undertale ? hasGame : hasImportedDeltarune || Self.hasData(game.bundledFolder)
     }
+    nonisolated private static var deltaruneMusic: URL {
+        Game.deltarune.importedFolder.appendingPathComponent("mus", isDirectory: true)
+    }
+    /// The imported DELTARUNE has no music folder, or most of it is missing.
+    @Published private(set) var missingSongs = GameLibrary.lacksSongs()
+    nonisolated private static func lacksSongs() -> Bool {
+        hasData(Game.deltarune.importedFolder)
+            && ((try? FileManager.default.contentsOfDirectory(atPath: deltaruneMusic.path))?.count ?? 0) < 100
+    }
     /// 0...1 while DELTARUNE is being copied.
     @Published private(set) var progress: Double?
-    private var copying: Task<(URL, [Int]), Error>?
+    private var copying: Task<(URL, DeltaruneTree.Plan), Error>?
     @Published private(set) var isImporting = false
     @Published var message: String?
 
@@ -138,7 +147,8 @@ final class GameLibrary: ObservableObject {
     }
 
     /// Copies the whole tree aside, checks every chapter, and only then replaces the old copy.
-    func importDeltarune(from folder: URL) {
+    /// `musicOnly` adds the shared music to a game that was imported without it.
+    func importDeltarune(from folder: URL, musicOnly: Bool = false) {
         guard !isImporting, !bs_is_running() else { return }
         isImporting = true
         progress = 0
@@ -147,7 +157,7 @@ final class GameLibrary: ObservableObject {
             Task { @MainActor in GameLibrary.shared.report(value) }
         }
         let copy = Task.detached(priority: .userInitiated) {
-            try GameLibrary.stageDeltarune(from: folder, progress: report)
+            try GameLibrary.stageDeltarune(from: folder, musicOnly: musicOnly, progress: report)
         }
         copying = copy
         Task {
@@ -158,11 +168,17 @@ final class GameLibrary: ObservableObject {
                 UIApplication.shared.isIdleTimerDisabled = false
             }
             do {
-                let (staged, chapters) = try await copy.value
+                let (staged, plan) = try await copy.value
                 defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
                 if copy.isCancelled { throw CancellationError() }
+                if musicOnly {
+                    try installFolder(staged, at: Self.deltaruneMusic)
+                    missingSongs = false
+                    message = "\(plan.songs) music files added."
+                    return
+                }
                 try validate(staged.appendingPathComponent("data.win"), as: .deltarune)
-                for chapter in chapters {
+                for chapter in plan.chapters {
                     try validate(staged.appendingPathComponent("chapter\(chapter)_windows/data.win"),
                                  as: .deltarune, chapter: chapter)
                 }
@@ -170,8 +186,10 @@ final class GameLibrary: ObservableObject {
                 try installFolder(staged, at: Game.deltarune.importedFolder)
                 try excludeFromBackup(Game.deltarune.importedFolder)
                 hasImportedDeltarune = true
-                message = chapters.isEmpty ? "DELTARUNE imported."
-                    : "DELTARUNE imported, chapters \(chapters.map { String($0) }.joined(separator: ", "))."
+                missingSongs = Self.lacksSongs()
+                message = "DELTARUNE imported, chapters \(plan.chapters.map { String($0) }.joined(separator: ", ")). "
+                    + (missingSongs ? "Only \(plan.songs) music files were found, so music will be missing. Use Add music folder."
+                                    : "\(plan.songs) music files found.")
             } catch is CancellationError {
                 message = "Import cancelled. Nothing was changed."
             } catch {
@@ -186,16 +204,16 @@ final class GameLibrary: ObservableObject {
         if let progress { self.progress = max(progress, value) }
     }
 
-    nonisolated private static func stageDeltarune(from folder: URL,
-                                                   progress: @Sendable (Double) -> Void) throws -> (URL, [Int]) {
+    nonisolated private static func stageDeltarune(from folder: URL, musicOnly: Bool,
+                                                   progress: @Sendable (Double) -> Void) throws -> (URL, DeltaruneTree.Plan) {
         let scoped = folder.startAccessingSecurityScopedResource()
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
 
         return try coordinatedRead(folder) { folder in
             let fm = FileManager.default
-            let plan = try DeltaruneTree.plan(picked: folder)
+            let plan = try musicOnly ? DeltaruneTree.musicPlan(picked: folder) : DeltaruneTree.plan(picked: folder)
             let total = max(1, plan.bytes)
-            let target = Game.deltarune.importedFolder
+            let target = musicOnly ? deltaruneMusic : Game.deltarune.importedFolder
             let staged = try makeStagingFolder(for: target)
             do {
                 let space = try? target.deletingLastPathComponent()
@@ -216,7 +234,7 @@ final class GameLibrary: ObservableObject {
                 try? fm.removeItem(at: staged.deletingLastPathComponent())
                 throw error
             }
-            return (staged, plan.chapters)
+            return (staged, plan)
         }
     }
 

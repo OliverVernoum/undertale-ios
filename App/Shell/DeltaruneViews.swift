@@ -20,6 +20,7 @@ struct DeltaruneHomeView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: GameLibrary
     @State private var pickingFolder = false
+    @State private var pickingMusic = false
     @State private var showSaves = false
 
     var body: some View {
@@ -47,9 +48,17 @@ struct DeltaruneHomeView: View {
                     PixelButton(title: "Cancel import") { library.cancelImport() }
                 } else {
                     PixelButton(title: library.hasImportedDeltarune ? "Re-import game folder" : "Import game folder") {
+                        pickingMusic = false
                         pickingFolder = true
                     }
                     .disabled(library.isImporting)
+                    if library.missingSongs {
+                        PixelButton(title: "Add music folder", detail: "Music is missing") {
+                            pickingMusic = true
+                            pickingFolder = true
+                        }
+                        .disabled(library.isImporting)
+                    }
                 }
             }
         }
@@ -59,7 +68,7 @@ struct DeltaruneHomeView: View {
         ), message: library.message ?? "", choices: [DialogChoice("OK")])
         .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
             switch result {
-            case .success(let url): library.importDeltarune(from: url)
+            case .success(let url): library.importDeltarune(from: url, musicOnly: pickingMusic)
             case .failure(let error): library.message = error.localizedDescription
             }
         }
