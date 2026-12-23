@@ -39,6 +39,7 @@ struct SettingsView: View {
     @ObservedObject private var library = GameLibrary.shared
     @State private var pickingFolder = false
     @State private var confirmingRemoval = false
+    @State private var controls = ControlsSettings.load()
 
     // Explicit: the memberwise initializer would be private because of the properties above.
     init(page: Page = .main, done: @escaping () -> Void) {
@@ -65,6 +66,9 @@ struct SettingsView: View {
             PixelBox {
                 PixelButton(title: "Mods and extras", icon: "icon_extras") { page = .extras }
                 PixelButton(title: "Controls") { page = .controls }
+                PixelToggle(title: "Joystick", note: "Instead of the D-pad.", isOn: Binding(
+                    get: { controls.style != .dpad },
+                    set: { controls.style = $0 ? .joystick : .dpad; controls.save() }))
                 PixelButton(title: "Mod files", icon: "icon_mods") { page = .mods }
             }
             PixelBox(header: "Sound") {
@@ -93,6 +97,7 @@ struct SettingsView: View {
             }
             .disabled(library.isImporting || bs_is_running())
         }
+        .onAppear { controls = ControlsSettings.load() } // the Controls page may have changed it
         .pixelDialog(isPresented: $confirmingRemoval, message: "Delete the imported game and its mods? Saves are kept.",
                      choices: [DialogChoice("Delete") { library.useBuiltInGame() }, DialogChoice("Cancel")])
         .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
