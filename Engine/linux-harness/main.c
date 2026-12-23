@@ -15,7 +15,7 @@
 //   FUN=1...100 (the fun value)
 //   COLOURS_AT=frame (switches the colours over at that frame)
 //   DRDOJO=index,first-last,... or all (DELTARUNE battles; saves/ is their scratch folder)  HEAL=1
-//     BOT=1 mashes Z and keeps the party alive  WEAK=frames sets the enemies to 1 HP so many frames into each battle  LOSE=index lets the party fall there
+//     BOT=1 mashes Z and keeps the party alive, BOT=2 also moves about the menus (ACT)  WEAK=frames sets the enemies to 1 HP so many frames into each battle  LOSE=index lets the party fall there
 //     LIMIT=frames gives up on a longer battle
 //     DRSHOTS=frame,... pictures so many frames into each battle, named after its index
 //   harness drdojo         lists them
@@ -257,7 +257,10 @@ static int gDrSince = -1; // frames since the battle appeared
 
 static void drBefore(int frame) { // between bs_begin_frame and the step
     if (!getenv("BOT")) return;
-    bs_key('Z', frame % 6 < 3);
+    static int key = 'Z';
+    static const int keys[] = { 37, 38, 39, 40, 'X', 'C', 'Z', 'Z', 'Z', 'Z' };
+    if (frame % 6 == 0) { bs_key(key, false); if (atoi(getenv("BOT")) == 2) key = keys[rand() % 10]; }
+    else bs_key(key, frame % 6 >= 3);
     if (gDrSince < 0) return;
     int loseAt = getenv("LOSE") ? atoi(getenv("LOSE")) : -1;
     bool lose = bs_dr_dojo_won() < gDrCount && gDrList[bs_dr_dojo_won()] == loseAt;

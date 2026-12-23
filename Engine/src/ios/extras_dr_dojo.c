@@ -1,4 +1,4 @@
-// DELTARUNE battle dojo, see handoffs/dr-dojo.md. Puts the party of the story into the room of the story and starts the encounter with the
+// DELTARUNE battle dojo. Puts the party of the story into the room of the story and starts the encounter with the
 // game's own scripts; the objects that would play the scene around it are taken out of the room first. Everything is found by name.
 #ifdef BS_EXTRAS
 #include "extras_dr_dojo.h"
