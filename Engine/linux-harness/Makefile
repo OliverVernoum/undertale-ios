@@ -13,7 +13,7 @@ LDLIBS := -Wl,--wrap=Runner_step -lEGL -lGLESv2 -lm -lpthread -ldl
 OBJS := $(addprefix $(OUT)/,$(addsuffix .o,$(SRCS))) $(OUT)/main.o
 
 $(OUT)/harness: $(OBJS)
-	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS) -Wl,--wrap=Runner_free
 mods: $(OUT)/mods_fuzz
 	@mkdir -p $(OUT)/mods
 	python3 -I mods_sample.py $(OUT)/mods

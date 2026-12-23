@@ -25,6 +25,7 @@
 #include "extras_borders.h"
 #include "extras_visual.h"
 #include "extras_pack.h"
+#include "extras_dr_dojo.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -288,6 +289,8 @@ static char* resolveGameChange(const Runner* runner, const char* folder, const c
     return nullptr;
 }
 
+static void stopGame(void);
+
 // Replaces the running game with the one it asked for. Keys start released, the app's volumes and extras stay.
 static BSFrameResult changeGame(void) {
     Runner* runner = gRunner;
@@ -311,7 +314,7 @@ static BSFrameResult changeGame(void) {
     if (file != nullptr) target = resolveGameChange(runner, folder, file);
     else fail("The game asked for another game without naming it.");
     if (target != nullptr) {
-        bs_stop();
+        stopGame();
         started = startGame(target, gSavesPath, gHostFramebuffer, gameArgs, (int32_t) arrlen(gameArgs));
     } else {
         runner->shouldExit = true;
@@ -331,6 +334,11 @@ bool bs_mewmew_start(const char* dataWinPath, const char* scratchPath, uint32_t 
 }
 
 void bs_stop(void) {
+    stopGame();
+    DrDojo_stop();
+}
+
+static void stopGame(void) {
     Runner* runner = gRunner;
     if (runner == nullptr) return;
     gRunner = nullptr;
@@ -451,11 +459,14 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     if (border) runner->appSurfaceAutoDraw = gameAutoDraw;
 
     if (gExtrasOn && VisualExtras_dojoFinished(runner)) return BS_FRAME_EXIT;
+    if (DrDojo_finished(runner)) return BS_FRAME_EXIT;
     if (runner->pendingWorkingDirectory != nullptr) return changeGame();
     if (gTextureBudget != 0) unloadPages(gTextureBudget, PAGE_IDLE_FRAMES);
     // Like the original runner, a frame that queued a room change is not presented
-    bool present = runner->pendingRoom == -1 && !(gExtrasOn && VisualExtras_dojoWaiting());
+    bool present = runner->pendingRoom == -1 && !(gExtrasOn && VisualExtras_dojoWaiting()) && !DrDojo_waiting();
+    bool roomChange = runner->pendingRoom >= 0;
     Runner_handlePendingRoomChange(runner);
+    if (roomChange) DrDojo_roomChanged(runner);
     return present ? BS_FRAME_PRESENT : BS_FRAME_SKIP_PRESENT;
 }
 

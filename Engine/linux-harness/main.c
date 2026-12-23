@@ -14,6 +14,11 @@
 //   harness border mod.win            prints how many border pictures it has
 //   FUN=1...100 (the fun value)
 //   COLOURS_AT=frame (switches the colours over at that frame)
+//   DRDOJO=index,first-last,... or all (DELTARUNE battles; saves/ is their scratch folder)  HEAL=1
+//     BOT=1 mashes Z and keeps the party alive  WEAK=frames sets the enemies to 1 HP so many frames into each battle  LOSE=index lets the party fall there
+//     LIMIT=frames gives up on a longer battle
+//     DRSHOTS=frame,... pictures so many frames into each battle, named after its index
+//   harness drdojo         lists them
 //   MAPPED=1 (mapped loading)  BUDGET=bytes (texture budget)  WARN=frame,... (a memory warning after that frame)
 //   CHAPTER=n (with DELTARUNE's main data.win: goes to that chapter)
 //   harness other data.win copy.win   writes a copy with another internal name: the same game, but not Undertale to the engine
@@ -48,6 +53,8 @@
 static Runner* gGame;
 void __real_Runner_step(Runner* runner);
 void __wrap_Runner_step(Runner* runner) { gGame = runner; __real_Runner_step(runner); }
+void __real_Runner_free(Runner* runner);
+void __wrap_Runner_free(Runner* runner) { gGame = NULL; __real_Runner_free(runner); }
 
 static double now(void) {
     struct timespec t;
@@ -158,7 +165,7 @@ static RValue* findVar(char* name) {
     RValue* value = NULL;
     for (uint32_t i = 0; i < gGame->dataWin->vari.variableCount && !value; i++) {
         Variable* v = &gGame->dataWin->vari.variables[i];
-        if (v->instanceType == scope && v->varID >= 0 && strcmp(v->name, name) == 0) value = IntRValueHashMap_findSlot(&inst->selfVars, v->varID);
+        if ((v->instanceType == scope || scope == INSTANCE_GLOBAL) && v->varID >= 0 && strcmp(v->name, name) == 0) value = IntRValueHashMap_findSlot(&inst->selfVars, v->varID);
     }
     return value && dot && strcmp(name, "flag") == 0 ? GMLArray_slot(value->array, atoi(dot + 1)) : value;
 }
@@ -207,6 +214,85 @@ static void volumes(int frame) {
         assert(sscanf(p, "%d:%f:%f", &f, &music, &effects) == 3);
         if (f == frame) { bs_set_music_volume(music); bs_set_effects_volume(effects); }
     }
+}
+
+// ===[ DELTARUNE battle dojo ]===
+
+static int gDrList[4096], gDrCount;
+
+static void parseBattles(const char* list) {
+    if (strcmp(list, "all") == 0) for (int i = 0; i < bs_dr_battle_count(); i++) gDrList[gDrCount++] = i;
+    else for (const char* p = list; p; p = next(p)) {
+        int from, to;
+        int fields = sscanf(p, "%d-%d", &from, &to);
+        assert(fields >= 1);
+        for (int i = from; i <= (fields == 2 ? to : from); i++) gDrList[gDrCount++] = i;
+    }
+}
+
+static RValue* drValue(const char* name, int index) {
+    char copy[64];
+    strcpy(copy, name);
+    RValue* value = findVar(copy);
+    if (value && index >= 0) value = value->type == RVALUE_ARRAY ? GMLArray_slot(value->array, index) : NULL;
+    return value && value->type != RVALUE_UNDEFINED ? value : NULL;
+}
+
+static double drGlobal(const char* name, int index) {
+    RValue* value = drValue(name, index);
+    return value ? RValue_toReal(*value) : 0;
+}
+
+static void drSetGlobal(const char* name, int index, double number) {
+    RValue* value = drValue(name, index);
+    if (value) { RValue_free(value); *value = RValue_makeReal(number); }
+}
+
+static bool drExists(const char* object) {
+    ptrdiff_t slot = shgeti(gGame->assetsByName, (char*) object);
+    return slot >= 0 && arrlen(gGame->instancesByObject[gGame->assetsByName[slot].value]) > 0;
+}
+
+static int gDrSince = -1; // frames since the battle appeared
+
+static void drBefore(int frame) { // between bs_begin_frame and the step
+    if (!getenv("BOT")) return;
+    bs_key('Z', frame % 6 < 3);
+    if (gDrSince < 0) return;
+    int loseAt = getenv("LOSE") ? atoi(getenv("LOSE")) : -1;
+    bool lose = bs_dr_dojo_won() < gDrCount && gDrList[bs_dr_dojo_won()] == loseAt;
+    for (int i = 1; i <= 4; i++) if (gDrSince > 30) drSetGlobal("hp", i, lose ? 1 : drGlobal("maxhp", i));
+    if (getenv("WEAK") && gDrSince >= atoi(getenv("WEAK"))) for (int i = 0; i < 3; i++) if (drGlobal("monsterhp", i) > 1) drSetGlobal("monsterhp", i, 1);
+}
+
+static void drAfter(int frame, const char* dir, GLuint fbo, int w, int h) {
+    static int won, turns, phase;
+    if (bs_dr_dojo_won() != won) {
+        won = bs_dr_dojo_won();
+        printf("frame %d: won %d of %d after %d frames, %d enemy turns\n", frame, won, gDrCount, gDrSince, turns);
+        gDrSince = -1;
+    }
+    if (won == gDrCount || !gGame) return;
+    int index = gDrList[won];
+    if (gDrSince >= 0) {
+        if (++gDrSince == (getenv("LIMIT") ? atoi(getenv("LIMIT")) : 0)) { printf("frame %d: battle %d is not over after %d frames, %d enemy turns\n", frame, index, gDrSince, turns); exit(3); }
+    }
+    else if (gGame->currentRoom && drExists("obj_battlecontroller") && drGlobal("fighting", -1) == 1) {
+        gDrSince = turns = phase = 0;
+        const BSDrBattle* battle = bs_dr_battle(index);
+        printf("frame %d: battle %d \"%s\" chapter %d room %s encounter %g party %g %g %g:", frame, index, battle->name, battle->chapter, gGame->currentRoom->name,
+            drGlobal("encounterno", -1), drGlobal("char", 0), drGlobal("char", 1), drGlobal("char", 2));
+        for (int i = 0; i < 3; i++) if (drGlobal("monster", i)) {
+            char* text = RValue_toString(*drValue("monstername", i), gGame->dataWin);
+            printf(" [%s %g HP]", text, drGlobal("monsterhp", i));
+            free(text);
+        }
+        puts("");
+    }
+    int now = (int) drGlobal("mnfight", -1);
+    if (now == 2 && phase != 2) turns++;
+    phase = now;
+    if (gDrSince > 0 && listed(getenv("DRSHOTS"), gDrSince)) saveShot(dir, index, gDrSince, fbo, w, h);
 }
 
 static GLuint makeFramebuffer(int w, int h) {
@@ -387,6 +473,11 @@ int main(int argc, char** argv) {
         for (int i = 0; i < bs_dojo_count(); i++) printf("%d|%s|%s|%d\n", i, bs_dojo_battle(i).name, bs_dojo_battle(i).area, bs_dojo_battle(i).boss);
         return 0;
     }
+    if (argc == 2 && strcmp(argv[1], "drdojo") == 0) {
+        static const char* const kinds[] = { "main", "mini", "secret", "regular" };
+        for (int i = 0; i < bs_dr_battle_count(); i++) printf("%d|%d|%s|%s\n", i, bs_dr_battle(i)->chapter, kinds[bs_dr_battle(i)->kind], bs_dr_battle(i)->name);
+        return 0;
+    }
     if (argc == 3 && strcmp(argv[1], "titles") == 0) { printf("%#x\n", bs_unlocked_titles(argv[2])); return 0; }
     if (argc == 3 && strcmp(argv[1], "border") == 0) { printf("%d pictures\n", bs_probe_border_mod(argv[2])); return 0; }
     if (argc == 4 && strcmp(argv[1], "colour") == 0) {
@@ -417,6 +508,7 @@ int main(int argc, char** argv) {
     BSExtras extras = { .title = title, .coloredSprites = coloured, .battleBackgrounds = backdrops, .damagedSprites = damaged, .madMewMew = true };
     bs_set_extras(extras);
     if (getenv("FUN")) bs_set_fun_value(atoi(getenv("FUN")));
+    if (getenv("DRDOJO")) parseBattles(getenv("DRDOJO"));
     if (getenv("DOJO")) sscanf(getenv("DOJO"), "%d:%d", &dojo, &level);
 
     initGL();
@@ -425,7 +517,7 @@ int main(int argc, char** argv) {
     int glErrors = 0;
     for (int cycle = 0; cycle < cycles; cycle++) {
         double t0 = now();
-        assert((dojo >= 0 ? bs_dojo_start(argv[2], argv[3], fbo, dojo, level) : bs_start(argv[2], argv[3], fbo)) && bs_is_running());
+        assert((gDrCount > 0 ? bs_dr_dojo_start(argv[2], argv[3], fbo, gDrList, gDrCount, getenv("HEAL") != NULL) : dojo >= 0 ? bs_dojo_start(argv[2], argv[3], fbo, dojo, level) : bs_start(argv[2], argv[3], fbo)) && bs_is_running());
         assert(!bs_start(argv[2], argv[3], fbo)); // second start is refused, the first keeps running
         printf("cycle %d: start %.2fs, %d Hz\n", cycle, now() - t0, bs_target_hz());
         double worst = 0, total = 0;
@@ -455,7 +547,9 @@ int main(int argc, char** argv) {
             if (text && atoi(text) == frame) for (text = strchr(text, ':') + 1; *text; text++) bs_text(*text == '<' ? 8 : (uint32_t) *text);
             if (gGame) pokes(getenv("POKE"), frame);
             if (frame == coloursAt) { extras.coloredSprites = !extras.coloredSprites; bs_set_extras(extras); }
+            if (gDrCount > 0 && gGame) drBefore(frame);
             BSFrameResult result = bs_step_and_draw(w, h, 1.0f / 30);
+            if (gDrCount > 0) drAfter(frame, argv[4], fbo, w, h);
             double spent = now() - t0;
             total += spent;
             if (spent > worst) worst = spent;
