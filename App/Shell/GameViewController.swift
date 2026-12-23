@@ -6,13 +6,14 @@ import OpenGLES
 import OpenGLES.ES3
 
 struct GameScreen: UIViewControllerRepresentable {
+    var game = Game.undertale
     let editOnly: Bool
     var dojo: DojoRun? = nil
     var preview: GameViewController.Preview? = nil
     let onExit: (String?) -> Void
 
     func makeUIViewController(context: Context) -> GameViewController {
-        GameViewController(editOnly: editOnly, dojo: dojo, preview: preview, onExit: onExit)
+        GameViewController(game: game, editOnly: editOnly, dojo: dojo, preview: preview, onExit: onExit)
     }
 
     func updateUIViewController(_ controller: GameViewController, context: Context) {}
@@ -27,6 +28,7 @@ final class GameViewController: UIViewController {
     /// Screenshot views: the touch controls or pause menu over a grey picture, with no engine.
     enum Preview { case controls, pause }
 
+    private let game: Game
     private let editOnly: Bool
     private let preview: Preview?
     private let dojo: DojoRun?
@@ -58,9 +60,12 @@ final class GameViewController: UIViewController {
 
     private static let buttonSize: CGFloat = 44
     private static let lastAreaKey = "controls.lastArea"
+    /// The wall behind games without areas of their own: the grey one.
+    private static let fixedArea = 6
     private var area = min(max(UserDefaults.standard.integer(forKey: lastAreaKey), 1), 7) // kept through menus and the intro
 
-    init(editOnly: Bool, dojo: DojoRun?, preview: Preview?, onExit: @escaping (String?) -> Void) {
+    init(game: Game, editOnly: Bool, dojo: DojoRun?, preview: Preview?, onExit: @escaping (String?) -> Void) {
+        self.game = game
         self.editOnly = editOnly
         self.preview = preview
         self.dojo = dojo
@@ -155,7 +160,7 @@ final class GameViewController: UIViewController {
             bottomReserve = (isPad ? 200 : 150) * scale + 90
         }
         // `portrait` is the window's, not that of the area left above the keyboard.
-        let border = !portrait && Extras.hasBorder
+        let border = !portrait && game.hasUndertaleFeatures && Extras.hasBorder
         let isHandheld = portrait && !controls.isHidden && settings.portraitLook >= 0
         let displayScale = max(1, traitCollection.displayScale)
         let integer = UserDefaults.standard.bool(forKey: AppSettings.integerScale)
@@ -163,7 +168,8 @@ final class GameViewController: UIViewController {
             ? Self.handheldPicture(safe: safe, scale: displayScale, integer: integer, isPad: isPad, size: CGFloat(settings.size))
             : Self.pictureRect(safe: safe, scale: displayScale, integer: integer, portrait: portrait,
                                sideInset: sideInset, bottomReserve: bottomReserve, border: border)
-        let look = settings.portraitLook > 0 ? settings.portraitLook : area
+        let look = !game.hasUndertaleFeatures ? Self.fixedArea
+            : settings.portraitLook > 0 ? settings.portraitLook : area
         handheld.isHidden = !isHandheld
         handheld.frame = view.bounds
         handheld.picture = gameView.frame
@@ -181,8 +187,10 @@ final class GameViewController: UIViewController {
             let layout = TouchLayout.defaults(bounds: view.bounds.size, safe: safe, isPad: isPad, size: CGFloat(settings.size),
                                               picture: gameView.frame, handheld: true)
             let spot = TouchLayout.pause(menu: layout.menu, in: safe)
-            pauseButton.frame = CGRect(x: spot.center.x - spot.diameter / 2, y: spot.center.y - spot.diameter / 2,
-                                       width: spot.diameter, height: spot.diameter)
+            let circle = CGRect(x: spot.center.x - spot.diameter / 2, y: spot.center.y - spot.diameter / 2,
+                                width: spot.diameter, height: spot.diameter)
+            // As large as the C button beside it is drawn.
+            pauseButton.frame = Art.image(Art.button("pause", pressed: false)).map { Art.sharp($0, in: circle) } ?? circle
         } else {
             pauseButton.alpha = CGFloat(max(0.4, settings.opacity)) // the art is opaque
             pauseButton.frame = CGRect(x: portrait ? safe.maxX - size - 4 : safe.minX + 2,
@@ -196,6 +204,12 @@ final class GameViewController: UIViewController {
     private func applyExtras() {
         guard !editOnly, preview == nil, !finished else { return }
         GL.makeCurrent()
+        guard game.hasUndertaleFeatures else {
+            // The engine keeps these between games, so switch them off.
+            bs_set_extras(BSExtras())
+            bs_set_fun_value(0)
+            return
+        }
         let safe = view.safeAreaLayoutGuide.layoutFrame
         bs_set_extras(Extras.current(portrait: safe.height > safe.width))
         bs_set_mewmew_skin(Extras.currentSkin)
@@ -420,8 +434,8 @@ final class GameViewController: UIViewController {
             gameView.present()
             loadingLabel.isHidden = true
         }
-        setTextEntry(bs_wants_text())
-        let now = Int(bs_area())
+        setTextEntry(game.hasUndertaleFeatures && bs_wants_text())
+        let now = game.hasUndertaleFeatures ? Int(bs_area()) : 0
         if now != 0, now != area {
             area = now
             UserDefaults.standard.set(now, forKey: Self.lastAreaKey) // also lays out again
@@ -448,8 +462,8 @@ final class GameViewController: UIViewController {
                     : bs_dojo_start(GameLibrary.dataWin.path, folder.path, gameView.framebuffer,
                                     dojo.battle, dojo.level)
             } else {
-                try SaveStore.prepare()
-                started = bs_start(GameLibrary.dataWin.path, SaveStore.savesFolder.path, gameView.framebuffer)
+                try SaveStore.prepare(game)
+                started = bs_start(GameLibrary.dataWin(for: game).path, game.savesFolder.path, gameView.framebuffer)
             }
         } catch {
             leave(error: "Could not create the saves folder: \(error.localizedDescription)")
@@ -510,7 +524,7 @@ final class GameViewController: UIViewController {
 
     private func addPauseMenu() {
         guard pauseMenu == nil else { return }
-        let menu = PauseMenu(isDojo: dojo != nil,
+        let menu = PauseMenu(isDojo: dojo != nil, hasExtras: game.hasUndertaleFeatures,
                              resume: { [weak self] in self?.hideMenu() },
                              extras: { [weak self] in self?.showSettings(.extras) },
                              settings: { [weak self] in self?.showSettings(.main) },
@@ -542,7 +556,7 @@ final class GameViewController: UIViewController {
     }
 
     private func showSettings(_ page: SettingsView.Page) {
-        let settings = SettingsView(page: page) { [weak self] in self?.dismiss(animated: true) }
+        let settings = SettingsView(page: page, game: game) { [weak self] in self?.dismiss(animated: true) }
         present(UIHostingController(rootView: settings), animated: true)
     }
 

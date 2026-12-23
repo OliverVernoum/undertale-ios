@@ -26,6 +26,7 @@ struct SettingsView: View {
     enum Page: Equatable { case main, extras, mods, controls }
 
     let done: () -> Void
+    private let game: Game
     /// Where it was opened; going back from there closes the whole screen.
     private let first: Page
     @State private var page: Page
@@ -39,9 +40,11 @@ struct SettingsView: View {
     @ObservedObject private var library = GameLibrary.shared
     @State private var pickingFolder = false
     @State private var confirmingRemoval = false
+    @State private var controls = ControlsSettings.load()
 
     // Explicit: the memberwise initializer would be private because of the properties above.
-    init(page: Page = .main, done: @escaping () -> Void) {
+    init(page: Page = .main, game: Game = .undertale, done: @escaping () -> Void) {
+        self.game = game
         self.done = done
         first = page
         _page = State(initialValue: page)
@@ -63,9 +66,16 @@ struct SettingsView: View {
     private var main: some View {
         PixelScreen(title: "SETTINGS", backTitle: "Done", back: done, scene: .snow) {
             PixelBox {
-                PixelButton(title: "Mods and extras", icon: "icon_extras") { page = .extras }
+                if game.hasUndertaleFeatures {
+                    PixelButton(title: "Mods and extras", icon: "icon_extras") { page = .extras }
+                }
                 PixelButton(title: "Controls") { page = .controls }
-                PixelButton(title: "Mod files", icon: "icon_mods") { page = .mods }
+                PixelToggle(title: "Joystick", note: "Instead of the D-pad.", isOn: Binding(
+                    get: { controls.style != .dpad },
+                    set: { controls.style = $0 ? .joystick : .dpad; controls.save() }))
+                if game.hasUndertaleFeatures {
+                    PixelButton(title: "Mod files", icon: "icon_mods") { page = .mods }
+                }
             }
             PixelBox(header: "Sound") {
                 PixelSlider(title: "Master", value: $volume)
@@ -78,21 +88,9 @@ struct SettingsView: View {
             PixelBox(header: "Picture", footer: "Sharper, evenly sized pixels, sometimes with a smaller picture.") {
                 PixelToggle(title: "Integer scaling", isOn: $integerScale)
             }
-            PixelBox(header: "Game",
-                     footer: bs_is_running() ? "Quit the game to change this." : library.message) {
-                Text(GameLibrary.usesBundled ? "Built into the app"
-                     : (library.hasImported ? "Imported folder" : "Not imported yet"))
-                    .font(Theme.font(.body))
-                if library.isImporting {
-                    Text("Importing…").font(Theme.font(.body))
-                }
-                PixelButton(title: "Import a game folder") { pickingFolder = true }
-                if library.hasImported, GameLibrary.hasBundled {
-                    PixelButton(title: "Use the built-in game") { confirmingRemoval = true }
-                }
-            }
-            .disabled(library.isImporting || bs_is_running())
+            if game == .undertale { gameBox }
         }
+        .onAppear { controls = ControlsSettings.load() } // the Controls page may have changed it
         .pixelDialog(isPresented: $confirmingRemoval, message: "Delete the imported game and its mods? Saves are kept.",
                      choices: [DialogChoice("Delete") { library.useBuiltInGame() }, DialogChoice("Cancel")])
         .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
@@ -102,5 +100,22 @@ struct SettingsView: View {
             GL.makeCurrent()
             AppSettings.applyVolumes()
         }
+    }
+
+    private var gameBox: some View {
+        PixelBox(header: "Game",
+                 footer: bs_is_running() ? "Quit the game to change this." : library.message) {
+            Text(GameLibrary.usesBundled ? "Built into the app"
+                 : (library.hasImported ? "Imported folder" : "Not imported yet"))
+                .font(Theme.font(.body))
+            if library.isImporting {
+                Text("Importing…").font(Theme.font(.body))
+            }
+            PixelButton(title: "Import a game folder") { pickingFolder = true }
+            if library.hasImported, GameLibrary.hasBundled {
+                PixelButton(title: "Use the built-in game") { confirmingRemoval = true }
+            }
+        }
+        .disabled(library.isImporting || bs_is_running())
     }
 }

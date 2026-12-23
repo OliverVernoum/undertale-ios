@@ -31,16 +31,19 @@ typedef struct {
     double (*position)(VideoDecoder* decoder);
     int32_t (*width)(VideoDecoder* decoder);
     int32_t (*height)(VideoDecoder* decoder);
+    void (*seek)(VideoDecoder* decoder, double seconds); // may be nullptr: video_seek_to then does nothing
 } VideoDecoderVtable;
 
 struct VideoDecoder {
     VideoDecoderVtable* vtable;
     void* impl;
+    const char* audioPath; // where extractAudio wrote the sound, nullptr = butterscotch_video_extract.wav
 };
 
 VideoDecoder* VideoDecoder_createBackend(void);
 
 void Video_executePendingAsyncEvents(Runner* runner);
-void Video_shutdown(Runner* runner); // before the runner's audio and file systems go: the video state outlives a runner
+// Ends a video without events. The decoder outlives the runner, so call it before the runner's audio and renderer go away.
+void Video_close(Runner* runner);
 
 #endif /* _BS_VIDEO_H_ */

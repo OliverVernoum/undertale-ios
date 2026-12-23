@@ -1,0 +1,197 @@
+import Foundation
+
+// Foundation only: the unit tests compile this file without the app or the engine.
+
+struct ShellError: LocalizedError {
+    let errorDescription: String?
+    init(_ message: String) { errorDescription = message }
+}
+
+/// The games the app can hold. UNDERTALE's folders and keys must never change: saves live there.
+enum Game: String, CaseIterable {
+    case undertale, deltarune
+
+    var name: String { self == .undertale ? "UNDERTALE" : "DELTARUNE" }
+
+    /// Extras, mods, the dojo, Mew Mew, title music, area walls and text entry all depend on UNDERTALE's own data.
+    var hasUndertaleFeatures: Bool { self == .undertale }
+
+    func accepts(wad: Int32, internalName: String) -> Bool {
+        switch self {
+        case .undertale: return wad == 16 && internalName.uppercased() == "UNDERTALE"
+        case .deltarune: return (wad == 16 || wad == 17) && internalName.uppercased().contains("DELTARUNE")
+        }
+    }
+
+    // MARK: Folders
+
+    /// The only game folder that is ever written to.
+    var importedFolder: URL {
+        URL.applicationSupportDirectory.appendingPathComponent(self == .undertale ? "Game" : "Game-deltarune",
+                                                               isDirectory: true)
+    }
+    /// Files built into the app. Read-only.
+    var bundledFolder: URL {
+        let root = Bundle.main.bundleURL.appendingPathComponent("Bundled", isDirectory: true)
+        return self == .undertale ? root : root.appendingPathComponent("deltarune", isDirectory: true)
+    }
+    /// Visible in the Files app. All DELTARUNE chapters share one, never inside UNDERTALE's.
+    var savesFolder: URL {
+        URL.documentsDirectory.appendingPathComponent(self == .undertale ? "Saves" : "Saves DELTARUNE",
+                                                      isDirectory: true)
+    }
+    var backupsFolder: URL {
+        URL.documentsDirectory.appendingPathComponent(
+            self == .undertale ? "Save Backups" : "Save Backups DELTARUNE", isDirectory: true)
+    }
+
+    // MARK: Save files
+
+    /// May a picked file of this (lower case) name be copied into the saves?
+    func takesSave(named name: String) -> Bool {
+        let ext = (name as NSString).pathExtension.lowercased()
+        guard !["win", "ios", "unx", "ogg", "exe", "dll", "png"].contains(ext) else { return false }
+        if self == .undertale { return true }
+        return !name.hasPrefix(".") && name.count <= 64 && !["dat", "mp4", "zip"].contains(ext)
+            && !name.unicodeScalars.contains { $0.value < 32 || "/\\:".unicodeScalars.contains($0) }
+    }
+
+    /// At least one of these must be picked, so that a wrong folder is not merged into the saves.
+    func isKnownSave(_ name: String) -> Bool {
+        switch self {
+        case .undertale:
+            return ["file0", "file8", "file9", "undertale.ini", "config.ini"].contains(name)
+                || name.hasPrefix("system_information_")
+        case .deltarune:
+            return name.hasPrefix("filech") || name == "dr.ini" || name == "true_config.ini"
+                || (name.hasSuffix(".ini") && (name.hasPrefix("keyconfig_") || name.hasPrefix("config_")))
+        }
+    }
+
+    // MARK: Last played
+
+    private static let lastKey = "game.last"
+    static var last: Game {
+        get { UserDefaults.standard.string(forKey: lastKey).flatMap(Game.init(rawValue:)) ?? .undertale }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: lastKey) }
+    }
+}
+
+/// Finds and checks DELTARUNE's folder tree. Only reads.
+enum DeltaruneTree {
+    struct File {
+        let source: URL
+        /// Relative to the game folder.
+        let path: String
+        let size: Int64
+    }
+
+    struct Plan {
+        let files: [File]
+        let chapters: [Int]
+        var bytes: Int64 { files.reduce(0) { $0 + $1.size } }
+    }
+
+    private struct Entry {
+        let name: String
+        let url: URL
+        let isFolder: Bool
+        let size: Int64
+    }
+
+    /// Windows programs and archives; everything else may be game data.
+    private static let skipped: Set<String> = ["exe", "dll", "pdb", "zip", "rar", "7z"]
+
+    static func chapter(ofFolder name: String) -> Int? {
+        let lower = name.lowercased()
+        guard lower.hasPrefix("chapter"), lower.hasSuffix("_windows") else { return nil }
+        return Int(lower.dropFirst("chapter".count).dropLast("_windows".count))
+    }
+
+    /// Hidden files and symlinks are left out, so nothing outside the folder is ever followed.
+    private static func entries(_ folder: URL) throws -> [Entry] {
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey]
+        let items = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))
+        return try items.compactMap { item in
+            let values = try item.resourceValues(forKeys: keys)
+            if values.isSymbolicLink == true { return nil }
+            var name = item.lastPathComponent
+            var size = Int64(values.fileSize ?? 0)
+            // A file that is only in iCloud yet; reading it under its real name downloads it.
+            if name.hasPrefix("."), name.hasSuffix(".icloud") {
+                name = String(name.dropFirst().dropLast(".icloud".count))
+                size = 0
+            }
+            if name.isEmpty || name.hasPrefix(".") || name.contains("/") { return nil }
+            return Entry(name: name, url: folder.appendingPathComponent(name),
+                         isFolder: values.isDirectory == true, size: size)
+        }.sorted { $0.name < $1.name }
+    }
+
+    private static func hasChapters(_ list: [Entry]) -> Bool {
+        list.contains { $0.isFolder && chapter(ofFolder: $0.name) != nil }
+    }
+
+    private static func looksLikeMac(_ list: [Entry]) -> Bool {
+        list.contains {
+            let name = $0.name.lowercased()
+            return name.hasSuffix(".app") || name == "game.ios" || name == "contents"
+                || (name.hasPrefix("chapter") && name.hasSuffix("_mac"))
+        }
+    }
+
+    /// `picked` may be the game folder or the folder one level above it.
+    static func plan(picked: URL) throws -> Plan {
+        var list = try entries(picked)
+        if !hasChapters(list) {
+            let below = try list.filter(\.isFolder).map { try entries($0.url) }
+            let games = below.filter(hasChapters)
+            if games.count > 1 {
+                throw ShellError("There is more than one DELTARUNE folder in there. Pick the one you want.")
+            }
+            guard let found = games.first else {
+                if looksLikeMac(list) || below.contains(where: looksLikeMac) {
+                    throw ShellError("This is the Mac copy of DELTARUNE. Copy the game from a Windows PC instead.")
+                }
+                throw ShellError("No DELTARUNE game found. Pick the folder that holds data.win and chapter1_windows.")
+            }
+            list = found
+        }
+        guard list.contains(where: { !$0.isFolder && $0.name.lowercased() == "data.win" }) else {
+            throw ShellError("data.win is missing from the game folder. Copy the whole DELTARUNE folder again.")
+        }
+
+        var files: [File] = []
+        var chapters: [Int] = []
+        func add(_ list: [Entry], under prefix: String) throws {
+            for entry in list {
+                if entry.isFolder {
+                    var name = entry.name
+                    let inside = try entries(entry.url)
+                    if prefix.isEmpty, let number = chapter(ofFolder: name) {
+                        guard inside.contains(where: { !$0.isFolder && $0.name.lowercased() == "data.win" }) else {
+                            throw ShellError("Chapter \(number) is incomplete: \(name) has no data.win. Copy the whole DELTARUNE folder again.")
+                        }
+                        chapters.append(number)
+                        name = name.lowercased()
+                    }
+                    try add(inside, under: prefix + name + "/")
+                } else if !skipped.contains((entry.name as NSString).pathExtension.lowercased()) {
+                    let name = entry.name.lowercased() == "data.win" ? "data.win" : entry.name
+                    files.append(File(source: entry.url, path: prefix + name, size: entry.size))
+                }
+            }
+        }
+        try add(list, under: "")
+        return Plan(files: files, chapters: chapters.sorted())
+    }
+
+    /// `available` is nil when the system cannot say.
+    static func checkSpace(needed: Int64, available: Int64?) throws {
+        // shortcut: assumes a full copy, though APFS may clone files already on the device; ask for less if that refuses good imports.
+        let wanted = needed + 100_000_000
+        if let available, available < wanted {
+            throw ShellError("Not enough free space: DELTARUNE needs about \(wanted / 1_000_000) MB and \(available / 1_000_000) MB is free.")
+        }
+    }
+}

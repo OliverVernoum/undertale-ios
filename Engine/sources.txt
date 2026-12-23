@@ -53,7 +53,8 @@ src/physics/physics_box2d_timer.c
 src/physics/physics_engine.c
 src/physics/physics_joints.c
 src/physics/physics_particles.c
-src/video/null_video.c
+src/video/video_player.c
+src/ios/video_ios.m
 vendor/box2d/src/aabb.c
 vendor/box2d/src/arena_allocator.c
 vendor/box2d/src/array.c
@@ -134,7 +135,6 @@ ENABLE_FMOD
 ENABLE_VM_STUB_LOGS
 USE_MINIAUDIO
 USE_WUFFS_IMGDEC
-BUTTERSCOTCH_VIDEO_NULL
 BOX2D_DISABLE_SIMD
 B2_SINGLE_THREADED
 MINIZ_NO_ARCHIVE_APIS

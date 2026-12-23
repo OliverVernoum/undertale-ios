@@ -47,6 +47,9 @@ jobs:
           xcodebuild -project Undertale.xcodeproj -scheme Undertale -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build \
             > out/sim.log 2>&1 || { grep -E 'error:' out/sim.log; tail -30 out/sim.log; exit 1; }
+          sim=$(xcrun simctl list devices available | grep -m1 'iPhone 16 (' | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test -project Undertale.xcodeproj -scheme UndertaleTests -destination "id=$sim" CODE_SIGNING_ALLOWED=NO > out/test.log 2>&1 \
+            && grep -E 'Executed' out/test.log | tail -1 || { grep -E 'error|failed' out/test.log | head -30; echo 'TESTS FAILED'; }
           app=$(find dd/Build/Products -name '*.app' -maxdepth 2 | head -1)
           id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           # Stand-ins, so the menus look as they do with a game and mods built in.
@@ -63,7 +66,7 @@ jobs:
               sleep 6
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
-            for screen in home extras settings controls controls-settings dojo mods pause; do shot $screen -screen $screen; done
+            for screen in home extras settings controls controls-settings dojo mods pause chooser deltarune-home; do shot $screen -screen $screen; done
             shot normal -screen controls -normalRules YES
             shot off -screen controls -look 8
             shot hotland -screen controls -look 4

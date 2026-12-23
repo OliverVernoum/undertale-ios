@@ -147,7 +147,7 @@ private final class ControlView: UIView {
         let ring = bounds.offsetBy(dx: base.x * radius, dy: base.y * radius)
             .insetBy(dx: bounds.width * 0.08, dy: bounds.width * 0.08)
         if let image = Art.image(Art.stickRing, area: area) {
-            image.draw(in: ring)
+            image.draw(in: Art.sharp(image, in: ring))
         } else {
             // An eight-sided frame, which reads as a pixel circle.
             let cut = ring.width * 0.29
@@ -169,7 +169,7 @@ private final class ControlView: UIView {
         let heart = CGRect(x: centre.x + knob.x * radius - side / 2, y: centre.y + knob.y * radius - side / 2,
                            width: side, height: side)
         if let image = Art.image(Art.stickKnob(pressed: !pressed.isEmpty), area: area) {
-            image.draw(in: heart)
+            image.draw(in: Art.sharp(image, in: heart))
         } else {
             context.addPath(Theme.heartPath(in: heart))
             context.setFillColor(Theme.red.cgColor)

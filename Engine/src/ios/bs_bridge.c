@@ -339,7 +339,7 @@ void bs_stop(void) {
     ExtrasConsole_stop();
     VisualExtras_stop();
 
-    Video_shutdown(runner);
+    Video_close(runner);
     // Audio first: its mixer thread reads sound data owned by the data.win
     runner->audioSystem->vtable->destroy(runner->audioSystem);
     runner->audioSystem = nullptr;
