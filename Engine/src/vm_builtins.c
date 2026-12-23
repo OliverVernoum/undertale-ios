@@ -13561,6 +13561,122 @@ static RValue builtin_surface_get_texture(VMContext* ctx, RValue* args, MAYBE_UN
     return RValue_makeInt32(-1);
 }
 
+// ===[ Built-ins DELTARUNE uses that matter little or not at all off a console ]===
+
+static RValue builtin_silent(MAYBE_UNUSED VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    return RValue_makeUndefined();
+}
+
+static RValue builtin_silent_zero(MAYBE_UNUSED VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    return RValue_makeReal(0);
+}
+
+static RValue builtin_silent_none(MAYBE_UNUSED VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    return RValue_makeReal(-1);
+}
+
+// The dialog functions block in GameMaker; there is nobody to ask, so they answer at once with the game's own default.
+static RValue builtin_get_string(VMContext* ctx, RValue* args, int32_t argCount) {
+    return RValue_makeOwnedString(argCount > 1 ? RValue_toString(args[1], ctx->dataWin) : safeStrdup(""));
+}
+
+static RValue builtin_get_integer(MAYBE_UNUSED VMContext* ctx, RValue* args, int32_t argCount) {
+    return RValue_makeReal(argCount > 1 ? RValue_toReal(args[1]) : 0);
+}
+
+static RValue builtin_show_question(MAYBE_UNUSED VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    return RValue_makeBool(false);
+}
+
+static RValue builtin_show_message(VMContext* ctx, RValue* args, int32_t argCount) {
+    if (argCount > 0) {
+        char* text = RValue_toString(args[0], ctx->dataWin);
+        logInfo("show_message: %s\n", text);
+        free(text);
+    }
+    return RValue_makeUndefined();
+}
+
+static RValue builtin_os_get_info(VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    return RValue_makeReal((GMLReal) dsMapCreate(ctx->runner));
+}
+
+static RValue builtin_os_get_config(MAYBE_UNUSED VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    return RValue_makeString("Default");
+}
+
+static RValue builtin_application_get_position(VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    int32_t w = ctx->runner->applicationWidth, h = ctx->runner->applicationHeight;
+    if (ctx->runner->getWindowSize != nullptr) ctx->runner->getWindowSize(&w, &h);
+    GMLArray* out = GMLArray_create(ctx->dataWin, 4);
+    int32_t corners[4] = { 0, 0, w, h };
+    repeat(4, i) *GMLArray_slot(out, i) = RValue_makeReal(corners[i]);
+    return RValue_makeArray(out);
+}
+
+// Only the current room has cameras here
+static RValue builtin_room_get_camera(VMContext* ctx, RValue* args, int32_t argCount) {
+    REQUIRE_ARGC_AT_LEAST("room_get_camera", 2, RValue_makeReal(-1));
+    Runner* runner = ctx->runner;
+    int32_t view = RValue_toInt32(args[1]);
+    if (RValue_toInt32(args[0]) != runner->currentRoomIndex || 0 > view || view >= MAX_VIEWS) return RValue_makeReal(-1);
+    return RValue_makeReal(runner->views[view].cameraId);
+}
+
+// Tile animations are not drawn (no DELTARUNE tileset has one), so the frame on screen is always the first.
+static RValue builtin_tilemap_get_frame(MAYBE_UNUSED VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    return RValue_makeReal(0);
+}
+
+static RValue builtin_matrix_build_projection_perspective(VMContext* ctx, RValue* args, int32_t argCount) {
+    REQUIRE_ARGC_AT_LEAST("matrix_build_projection_perspective", 4, RValue_makeUndefined());
+    GMLReal width = RValue_toReal(args[0]), height = RValue_toReal(args[1]);
+    GMLReal znear = RValue_toReal(args[2]), zfar = RValue_toReal(args[3]);
+    Matrix4f mat;
+    Matrix4f_identity(&mat);
+    if (width != 0 && height != 0 && zfar != znear) {
+        mat.m[0] = (float) (2 * znear / width);
+        mat.m[5] = (float) (2 * znear / height);
+        mat.m[10] = (float) (zfar / (zfar - znear));
+        mat.m[11] = 1;
+        mat.m[14] = (float) (-znear * zfar / (zfar - znear));
+        mat.m[15] = 0;
+    }
+    return RValue_makeArray(matrixToGml(ctx->dataWin, &mat));
+}
+
+// A second index for the same pictures. sprite_delete leaves the data.win's textures alone, so sharing them is safe.
+static RValue builtin_sprite_duplicate(VMContext* ctx, RValue* args, int32_t argCount) {
+    REQUIRE_ARGC_AT_LEAST("sprite_duplicate", 1, RValue_makeReal(-1));
+    DataWin* dw = ctx->dataWin;
+    int32_t source = RValue_toInt32(args[0]);
+    // shortcut: only sprites of the data.win, a runtime sprite's texture would be freed with either copy
+    if (0 > source || (uint32_t) source >= dw->sprt.parsedCount) return RValue_makeReal(-1);
+    uint32_t index = DataWin_allocSpriteSlot(dw, dw->sprt.parsedCount);
+    Sprite* to = &dw->sprt.sprites[index];
+    const char* name = to->name;
+    *to = dw->sprt.sprites[source];
+    to->name = name;
+    to->tpagIndices = safeMalloc(to->textureCount * sizeof(int32_t));
+    memcpy(to->tpagIndices, dw->sprt.sprites[source].tpagIndices, to->textureCount * sizeof(int32_t));
+    // shortcut: the copy collides by its bounding box, copy the masks if a game needs precise ones
+    to->masks = nullptr;
+    to->maskCount = 0;
+    to->messages = nullptr;
+    return RValue_makeReal(index);
+}
+
+// shortcut: remembered but not applied, sprites share atlas pages so they cannot repeat one by one.
+// DELTARUNE only asks for it in d3d scripts that nothing calls.
+static RValue builtin_gpu_set_texrepeat(VMContext* ctx, RValue* args, int32_t argCount) {
+    if (ctx->runner->renderer && argCount > 0) ctx->runner->renderer->texRepeat = RValue_toBool(args[0]);
+    return RValue_makeUndefined();
+}
+
+static RValue builtin_gpu_get_texrepeat(VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    return RValue_makeBool(ctx->runner->renderer && ctx->runner->renderer->texRepeat);
+}
+
 // Sprite functions
 static RValue builtin_sprite_add(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
     logStubbedFunction(ctx, "sprite_add");
@@ -23792,7 +23908,9 @@ static RValue builtin_video_close(VMContext* ctx, RValue* args, MAYBE_UNUSED int
 static RValue builtin_video_draw(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
     if (videoSurfId == 0 && videoRunnin) videoSurfId = Renderer_createSurface(ctx->runner->renderer, video_w, video_h);
     if (videoSurfId != 0 && videoRunnin) video_process(ctx->runner);
+    // [0] is 0 when there is a picture and -1 when there is none
     GMLArray* out = GMLArray_create(ctx->dataWin, 2);
+    *GMLArray_slot(out, 0) = RValue_makeReal(videoSurfId != 0 && videoRunnin ? 0 : -1);
     *GMLArray_slot(out, 1) = RValue_makeReal(videoSurfId);
     return RValue_makeArray(out);
 }
@@ -23839,10 +23957,10 @@ static RValue builtin_video_get_format(VMContext* ctx, RValue* args, MAYBE_UNUSE
     return RValue_makeReal(0);
 }
 
+// video_status_closed 0, preparing 1, playing 2, paused 3. Opening is done at once here, so never 1.
 static RValue builtin_video_get_status(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
-    if (videoDecoder == nullptr) return RValue_makeReal(1);
-    bool playing = videoRunnin && videoDecoder->vtable->isRunning(videoDecoder) && !videoDecoder->vtable->isPaused(videoDecoder);
-    return RValue_makeReal(!playing);
+    if (videoDecoder == nullptr || !videoRunnin || !videoDecoder->vtable->isRunning(videoDecoder)) return RValue_makeReal(0);
+    return RValue_makeReal(videoDecoder->vtable->isPaused(videoDecoder) ? 3 : 2);
 }
 
 static RValue builtin_video_get_duration(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
@@ -25822,6 +25940,69 @@ void VMBuiltins_registerAll(VMContext* ctx) {
     VM_registerBuiltin(ctx, "surface_copy_part", builtin_surface_copy_part);
 
     // Sprite info
+    // DELTARUNE: psn_*, switch_*, gif_* and the recorder are only reached on a console or in debug tools.
+    VM_registerBuiltin(ctx, "buffer_async_group_option", builtin_silent);
+    VM_registerBuiltin(ctx, "texture_prefetch", builtin_silent);
+    VM_registerBuiltin(ctx, "sprite_prefetch", builtin_silent);
+    VM_registerBuiltin(ctx, "surface_depth_disable", builtin_silent);
+    VM_registerBuiltin(ctx, "draw_set_lighting", builtin_silent);
+    VM_registerBuiltin(ctx, "audio_falloff_set_model", builtin_silent);
+    VM_registerBuiltin(ctx, "audio_listener_orientation", builtin_silent);
+    VM_registerBuiltin(ctx, "window_enable_borderless_fullscreen", builtin_silent);
+    VM_registerBuiltin(ctx, "clipboard_set_text", builtin_silent);
+    VM_registerBuiltin(ctx, "gamepad_test_mapping", builtin_silent);
+    VM_registerBuiltin(ctx, "ps4_touchpad_mouse_enable", builtin_silent);
+    VM_registerBuiltin(ctx, "screen_save", builtin_silent);
+    VM_registerBuiltin(ctx, "screen_save_part", builtin_silent);
+    VM_registerBuiltin(ctx, "surface_save", builtin_silent);
+    VM_registerBuiltin(ctx, "psn_load_modules", builtin_silent);
+    VM_registerBuiltin(ctx, "psn_init_trophy", builtin_silent);
+    VM_registerBuiltin(ctx, "psn_post_uds_event", builtin_silent);
+    VM_registerBuiltin(ctx, "psn_tick", builtin_silent);
+    VM_registerBuiltin(ctx, "psn_unlock_trophy", builtin_silent);
+    VM_registerBuiltin(ctx, "psn_np_commerce_dialog_tick", builtin_silent);
+    VM_registerBuiltin(ctx, "switch_accounts_open_user", builtin_silent);
+    VM_registerBuiltin(ctx, "switch_controller_set_supported_styles", builtin_silent);
+    VM_registerBuiltin(ctx, "switch_controller_support_set_defaults", builtin_silent);
+    VM_registerBuiltin(ctx, "switch_controller_support_set_singleplayer_only", builtin_silent);
+    VM_registerBuiltin(ctx, "switch_save_data_commit", builtin_silent);
+    VM_registerBuiltin(ctx, "switch_save_data_mount", builtin_silent);
+    VM_registerBuiltin(ctx, "switch_save_data_unmount", builtin_silent);
+    VM_registerBuiltin(ctx, "switch_show_store", builtin_silent);
+    VM_registerBuiltin(ctx, "gif_add_surface", builtin_silent);
+    // chapter 5's extension swaps in HLSL at run time; the game already calls shader_set for the GLSL
+    VM_registerBuiltin(ctx, "shader_replace_simple_sync", builtin_silent);
+    VM_registerBuiltin(ctx, "shader_replace_simple_raw", builtin_silent);
+    VM_registerBuiltin(ctx, "psn_get_trophy_unlock_state", builtin_silent_zero);
+    VM_registerBuiltin(ctx, "switch_accounts_is_user_open", builtin_silent_zero);
+    VM_registerBuiltin(ctx, "switch_accounts_select_account", builtin_silent_zero);
+    VM_registerBuiltin(ctx, "switch_controller_support_show", builtin_silent_zero);
+    VM_registerBuiltin(ctx, "switch_controller_support_get_selected_id", builtin_silent_zero);
+    VM_registerBuiltin(ctx, "switch_language_get_desired_language", builtin_silent_zero);
+    VM_registerBuiltin(ctx, "audio_get_recorder_count", builtin_silent_zero);
+    VM_registerBuiltin(ctx, "shader_replace_simple_init_raw", builtin_silent_zero);
+    VM_registerBuiltin(ctx, "gif_open", builtin_silent_none);
+    VM_registerBuiltin(ctx, "gif_save", builtin_silent_none);
+    VM_registerBuiltin(ctx, "audio_start_recording", builtin_silent_none);
+    VM_registerBuiltin(ctx, "audio_stop_recording", builtin_silent_none);
+    VM_registerBuiltin(ctx, "audio_get_recorder_info", builtin_silent_none);
+    VM_registerBuiltin(ctx, "get_string", builtin_get_string);
+    VM_registerBuiltin(ctx, "get_integer", builtin_get_integer);
+    VM_registerBuiltin(ctx, "show_question", builtin_show_question);
+    VM_registerBuiltin(ctx, "show_message", builtin_show_message);
+    VM_registerBuiltin(ctx, "os_get_info", builtin_os_get_info);
+    VM_registerBuiltin(ctx, "os_get_config", builtin_os_get_config);
+    VM_registerBuiltin(ctx, "application_get_position", builtin_application_get_position);
+    VM_registerBuiltin(ctx, "room_get_camera", builtin_room_get_camera);
+    VM_registerBuiltin(ctx, "tilemap_get_frame", builtin_tilemap_get_frame);
+    VM_registerBuiltin(ctx, "matrix_build_projection_perspective", builtin_matrix_build_projection_perspective);
+    VM_registerBuiltin(ctx, "sprite_duplicate", builtin_sprite_duplicate);
+    VM_registerBuiltin(ctx, "gpu_set_texrepeat", builtin_gpu_set_texrepeat);
+    VM_registerBuiltin(ctx, "gpu_set_tex_repeat", builtin_gpu_set_texrepeat);
+    VM_registerBuiltin(ctx, "gpu_get_texrepeat", builtin_gpu_get_texrepeat);
+    VM_registerBuiltin(ctx, "gpu_set_ztestenable", builtin_d3d_set_hidden);
+    VM_registerBuiltin(ctx, "gpu_set_zwriteenable", builtin_d3d_set_zwriteenable);
+    VM_registerBuiltin(ctx, "gpu_set_cullmode", builtin_d3d_set_culling);
     VM_registerBuiltin(ctx, "sprite_add", builtin_sprite_add);
     VM_registerBuiltin(ctx, "sprite_exists", builtin_sprite_exists);
     VM_registerBuiltin(ctx, "sprite_get_width", builtin_sprite_get_width);

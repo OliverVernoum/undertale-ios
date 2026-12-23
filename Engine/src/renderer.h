@@ -263,6 +263,7 @@ struct Renderer {
     Matrix4f gmlMatrices[MATRICES_MAX];
     int32_t currentShader;
     bool texFilter;
+    bool texRepeat;
     BlendFactors blendFactors;
     int32_t cameraCurrent;
     struct D3DState* d3d;

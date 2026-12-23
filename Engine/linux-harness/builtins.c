@@ -333,6 +333,7 @@ static int32_t drawVideo(void) {
     RValue_free(&result);
     return surface;
 }
+static double videoStatus(void) { return RValue_toReal(call("video_get_status", 0)); }
 static double position(void) { return RValue_toReal(call("video_get_position", 0)); }
 
 static void videoTests(const char* shots) {
@@ -340,6 +341,10 @@ static void videoTests(const char* shots) {
     call("video_open", 1, TEXT("vid/bs.mp4"));
     events("video_start ");
     assert(access(gWav, F_OK) == 0);
+    assert(videoStatus() == 2); // video_status_playing
+    call("video_pause", 0);
+    assert(videoStatus() == 3);
+    call("video_resume", 0);
     int32_t surface = 0;
     int draws = 0;
     double start = nowNanos() / 1e9;
