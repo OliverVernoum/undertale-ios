@@ -1,10 +1,11 @@
-# Builds exactly ../sources.txt against Mesa GLES3. Two iOS-only files are swapped for their Linux equivalents:
+# Builds exactly ../sources.txt against Mesa GLES3. Three iOS-only files are swapped for their Linux equivalents:
 #   src/ios/ma_audio_ios.m -> src/audio/miniaudio/ma_audio_system.c,  include-ios/ -> the system GLES3/gl3.h
+#   src/ios/video_ios.m -> src/video/null_video.c
 # make OUT=/tmp/bs [SAN=1]        make OUT=/tmp/bs SAN=1 mods   checks extras_pack.c on made-up files
 E := ..
 OUT ?= /tmp/bs-harness
 section = $(shell awk '/^\[/{s=$$0} !/^\[/&&NF&&s=="$(1)"' $(E)/sources.txt)
-SRCS := $(patsubst src/ios/ma_audio_ios.m,src/audio/miniaudio/ma_audio_system.c,$(call section,))
+SRCS := $(patsubst src/ios/video_ios.m,src/video/null_video.c,$(patsubst src/ios/ma_audio_ios.m,src/audio/miniaudio/ma_audio_system.c,$(call section,)))
 CFLAGS := -std=gnu17 -g -O2 -ffp-contract=off -Wall -Wno-unused-function -MMD
 CFLAGS += $(if $(SAN),-fsanitize=address -fsanitize=undefined -fno-omit-frame-pointer)
 CPPFLAGS := $(addprefix -I$(E)/,$(filter-out include-ios,$(call section,[include]))) $(addprefix -D,$(call section,[defines]))
@@ -35,5 +36,12 @@ $(OUT)/src/%.o: $(E)/src/%
 $(OUT)/mewmew: $(filter-out $(OUT)/main.o %/extras_mewmew.c.o %/extras_mewmew_pck.c.o,$(OBJS)) $(OUT)/mewmew.o
 	$(CC) $(CFLAGS) $^ -o $@ $(filter-out -Wl%,$(LDLIBS))
 $(OUT)/mewmew.o: mewmew.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+# make OUT=/tmp/bs SAN=1 /tmp/bs/builtins: see builtins.c, which brings its own video decoder
+$(OUT)/builtins: $(filter-out $(OUT)/main.o %/null_video.c.o,$(OBJS)) $(OUT)/builtins.o
+	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS) -Wl,--wrap=Runner_executeEventForAll
+$(OUT)/builtins.o: builtins.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
