@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import UIKit
 
@@ -9,25 +10,36 @@ enum Theme {
     static let red = UIColor(red: 0.94, green: 0.1, blue: 0.22, alpha: 1)
     static let grey = UIColor(white: 0.75, alpha: 1) // secondary text, readable on black
 
-    private static let fontName = "PixelType"
-    static let hasPixelFont = UIFont(name: fontName, size: 12) != nil
+    /// The game's own dialogue font and the logo-style lettering, made from the user's files by tools/game_fonts.py.
+    private static let gameFont = register("GameMain", "game_main.ttf")
+    private static let titleFont = register("GameTitle", "game_title.ttf")
+    private static let ownFont = "PixelType"
+
+    private static func register(_ name: String, _ file: String) -> String? {
+        let url = GameLibrary.bundledFolder.appendingPathComponent(file)
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        return UIFont(name: name, size: 12) == nil ? nil : name
+    }
 
     static func font(_ style: Font.TextStyle) -> Font {
-        guard hasPixelFont else { return .system(style, design: .monospaced) }
-        // Sharpest at multiples of 4 pt on 3x screens and 6 pt on 2x.
+        // Whole device pixels per font pixel: the game's font has 16 to the em, the other two 12.
         let dense = UITraitCollection.current.displayScale >= 3
+        if style == .largeTitle, let titleFont {
+            return .custom(titleFont, size: dense ? 32 : 36, relativeTo: style)
+        }
+        let game = gameFont != nil
         let size: CGFloat
         switch style {
         case .largeTitle: size = dense ? 40 : 42
-        case .title, .title2: size = dense ? 28 : 30
-        case .footnote, .caption, .caption2: size = dense ? 16 : 18
-        default: size = dense ? 20 : 24
+        case .title, .title2: size = game ? 32 : (dense ? 28 : 30)
+        case .footnote, .caption, .caption2: size = game ? 16 : (dense ? 16 : 18)
+        default: size = game ? (dense ? 64.0 / 3 : 24) : (dense ? 20 : 24)
         }
-        return .custom(fontName, size: size, relativeTo: style)
+        return .custom(gameFont ?? ownFont, size: size, relativeTo: style)
     }
 
     static func uiFont(_ size: CGFloat) -> UIFont {
-        UIFont(name: fontName, size: size) ?? .monospacedSystemFont(ofSize: size, weight: .bold)
+        UIFont(name: gameFont ?? ownFont, size: size) ?? .monospacedSystemFont(ofSize: size, weight: .bold)
     }
 
     /// 1 = a heart pixel.
@@ -445,6 +457,8 @@ struct PixelScreen<Content: View>: View {
                     VStack(spacing: 16) {
                         Text(title)
                             .font(Theme.font(.largeTitle))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                             .accessibilityAddTraits(.isHeader)
                         if let back { PixelButton(title: backTitle, action: back) }
                         content
