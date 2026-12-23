@@ -315,14 +315,15 @@ struct PixelButton: View {
     var boxed = true
     var selected = false
     var spoken: String? = nil
-    var height: CGFloat = 44
+    /// A big window with the title in the logo-style lettering.
+    var large = false
     let action: () -> Void
 
     @Environment(\.isEnabled) private var enabled
 
     // Explicit: the memberwise initializer would be private because of the property above.
     init(title: String, detail: String? = nil, icon: String? = nil, mark: String? = nil, boxed: Bool = true, selected: Bool = false,
-         spoken: String? = nil, height: CGFloat = 44, action: @escaping () -> Void) {
+         spoken: String? = nil, large: Bool = false, action: @escaping () -> Void) {
         self.title = title
         self.detail = detail
         self.icon = icon
@@ -330,7 +331,7 @@ struct PixelButton: View {
         self.boxed = boxed
         self.selected = selected
         self.spoken = spoken
-        self.height = height
+        self.large = large
         self.action = action
     }
 
@@ -346,6 +347,9 @@ struct PixelButton: View {
                     }
                     VStack(alignment: boxed ? .center : .leading, spacing: 2) {
                         Text(title)
+                            .font(Theme.font(large ? .largeTitle : .body))
+                            .lineLimit(large ? 1 : nil)
+                            .minimumScaleFactor(large ? 0.5 : 1)
                         if let detail {
                             Text(detail).font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
                         }
@@ -357,7 +361,7 @@ struct PixelButton: View {
                 .foregroundStyle(colour)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .frame(minHeight: height)
+                .frame(minHeight: large ? 140 : 44)
                 .overlay {
                     if boxed { Rectangle().strokeBorder(colour, lineWidth: 3) }
                 }

@@ -9,7 +9,7 @@ struct ChooserView: View {
         PixelScreen(title: "GAMES", scene: .cave) {
             ForEach(Game.allCases, id: \.self) { game in
                 PixelButton(title: game.name, detail: game == Game.last ? "Last played" : nil,
-                            selected: game == Game.last, height: 140) { model.open(game) }
+                            selected: game == Game.last, large: true) { model.open(game) }
                     .background(Color.black.opacity(0.7))
             }
         }
