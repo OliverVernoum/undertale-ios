@@ -6,7 +6,8 @@ stage="$(mktemp -d)"
 cd "$stage"
 unzip -q "$in"
 test -f "$root/Bundled/data.win"
-cp "$root"/Bundled/* Payload/Undertale.app/Bundled/
+# Recursive for Bundled/deltarune/; -L so that linked files are copied, not the links.
+cp -RL "$root"/Bundled/. Payload/Undertale.app/Bundled/
 zip -qry1 out.ipa Payload
 mv -f out.ipa "$out"
 ls -lh "$out"
