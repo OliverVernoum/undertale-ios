@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// One practice battle and the LV to fight it at.
+/// One UNDERTALE practice battle and the LV to fight it at, or DELTARUNE battles in a row.
 struct DojoRun: Equatable {
     /// Not an index into the engine's list: this fight has its own start call.
     static let mewMew: Int32 = -1
 
-    let battle: Int32
-    let level: Int32
+    var battle: Int32 = 0
+    var level: Int32 = 1
+    /// DELTARUNE: the fights in order.
+    var rush: [Int32] = []
+    var heal = true
 }
 
 /// Throwaway save folders for practice battles, so real saves are never touched.
