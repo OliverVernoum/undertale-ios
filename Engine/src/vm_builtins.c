@@ -23908,7 +23908,9 @@ static RValue builtin_video_close(VMContext* ctx, RValue* args, MAYBE_UNUSED int
 static RValue builtin_video_draw(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
     if (videoSurfId == 0 && videoRunnin) videoSurfId = Renderer_createSurface(ctx->runner->renderer, video_w, video_h);
     if (videoSurfId != 0 && videoRunnin) video_process(ctx->runner);
+    // [0] is 0 when there is a picture and -1 when there is none
     GMLArray* out = GMLArray_create(ctx->dataWin, 2);
+    *GMLArray_slot(out, 0) = RValue_makeReal(videoSurfId != 0 && videoRunnin ? 0 : -1);
     *GMLArray_slot(out, 1) = RValue_makeReal(videoSurfId);
     return RValue_makeArray(out);
 }
@@ -23955,10 +23957,10 @@ static RValue builtin_video_get_format(VMContext* ctx, RValue* args, MAYBE_UNUSE
     return RValue_makeReal(0);
 }
 
+// video_status_closed 0, preparing 1, playing 2, paused 3. Opening is done at once here, so never 1.
 static RValue builtin_video_get_status(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
-    if (videoDecoder == nullptr) return RValue_makeReal(1);
-    bool playing = videoRunnin && videoDecoder->vtable->isRunning(videoDecoder) && !videoDecoder->vtable->isPaused(videoDecoder);
-    return RValue_makeReal(!playing);
+    if (videoDecoder == nullptr || !videoRunnin || !videoDecoder->vtable->isRunning(videoDecoder)) return RValue_makeReal(0);
+    return RValue_makeReal(videoDecoder->vtable->isPaused(videoDecoder) ? 3 : 2);
 }
 
 static RValue builtin_video_get_duration(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
