@@ -491,6 +491,9 @@ bool DrDojo_finished(Runner* runner) {
         case FIGHTING: break;
     }
     if (pending >= 0 && strstr(runner->dataWin->room.rooms[pending].name, "gameover") != nullptr) return true;
+    // Giga Queen ends when this alarm tells obj_ch2_scene26, which the dojo removed, to leave the battle
+    Instance* punch = first(runner, "obj_rocketpunch_bhero");
+    if (punch != nullptr && punch->alarm[1] == 1) return nextBattle(runner);
     Instance* controller = first(runner, "obj_battlecontroller");
     // 2: the bar goes down after the victory. The scenes of the bosses take over from there
     if (controller != nullptr && get(runner, "fighting", -1) == 1 && !(g.seen && number(runner, controller, "intro") == 2)) g.seen = true;
