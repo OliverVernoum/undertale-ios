@@ -105,35 +105,38 @@ struct SavesView: View {
     @State private var message: String?
 
     var body: some View {
-        List {
-            Section {
-                Button("Import PC saves") { picking = true }
+        PixelScreen(title: "SAVES", backTitle: "Done", back: { if !busy { dismiss() } }) {
+            PixelBox(footer: "Pick the save files, or the folder holding them (on Windows: %LOCALAPPDATA%\\UNDERTALE). Files with the same name are replaced, after your current saves are backed up.") {
+                PixelButton(title: "Import PC saves") { picking = true }
                 if !files.isEmpty {
-                    ShareLink(items: files) { Text("Export saves") }
+                    // A system share button: reached by touch, not by controller.
+                    ShareLink(items: files) {
+                        Text("Export saves")
+                            .font(Theme.font(.body))
+                            .foregroundStyle(Color(Theme.orange))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .overlay(Rectangle().strokeBorder(Color(Theme.orange), lineWidth: 3))
+                    }
+                    .padding(.leading, 24)
+                    .simultaneousGesture(TapGesture().onEnded { MenuMusic.shared.blip(BS_MENU_SELECT) })
                 }
-            } footer: {
-                Text(verbatim: "Pick the save files, or the folder holding them (on Windows: %LOCALAPPDATA%\\UNDERTALE). Files with the same name are replaced, after your current saves are backed up.")
             }
-            Section("Current saves") {
-                if files.isEmpty { Text("None yet").foregroundStyle(.secondary) }
-                ForEach(files, id: \.self) { Text($0.lastPathComponent) }
+            PixelBox(header: "Current saves") {
+                if files.isEmpty { Text("None yet").font(Theme.font(.body)).foregroundStyle(Color(Theme.grey)) }
+                ForEach(files, id: \.self) { Text($0.lastPathComponent).font(Theme.font(.body)) }
             }
-            Section("Backups (tap to restore)") {
-                if backups.isEmpty { Text("None yet").foregroundStyle(.secondary) }
+            PixelBox(header: "Backups (choose to restore)") {
+                if backups.isEmpty { Text("None yet").font(Theme.font(.body)).foregroundStyle(Color(Theme.grey)) }
                 ForEach(backups, id: \.self) { backup in
-                    Button(backup.lastPathComponent) { restoreCandidate = backup }
-                        .accessibilityLabel("Restore backup \(backup.lastPathComponent)")
+                    PixelButton(title: backup.lastPathComponent, boxed: false,
+                                spoken: "Restore backup \(backup.lastPathComponent)") {
+                        restoreCandidate = backup
+                    }
                 }
             }
         }
         .disabled(busy)
         .interactiveDismissDisabled(busy)
-        .navigationTitle("Saves")
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { dismiss() }.disabled(busy)
-            }
-        }
         .onAppear(perform: reload)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.data, .folder],
                       allowsMultipleSelection: true) { result in
@@ -147,23 +150,24 @@ struct SavesView: View {
                 message = error.localizedDescription
             }
         }
-        .confirmationDialog("Replace current saves with this backup? Current saves are backed up first.",
-                            isPresented: Binding(get: { restoreCandidate != nil },
-                                                 set: { if !$0 { restoreCandidate = nil } }),
-                            titleVisibility: .visible,
-                            presenting: restoreCandidate) { backup in
-            Button("Restore", role: .destructive) {
-                run {
-                    try SaveStore.restore(backup)
-                    return "Backup restored."
-                }
+        .pixelDialog(isPresented: Binding(get: { restoreCandidate != nil },
+                                          set: { if !$0 { restoreCandidate = nil } }),
+                     message: "Replace current saves with this backup? Current saves are backed up first.",
+                     choices: restoreChoices)
+        .pixelDialog(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } }),
+                     message: message ?? "", choices: [DialogChoice("OK")])
+    }
+
+    private var restoreChoices: [DialogChoice] {
+        // Captured now: choosing closes the dialog, which clears restoreCandidate.
+        let backup = restoreCandidate
+        return [DialogChoice("Restore") {
+            guard let backup else { return }
+            run {
+                try SaveStore.restore(backup)
+                return "Backup restored."
             }
-        }
-        .alert("Saves", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(message ?? "")
-        }
+        }, DialogChoice("Cancel")]
     }
 
     private func reload() {

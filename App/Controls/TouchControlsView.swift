@@ -35,6 +35,10 @@ private final class ControlView: UIView {
     var pressed: Set<GameKey> = [] { didSet { if pressed != oldValue { setNeedsDisplay() } } }
     var outlined = false { didSet { setNeedsDisplay() } }
     var selected = false { didSet { setNeedsDisplay() } }
+    var style = ControlsSettings.Style.dpad { didSet { if style != oldValue { setNeedsDisplay() } } }
+    /// Joystick only: where the knob is and where a floating base was put, in radii from the centre.
+    var knob = CGPoint.zero { didSet { if knob != oldValue { setNeedsDisplay() } } }
+    var base = CGPoint.zero { didSet { if base != oldValue { setNeedsDisplay() } } }
 
     init(control: TouchControl) {
         self.control = control
@@ -42,6 +46,7 @@ private final class ControlView: UIView {
         backgroundColor = .clear
         isOpaque = false
         contentMode = .redraw
+        clipsToBounds = false
         isAccessibilityElement = true
         accessibilityLabel = control.spokenName
         accessibilityTraits = control == .dpad ? .allowsDirectInteraction : .button
@@ -57,25 +62,14 @@ private final class ControlView: UIView {
     }
 
     override func draw(_ rect: CGRect) {
-        let circle = UIBezierPath(ovalIn: bounds.insetBy(dx: 2, dy: 2))
-        let isDown = control.key.map { pressed.contains($0) } ?? false
-        (isDown ? UIColor(white: 0.85, alpha: 0.8) : UIColor(white: 0.15, alpha: 0.8)).setFill()
-        circle.fill()
-        UIColor.white.setStroke()
-        circle.lineWidth = 2
-        circle.stroke()
-
-        if control == .dpad {
-            drawArrows()
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        context.interpolationQuality = .none // pixel art stays sharp
+        if control != .dpad {
+            drawButton()
+        } else if style == .dpad {
+            drawPad()
         } else {
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: bounds.width * 0.4, weight: .bold),
-                .foregroundColor: isDown ? UIColor.black : UIColor.white,
-            ]
-            let text = control.title as NSString
-            let size = text.size(withAttributes: attributes)
-            text.draw(at: CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2),
-                      withAttributes: attributes)
+            drawStick(context)
         }
 
         if outlined {
@@ -87,19 +81,95 @@ private final class ControlView: UIView {
         }
     }
 
-    private func drawArrows() {
-        let r = bounds.width / 2
-        let arrows: [(GameKey, CGFloat, CGFloat)] = [(.up, 0, -1), (.down, 0, 1), (.left, -1, 0), (.right, 1, 0)]
-        for (key, ux, uy) in arrows {
-            let tip = CGPoint(x: bounds.midX + ux * r * 0.82, y: bounds.midY + uy * r * 0.82)
-            let base = CGPoint(x: bounds.midX + ux * r * 0.45, y: bounds.midY + uy * r * 0.45)
+    private static let dim = UIColor(white: 0.05, alpha: 0.85)
+
+    private func drawButton() {
+        let isDown = control.key.map { pressed.contains($0) } ?? false
+        // Inside the circle that takes the touch.
+        let square = bounds.insetBy(dx: bounds.width * 0.11, dy: bounds.height * 0.11)
+        if let image = UIImage(named: Art.button(control.rawValue, pressed: isDown)) {
+            image.draw(in: square)
+            return
+        }
+        let colour = isDown ? Theme.yellow : Theme.orange
+        let line = max(3, (bounds.width / 18).rounded())
+        Self.dim.setFill()
+        UIRectFill(square)
+        colour.setStroke()
+        let frame = UIBezierPath(rect: square.insetBy(dx: line / 2, dy: line / 2))
+        frame.lineWidth = line
+        frame.stroke()
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: Theme.uiFont(bounds.width * 0.4), .foregroundColor: colour,
+        ]
+        let text = control.title as NSString
+        let size = text.size(withAttributes: attributes)
+        text.draw(at: CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2),
+                  withAttributes: attributes)
+    }
+
+    private func drawPad() {
+        let directions: [(GameKey, String, CGFloat, CGFloat)] = [
+            (.up, "up", 0, -1), (.down, "down", 0, 1), (.left, "left", -1, 0), (.right, "right", 1, 0),
+        ]
+        if let image = UIImage(named: Art.dpad) {
+            image.draw(in: bounds)
+            for (key, name, _, _) in directions where pressed.contains(key) {
+                UIImage(named: Art.dpadLit(name))?.draw(in: bounds)
+            }
+            return
+        }
+        // A plus of three cells by three.
+        let cell = bounds.width * 0.3
+        let centre = CGRect(x: bounds.midX - cell / 2, y: bounds.midY - cell / 2, width: cell, height: cell)
+        let arms = directions.map { (key: $0.0, rect: centre.offsetBy(dx: $0.2 * cell, dy: $0.3 * cell)) }
+        UIColor.white.setFill()
+        for rect in arms.map({ $0.rect }) + [centre] { UIRectFill(rect.insetBy(dx: -3, dy: -3)) }
+        Self.dim.setFill()
+        UIRectFill(centre)
+        for arm in arms {
+            (pressed.contains(arm.key) ? Theme.yellow : Self.dim).setFill()
+            UIRectFill(arm.rect)
+        }
+        UIColor.white.setFill()
+        for arm in arms where !pressed.contains(arm.key) {
+            UIRectFill(arm.rect.insetBy(dx: cell * 0.36, dy: cell * 0.36))
+        }
+    }
+
+    private func drawStick(_ context: CGContext) {
+        let radius = bounds.width / 2
+        let centre = CGPoint(x: bounds.midX + base.x * radius, y: bounds.midY + base.y * radius)
+        let ring = bounds.offsetBy(dx: base.x * radius, dy: base.y * radius)
+            .insetBy(dx: bounds.width * 0.08, dy: bounds.width * 0.08)
+        if let image = UIImage(named: Art.stickRing) {
+            image.draw(in: ring)
+        } else {
+            // An eight-sided frame, which reads as a pixel circle.
+            let cut = ring.width * 0.29
             let path = UIBezierPath()
-            path.move(to: tip)
-            path.addLine(to: CGPoint(x: base.x - uy * r * 0.22, y: base.y + ux * r * 0.22))
-            path.addLine(to: CGPoint(x: base.x + uy * r * 0.22, y: base.y - ux * r * 0.22))
+            path.move(to: CGPoint(x: ring.minX + cut, y: ring.minY))
+            for point in [(ring.maxX - cut, ring.minY), (ring.maxX, ring.minY + cut), (ring.maxX, ring.maxY - cut),
+                          (ring.maxX - cut, ring.maxY), (ring.minX + cut, ring.maxY), (ring.minX, ring.maxY - cut),
+                          (ring.minX, ring.minY + cut)] {
+                path.addLine(to: CGPoint(x: point.0, y: point.1))
+            }
             path.close()
-            (pressed.contains(key) ? UIColor.systemYellow : UIColor.white).setFill()
+            Self.dim.setFill()
             path.fill()
+            (pressed.isEmpty ? UIColor.white : Theme.yellow).setStroke()
+            path.lineWidth = 4
+            path.stroke()
+        }
+        let side = bounds.width * 0.36
+        let heart = CGRect(x: centre.x + knob.x * radius - side / 2, y: centre.y + knob.y * radius - side / 2,
+                           width: side, height: side)
+        if let image = UIImage(named: Art.stickKnob(pressed: !pressed.isEmpty)) {
+            image.draw(in: heart)
+        } else {
+            context.addPath(Theme.heartPath(in: heart))
+            context.setFillColor(Theme.red.cgColor)
+            context.fillPath()
         }
     }
 }
@@ -136,6 +206,8 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
     private struct Finger {
         let onPad: Bool
         var point: CGPoint
+        /// Where movement is measured from: the pad's centre, or the first touch for a floating stick.
+        let origin: CGPoint
     }
 
     private var settings = ControlsSettings.load()
@@ -216,6 +288,7 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
         for view in views.values {
             view.alpha = CGFloat(isEditing ? max(settings.opacity, 0.6) : settings.opacity)
             view.outlined = isEditing
+            view.style = settings.style
         }
         setNeedsLayout()
     }
@@ -230,12 +303,14 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
     @objc private func editRequested() { isEditing = true }
 
     @objc private func resetTapped() {
+        MainActor.assumeIsolated { MenuMusic.shared.blip(BS_MENU_SELECT) }
         layouts[layoutKey] = nil
         ControlsSettings.saveLayouts(layouts)
         setNeedsLayout()
     }
 
     @objc private func doneTapped() {
+        MainActor.assumeIsolated { MenuMusic.shared.blip(BS_MENU_SELECT) }
         isEditing = false
         NotificationCenter.default.post(name: Self.layoutDidEndEdit, object: self)
     }
@@ -321,7 +396,10 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
         for touch in touches {
             let point = touch.location(in: self)
             guard let hit = control(at: point) else { continue }
-            fingers[ObjectIdentifier(touch)] = Finger(onPad: hit == .dpad, point: point)
+            let centre = views[.dpad]?.center ?? point
+            fingers[ObjectIdentifier(touch)] = Finger(
+                onPad: hit == .dpad, point: point,
+                origin: settings.style == .floatingJoystick ? point : centre)
         }
         refreshKeys()
     }
@@ -358,13 +436,20 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
 
     private func refreshKeys() {
         var keys: Set<GameKey> = []
+        var knob = CGPoint.zero
+        var base = CGPoint.zero
         for finger in fingers.values {
             if finger.onPad {
                 guard let view = views[.dpad], view.bounds.width > 0 else { continue }
                 let radius = view.bounds.width / 2
+                let dx = (finger.point.x - finger.origin.x) / radius
+                let dy = (finger.point.y - finger.origin.y) / radius
+                let reach = max(1, hypot(dx, dy) / 0.6)
+                knob = CGPoint(x: dx / reach, y: dy / reach)
+                base = CGPoint(x: (finger.origin.x - view.center.x) / radius,
+                               y: (finger.origin.y - view.center.y) / radius)
                 keys.formUnion(DPadSectors.directions(
-                    dx: Double((finger.point.x - view.center.x) / radius),
-                    dy: Double((finger.point.y - view.center.y) / radius),
+                    dx: Double(dx), dy: Double(dy),
                     deadZone: 0.2,
                     previous: held.intersection([.up, .down, .left, .right])))
             } else if let key = control(at: finger.point, among: [.confirm, .cancel, .menu])?.key {
@@ -376,6 +461,8 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
         // Re-asserted on every event, so a finger still down after releaseAll() presses again.
         InputHub.shared.hold(keys, source: "touch")
         for view in views.values { view.pressed = keys }
+        views[.dpad]?.knob = knob
+        views[.dpad]?.base = base
     }
 
     // MARK: Editing

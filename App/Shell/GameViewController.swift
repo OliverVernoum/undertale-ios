@@ -7,10 +7,11 @@ import OpenGLES.ES3
 struct GameScreen: UIViewControllerRepresentable {
     let editOnly: Bool
     var dojo: DojoRun? = nil
+    var preview: GameViewController.Preview? = nil
     let onExit: (String?) -> Void
 
     func makeUIViewController(context: Context) -> GameViewController {
-        GameViewController(editOnly: editOnly, dojo: dojo, onExit: onExit)
+        GameViewController(editOnly: editOnly, dojo: dojo, preview: preview, onExit: onExit)
     }
 
     func updateUIViewController(_ controller: GameViewController, context: Context) {}
@@ -22,7 +23,11 @@ struct GameScreen: UIViewControllerRepresentable {
 
 /// The game screen. With `editOnly` it never starts the engine and only edits the touch layout.
 final class GameViewController: UIViewController {
+    /// Screenshot views: the touch controls or pause menu over a grey picture, with no engine.
+    enum Preview { case controls, pause }
+
     private let editOnly: Bool
+    private let preview: Preview?
     private let dojo: DojoRun?
     private var scratch: URL?
     private let onExit: (String?) -> Void
@@ -32,9 +37,10 @@ final class GameViewController: UIViewController {
     private var keyboardFrame = CGRect.null // screen coordinates
     private let gameView = GameView(frame: .zero)
     private let controls = TouchControlsView(frame: .zero)
-    private let pauseButton = UIButton(configuration: .gray())
+    private let pauseButton = UIButton(type: .custom)
     private let loadingLabel = UILabel()
-    private let pauseMenu = UIView()
+    private var pauseMenu: UIViewController?
+    private let previewPicture = UIView()
 
     private var displayLink: CADisplayLink?
     private var cancellables: [AnyCancellable] = []
@@ -50,8 +56,9 @@ final class GameViewController: UIViewController {
 
     private static let buttonSize: CGFloat = 44
 
-    init(editOnly: Bool, dojo: DojoRun?, onExit: @escaping (String?) -> Void) {
+    init(editOnly: Bool, dojo: DojoRun?, preview: Preview?, onExit: @escaping (String?) -> Void) {
         self.editOnly = editOnly
+        self.preview = preview
         self.dojo = dojo
         self.onExit = onExit
         super.init(nibName: nil, bundle: nil)
@@ -67,20 +74,36 @@ final class GameViewController: UIViewController {
         view.backgroundColor = .black
         view.addSubview(textInput)
         view.addSubview(gameView)
+        previewPicture.backgroundColor = .gray
+        previewPicture.isHidden = preview == nil
+        view.addSubview(previewPicture)
         view.addSubview(controls)
 
-        loadingLabel.text = editOnly ? "" : "Loading…"
+        loadingLabel.text = editOnly || preview != nil ? "" : "Loading…"
         loadingLabel.textColor = .white
+        loadingLabel.font = Theme.uiFont(20)
         view.addSubview(loadingLabel)
 
-        pauseButton.configuration?.image = UIImage(systemName: "pause.fill")
+        if let image = UIImage(named: Art.button("pause", pressed: false)) {
+            pauseButton.setImage(image, for: .normal)
+            pauseButton.setImage(UIImage(named: Art.button("pause", pressed: true)), for: .highlighted)
+            pauseButton.imageView?.layer.magnificationFilter = .nearest
+            pauseButton.contentHorizontalAlignment = .fill
+            pauseButton.contentVerticalAlignment = .fill
+        } else {
+            pauseButton.setImage(UIImage(systemName: "pause.fill"), for: .normal)
+            pauseButton.tintColor = .white
+            pauseButton.backgroundColor = .black
+            pauseButton.layer.borderColor = UIColor.white.cgColor
+            pauseButton.layer.borderWidth = 3
+        }
         pauseButton.accessibilityLabel = "Pause menu"
         pauseButton.addAction(UIAction { [weak self] _ in self?.showMenu() }, for: .touchUpInside)
         view.addSubview(pauseButton)
 
-        buildPauseMenu()
         subscribe()
         if editOnly { beginEditing() }
+        if preview == .pause { showMenu() }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -118,7 +141,9 @@ final class GameViewController: UIViewController {
                                           bottomReserve: bottomReserve, border: border)
         controls.frame = view.bounds
         controls.pictureFrame = border ? Self.gameRect(inBorder: gameView.frame) : gameView.frame
-        pauseMenu.frame = view.bounds
+        previewPicture.frame = gameView.frame
+        pauseMenu?.view.frame = view.bounds
+        pauseButton.alpha = CGFloat(max(0.4, ControlsSettings.load().opacity)) // the art is opaque
         pauseButton.frame = CGRect(x: portrait ? safe.maxX - size - 4 : safe.minX + 2,
                                    y: safe.minY + 2, width: size, height: size)
         loadingLabel.sizeToFit()
@@ -127,7 +152,7 @@ final class GameViewController: UIViewController {
     }
 
     private func applyExtras() {
-        guard !editOnly, !finished else { return }
+        guard !editOnly, preview == nil, !finished else { return }
         GL.makeCurrent()
         let safe = view.safeAreaLayoutGuide.layoutFrame
         bs_set_extras(Extras.current(portrait: safe.height > safe.width))
@@ -248,6 +273,11 @@ final class GameViewController: UIViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.view.setNeedsLayout() }
             .store(in: &cancellables)
+        center.publisher(for: ControllerManager.pauseRequested)
+            .sink { [weak self] _ in
+                if self?.running == true { self?.showMenu() }
+            }
+            .store(in: &cancellables)
         cancellables += AudioSession.observe { [weak self] in
             if self?.editOnly == false { self?.showMenu() }
         }
@@ -264,13 +294,14 @@ final class GameViewController: UIViewController {
 
     /// The single place that starts and stops the loop, audio and input.
     private func updateRunState() {
-        let shouldRun = !finished && !editOnly && !editingLayout && !menuShown && appActive
+        let shouldRun = !finished && !editOnly && preview == nil && !editingLayout && !menuShown && appActive
         guard shouldRun != running else { return }
         running = shouldRun
         gameView.frozen = !shouldRun // A rotation while stopped scales the last picture instead of losing it.
         UIApplication.shared.isIdleTimerDisabled = shouldRun
         GL.makeCurrent()
         if shouldRun {
+            MenuFocus.clearAll()
             InputHub.shared.releaseAll() // Input made while paused must not replay.
             AudioSession.activate()
             if bs_is_running() {
@@ -383,12 +414,14 @@ final class GameViewController: UIViewController {
     func shutdown() {
         guard !finished else { return }
         finished = true
+        removePauseMenu()
         updateRunState()
         cancellables.removeAll()
         GL.makeCurrent()
         stopEngine()
         gameView.destroy()
-        AudioSession.deactivate()
+        // Layout editing and previews never used it, and the menu music may be playing.
+        if !editOnly, preview == nil { AudioSession.deactivate() }
     }
 
     private func stopEngine() {
@@ -412,77 +445,56 @@ final class GameViewController: UIViewController {
 
     // MARK: Pause menu and layout editing
 
-    private func buildPauseMenu() {
-        pauseMenu.backgroundColor = UIColor.black.withAlphaComponent(0.7)
-        pauseMenu.accessibilityViewIsModal = true
-        pauseMenu.isHidden = true
-
-        var buttons = [
-            menuButton("Resume") { [weak self] in self?.hideMenu() },
-            menuButton("Settings") { [weak self] in self?.showSettings() },
-        ]
-        if dojo == nil {
-            buttons.append(menuButton("Quit to home") { [weak self] in self?.confirmQuit() })
-        } else {
-            buttons.append(menuButton("Restart battle") { [weak self] in self?.restartBattle() })
-            buttons.append(menuButton("Quit to Dojo") { [weak self] in self?.leave(error: nil) })
-        }
-        let stack = UIStackView(arrangedSubviews: buttons)
-        stack.axis = .vertical
-        stack.spacing = 16
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        pauseMenu.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: pauseMenu.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: pauseMenu.centerYAnchor),
-            stack.widthAnchor.constraint(equalToConstant: 240),
-        ])
-        view.addSubview(pauseMenu)
-    }
-
-    private func menuButton(_ title: String, action: @escaping () -> Void) -> UIButton {
-        var configuration = UIButton.Configuration.filled()
-        configuration.title = title
-        configuration.buttonSize = .large
-        return UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
-    }
-
     private func showMenu() {
         guard !finished, !editingLayout else { return }
         menuShown = true
-        pauseMenu.isHidden = false
+        addPauseMenu()
         updateRunState()
-        UIAccessibility.post(notification: .screenChanged, argument: pauseMenu)
+    }
+
+    private func addPauseMenu() {
+        guard pauseMenu == nil else { return }
+        let menu = PauseMenu(isDojo: dojo != nil,
+                             resume: { [weak self] in self?.hideMenu() },
+                             extras: { [weak self] in self?.showSettings(.extras) },
+                             settings: { [weak self] in self?.showSettings(.main) },
+                             restart: { [weak self] in self?.restartBattle() },
+                             quit: { [weak self] in self?.leave(error: nil) })
+        let host = UIHostingController(rootView: menu)
+        host.view.backgroundColor = .clear
+        host.view.accessibilityViewIsModal = true
+        addChild(host)
+        host.view.frame = view.bounds
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+        pauseMenu = host
+        UIAccessibility.post(notification: .screenChanged, argument: host.view)
+    }
+
+    private func removePauseMenu() {
+        pauseMenu?.willMove(toParent: nil)
+        pauseMenu?.view.removeFromSuperview()
+        pauseMenu?.removeFromParent()
+        pauseMenu = nil
     }
 
     private func hideMenu() {
         menuShown = false
-        pauseMenu.isHidden = true
+        removePauseMenu()
         view.setNeedsLayout() // Picks up a changed integer scaling setting.
         updateRunState()
     }
 
-    private func showSettings() {
-        let settings = SettingsView { [weak self] in self?.dismiss(animated: true) }
-        present(UIHostingController(rootView: NavigationStack { settings }), animated: true)
-    }
-
-    private func confirmQuit() {
-        let alert = UIAlertController(title: "Quit to home?",
-                                      message: "Progress since your last save will be lost.",
-                                      preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        alert.addAction(UIAlertAction(title: "Quit", style: .destructive) { [weak self] _ in
-            self?.leave(error: nil)
-        })
-        present(alert, animated: true)
+    private func showSettings(_ page: SettingsView.Page) {
+        let settings = SettingsView(page: page) { [weak self] in self?.dismiss(animated: true) }
+        present(UIHostingController(rootView: settings), animated: true)
     }
 
     private func beginEditing() {
         guard !finished else { return }
         editingLayout = true
         controls.isEditing = true
-        pauseMenu.isHidden = true
+        removePauseMenu() // It must not take controller input while hidden.
         pauseButton.isHidden = true
         loadingLabel.isHidden = true
         updateRunState()
@@ -497,7 +509,7 @@ final class GameViewController: UIViewController {
         }
         pauseButton.isHidden = false
         // Editing was entered from the pause menu's settings, so return there.
-        if menuShown { pauseMenu.isHidden = false }
+        if menuShown { addPauseMenu() }
         updateRunState()
     }
 }

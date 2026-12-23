@@ -127,75 +127,75 @@ final class ModLibrary: ObservableObject {
 }
 
 struct ModsView: View {
+    let back: () -> Void
     @ObservedObject private var library = ModLibrary.shared
     @AppStorage(ModLibrary.colourCount) private var colourCount = 0
     @State private var picking = Mod.colour
     @State private var showPicker = false
 
+    // Explicit: the memberwise initializer would be private because of the properties above.
+    init(back: @escaping () -> Void) { self.back = back }
+
     var body: some View {
         // Mod files must not change under a running game (Settings from the pause menu).
         let running = bs_is_running()
         let hasGame = GameLibrary.shared.hasGame
-        Form {
+        let locked = running || !hasGame || library.isImporting
+        PixelScreen(title: "MOD FILES", back: back) {
             if running {
-                Text("Quit the game to change mods.")
+                note("Quit the game to change mod files.")
             } else if !hasGame {
-                Text("Import the game folder first.")
+                note("Import the game folder first.")
             } else if GameLibrary.usesBundled {
-                Text("To import mods, first import a game folder in Settings.")
+                note("To import mods, first import a game folder in Settings.")
             }
             if library.isImporting {
-                ProgressView("Importing…")
+                note("Importing…")
             } else if let message = library.message {
-                Text(message)
+                note(message)
             }
-            Section {
-                if Mod.colour.isInstalled, !GameLibrary.usesBundled { Text("Recolours \(colourCount) sprites") }
+            PixelBox(header: "Colour mod",
+                     footer: "From a coloured-sprites mod. Enemies the mod lacks get a simple tint.") {
+                if Mod.colour.isInstalled, !GameLibrary.usesBundled { note("Recolours \(colourCount) sprites") }
                 buttons(.colour, choose: "Choose data.win or game.ios")
-            } header: {
-                Text("Colour mod")
-            } footer: {
-                Text("From a coloured-sprites mod. Enemies the mod lacks get a simple tint.")
             }
-            Section {
-                if Mod.mewMew.isInstalled, !GameLibrary.usesBundled { Text("Installed") }
+            .disabled(locked)
+            PixelBox(header: "Mad Mew Mew",
+                     footer: "The file is only read, never run; if you have a .7z, unpack it on a computer first.") {
+                if Mod.mewMew.isInstalled, !GameLibrary.usesBundled { note("Installed") }
                 buttons(.mewMew, choose: "Choose MMMP.exe or .pck")
                 if !GameLibrary.usesBundled {
-                    if Mod.mewPicture.isInstalled { Text("Picture added") }
+                    if Mod.mewPicture.isInstalled { note("Picture added") }
                     buttons(.mewPicture, choose: "Add a picture (PNG)", remove: "Remove picture")
                 }
-            } header: {
-                Text("Mad Mew Mew")
-            } footer: {
-                Text("The file is only read, never run; if you have a .7z, unpack it on a computer first.")
             }
-            Section {
-                if Mod.border.isInstalled, !GameLibrary.usesBundled { Text("Installed") }
+            .disabled(locked)
+            PixelBox(header: "Border mod", footer: "Without this mod, borders are our own designs.") {
+                if Mod.border.isInstalled, !GameLibrary.usesBundled { note("Installed") }
                 buttons(.border, choose: "Choose data.win or game.ios")
-            } header: {
-                Text("Border mod")
-            } footer: {
-                Text("Without this mod, borders are our own designs.")
             }
+            .disabled(locked)
         }
-        .disabled(running || !hasGame || library.isImporting)
-        .navigationTitle("Mods")
         .fileImporter(isPresented: $showPicker, allowedContentTypes: picking == .mewPicture ? [.png] : [.item]) { result in
             if case .success(let url) = result { library.install(picking, from: url) }
         }
     }
 
+    private func note(_ text: String) -> some View {
+        Text(text).font(Theme.font(.body))
+    }
+
     @ViewBuilder
     private func buttons(_ mod: Mod, choose: String, remove: String = "Remove") -> some View {
         if GameLibrary.usesBundled {
-            Text(mod.isInstalled ? "Built in" : "Not included")
+            note(mod.isInstalled ? "Built in" : "Not included")
         } else {
-            Button(choose) {
+            PixelButton(title: choose) {
                 picking = mod
                 showPicker = true
             }
             if mod.isInstalled {
-                Button(remove, role: .destructive) { library.remove(mod) }
+                PixelButton(title: remove) { library.remove(mod) }
             }
         }
     }

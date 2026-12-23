@@ -9,7 +9,8 @@ enum AppSettings {
     static let effectsVolume = "effectsVolume"
 
     static func register() {
-        UserDefaults.standard.register(defaults: [masterVolume: 1.0, musicVolume: 1.0, effectsVolume: 1.0])
+        UserDefaults.standard.register(defaults: [masterVolume: 1.0, musicVolume: 1.0, effectsVolume: 1.0,
+                                                  MenuMusic.enabled: true, MenuMusic.soundsEnabled: true])
     }
 
     /// The GL context must be current.
@@ -22,91 +23,84 @@ enum AppSettings {
 }
 
 struct SettingsView: View {
+    enum Page: Equatable { case main, extras, mods, controls }
+
     let done: () -> Void
+    /// Where it was opened; going back from there closes the whole screen.
+    private let first: Page
+    @State private var page: Page
     @AppStorage(AppSettings.masterVolume) private var volume = 1.0
     @AppStorage(AppSettings.musicVolume) private var music = 1.0
     @AppStorage(AppSettings.effectsVolume) private var effects = 1.0
     @AppStorage(AppSettings.integerScale) private var integerScale = false
     @AppStorage(AppSettings.playInSilentMode) private var playInSilentMode = false
+    @AppStorage(MenuMusic.enabled) private var menuMusic = true
+    @AppStorage(MenuMusic.soundsEnabled) private var menuSounds = true
+    @ObservedObject private var library = GameLibrary.shared
+    @State private var pickingFolder = false
+    @State private var confirmingRemoval = false
 
     // Explicit: the memberwise initializer would be private because of the properties above.
-    init(done: @escaping () -> Void) { self.done = done }
+    init(page: Page = .main, done: @escaping () -> Void) {
+        self.done = done
+        first = page
+        _page = State(initialValue: page)
+    }
+
+    private func back() {
+        if page == first { done() } else { page = .main }
+    }
 
     var body: some View {
-        Form {
-            GameSourceSection()
-            Section("Sound") {
-                volumeSlider("Master", value: $volume)
-                volumeSlider("Music", value: $music)
-                volumeSlider("Effects", value: $effects)
-                Toggle("Play sound in silent mode", isOn: $playInSilentMode)
-            }
-            Section {
-                Toggle("Integer scaling", isOn: $integerScale)
-            } header: {
-                Text("Picture")
-            } footer: {
-                Text("Sharper, evenly sized pixels, sometimes with a smaller picture.")
-            }
-            ControlsSettingsView()
-            Section {
-                NavigationLink("Extras") { ExtrasView() }
-                NavigationLink("Mods") { ModsView() }
-            }
+        switch page {
+        case .main: main
+        case .extras: ExtrasView(back: back)
+        case .mods: ModsView(back: back)
+        case .controls: ControlsSettingsView(back: back)
         }
-        .navigationTitle("Settings")
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done", action: done)
+    }
+
+    private var main: some View {
+        PixelScreen(title: "SETTINGS", backTitle: "Done", back: done) {
+            PixelBox {
+                PixelButton(title: "Mods and extras", icon: "icon_extras") { page = .extras }
+                PixelButton(title: "Controls") { page = .controls }
+                PixelButton(title: "Mod files", icon: "icon_mods") { page = .mods }
             }
+            PixelBox(header: "Sound") {
+                PixelSlider(title: "Master", value: $volume)
+                PixelSlider(title: "Music", value: $music)
+                PixelSlider(title: "Effects", value: $effects)
+                PixelToggle(title: "Menu music", isOn: $menuMusic)
+                PixelToggle(title: "Menu sounds", isOn: $menuSounds)
+                PixelToggle(title: "Sound in silent mode", isOn: $playInSilentMode)
+            }
+            PixelBox(header: "Picture", footer: "Sharper, evenly sized pixels, sometimes with a smaller picture.") {
+                PixelToggle(title: "Integer scaling", isOn: $integerScale)
+            }
+            PixelBox(header: "Game",
+                     footer: bs_is_running() ? "Quit the game to change this." : library.message) {
+                Text(GameLibrary.usesBundled ? "Built into the app"
+                     : (library.hasImported ? "Imported folder" : "Not imported yet"))
+                    .font(Theme.font(.body))
+                if library.isImporting {
+                    Text("Importing…").font(Theme.font(.body))
+                }
+                PixelButton(title: "Import a game folder") { pickingFolder = true }
+                if library.hasImported, GameLibrary.hasBundled {
+                    PixelButton(title: "Use the built-in game") { confirmingRemoval = true }
+                }
+            }
+            .disabled(library.isImporting || bs_is_running())
+        }
+        .pixelDialog(isPresented: $confirmingRemoval, message: "Delete the imported game and its mods? Saves are kept.",
+                     choices: [DialogChoice("Delete") { library.useBuiltInGame() }, DialogChoice("Cancel")])
+        .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
+            if case .success(let url) = result { library.importGame(from: url) }
         }
         .onChange(of: [volume, music, effects]) {
             GL.makeCurrent()
             AppSettings.applyVolumes()
         }
-    }
-
-    private func volumeSlider(_ name: String, value: Binding<Double>) -> some View {
-        HStack {
-            Text(name).frame(width: 70, alignment: .leading).accessibilityHidden(true)
-            Slider(value: value, in: 0...1)
-                .accessibilityLabel("\(name) volume")
-        }
-    }
-}
-
-/// Which game is in use: the one built into the app or an imported folder.
-private struct GameSourceSection: View {
-    @ObservedObject private var library = GameLibrary.shared
-    @State private var pickingFolder = false
-    @State private var confirmingRemoval = false
-
-    var body: some View {
-        Section {
-            if GameLibrary.usesBundled {
-                Text("Built into the app")
-            } else {
-                Text(library.hasImported ? "Imported folder" : "Not imported yet")
-            }
-            if library.isImporting {
-                ProgressView("Importing…")
-            }
-            Button("Import a game folder") { pickingFolder = true }
-                .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
-                    if case .success(let url) = result { library.importGame(from: url) }
-                }
-            if library.hasImported, GameLibrary.hasBundled {
-                Button("Use the built-in game", role: .destructive) { confirmingRemoval = true }
-                    .confirmationDialog("Delete the imported game and its mods? Saves are kept.",
-                                        isPresented: $confirmingRemoval, titleVisibility: .visible) {
-                        Button("Delete", role: .destructive) { library.useBuiltInGame() }
-                    }
-            }
-        } header: {
-            Text("Game")
-        } footer: {
-            Text(bs_is_running() ? "Quit the game to change this." : library.message ?? "")
-        }
-        .disabled(library.isImporting || bs_is_running())
     }
 }

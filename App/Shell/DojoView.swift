@@ -59,69 +59,48 @@ struct DojoView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                if accepted {
-                    Section {
-                        Stepper("LV \(level)", value: $level, in: 1...20)
+        PixelScreen(title: "BATTLE DOJO", backTitle: "Home", back: close) {
+            if accepted {
+                PixelBox {
+                    PixelPicker(title: "Your LV", selection: $level,
+                                options: (1...20).map { (value: $0, name: "LV \($0)") })
+                    PixelButton(title: "Start") {
+                        start(DojoRun(battle: Int32(selected), level: Int32(level)))
                     }
-                    if Mod.mewMew.isInstalled {
-                        Section("Mod") {
-                            row(Battle(id: Int(DojoRun.mewMew), name: "Mad Mew Mew", area: "Mod", boss: true))
-                        }
-                    }
-                    ForEach(areas) { area in
-                        Section(area.id) {
-                            ForEach(area.battles) { row($0) }
-                        }
+                    .disabled(!canStart)
+                }
+                if Mod.mewMew.isInstalled, Extras.mewMewOn {
+                    PixelBox(header: "Mod") {
+                        row(Battle(id: Int(DojoRun.mewMew), name: "Mad Mew Mew", area: "Mod", boss: true))
                     }
                 }
-            }
-            .navigationTitle("Battle Dojo")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Home", action: close)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Start") { start(DojoRun(battle: Int32(selected), level: Int32(level))) }
-                        .disabled(!accepted || !canStart)
+                ForEach(areas) { area in
+                    PixelBox(header: area.id) {
+                        ForEach(area.battles) { row($0) }
+                    }
                 }
             }
         }
+        .pixelDialog(isPresented: $warning, message: "Spoilers ahead: the battle list names bosses from the whole game.",
+                     choices: [DialogChoice("Show battles") { accepted = true },
+                               DialogChoice("Go back", action: close)])
         .onAppear {
             load()
             warning = !accepted
         }
-        .alert("Spoilers ahead", isPresented: $warning) {
-            Button("Show battles") { accepted = true }
-            Button("Go back", role: .cancel, action: close)
-        } message: {
-            Text("The battle list names bosses from the whole game.")
-        }
     }
 
     private var canStart: Bool {
-        if selected == Int(DojoRun.mewMew) { return Mod.mewMew.isInstalled }
+        if selected == Int(DojoRun.mewMew) { return Mod.mewMew.isInstalled && Extras.mewMewOn }
         return areas.contains { $0.battles.contains { $0.id == selected } }
     }
 
     private func row(_ battle: Battle) -> some View {
-        Button {
+        PixelButton(title: battle.name, mark: battle.boss ? "BOSS" : nil, boxed: false,
+                    selected: selected == battle.id,
+                    spoken: battle.boss ? "\(battle.name), boss" : battle.name) {
             selected = battle.id
-        } label: {
-            HStack {
-                Text(battle.name)
-                if battle.boss {
-                    Text("BOSS").font(.caption.bold()).foregroundStyle(.red)
-                }
-                Spacer()
-                if selected == battle.id { Image(systemName: "checkmark") }
-            }
         }
-        .foregroundStyle(.primary)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(battle.boss ? "\(battle.name), boss" : battle.name)
-        .accessibilityAddTraits(selected == battle.id ? [.isButton, .isSelected] : .isButton)
     }
 
     /// Grouped by area, in the engine's order.

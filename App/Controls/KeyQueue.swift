@@ -2,6 +2,8 @@
 
 enum GameKey: Int32, CaseIterable {
     case confirm = 90, cancel = 88, menu = 67, left = 37, up = 38, right = 39, down = 40, escape = 27
+    // Mad Mew Mew's red half (I J K L). The game reads these only in debug code, apart from an L egg on its title screen.
+    case redUp = 73, redLeft = 74, redDown = 75, redRight = 76
 }
 
 /// Reference-counts key sources and queues transitions so each key changes at most once per flush.

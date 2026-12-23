@@ -15,7 +15,11 @@ struct UndertaleApp: App {
 
 @MainActor
 final class AppModel: ObservableObject {
-    enum Screen: Equatable { case home, playing, editingLayout, dojo, dojoBattle(DojoRun) }
+    enum Screen: Equatable {
+        case home, playing, editingLayout, dojo, dojoBattle(DojoRun)
+        // Only reached by the DEBUG launch argument, for screenshots.
+        case page(SettingsView.Page), preview(pause: Bool)
+    }
 
     @Published var screen = Screen.home
     @Published var showSettings = false
@@ -28,8 +32,30 @@ final class AppModel: ObservableObject {
         ModLibrary.applyBundledDefaults()
         ControllerManager.shared.start()
         assert(GameViewController.pictureRectSelfCheck())
+        #if DEBUG
+        applyLaunchScreen()
+        #endif
     }
 }
+
+#if DEBUG
+extension AppModel {
+    /// `-screen home|extras|settings|controls|dojo|mods|pause` opens that screen without a game.
+    func applyLaunchScreen() {
+        switch UserDefaults.standard.string(forKey: "screen") {
+        case "extras": screen = .page(.extras)
+        case "settings": screen = .page(.main)
+        case "mods": screen = .page(.mods)
+        case "controls": screen = .preview(pause: false)
+        case "pause": screen = .preview(pause: true)
+        case "dojo":
+            UserDefaults.standard.set(true, forKey: "dojo.spoilersAccepted")
+            screen = .dojo
+        default: break
+        }
+    }
+}
+#endif
 
 struct RootView: View {
     @ObservedObject var model: AppModel
@@ -48,17 +74,23 @@ struct RootView: View {
                 game(editOnly: true)
             case .dojoBattle(let run):
                 game(dojo: run)
+            case .page(let page):
+                SettingsView(page: page) { model.screen = .home }
+            case .preview(let pause):
+                game(preview: pause ? .pause : .controls)
             }
         }
+        .onAppear { updateMusic(model.screen) }
+        .onChange(of: model.screen) { _, screen in updateMusic(screen) }
+        // A newly imported or removed game changes which song file there is.
+        .onChange(of: library.hasImported) { MenuMusic.shared.update() }
         .sheet(isPresented: $model.showSettings, onDismiss: {
             if model.editAfterSettings {
                 model.editAfterSettings = false
                 model.screen = .editingLayout
             }
         }) {
-            NavigationStack {
-                SettingsView { model.showSettings = false }
-            }
+            SettingsView { model.showSettings = false }
         }
         // While a game screen is up, GameViewController handles this itself.
         .onReceive(NotificationCenter.default.publisher(for: TouchControlsView.layoutDidRequestEdit)) { _ in
@@ -72,8 +104,16 @@ struct RootView: View {
         }
     }
 
-    private func game(editOnly: Bool = false, dojo: DojoRun? = nil) -> some View {
-        GameScreen(editOnly: editOnly, dojo: dojo) { errorMessage in
+    private func updateMusic(_ screen: AppModel.Screen) {
+        switch screen {
+        case .playing, .dojoBattle: MenuMusic.shared.inGame = true
+        default: MenuMusic.shared.inGame = false
+        }
+    }
+
+    private func game(editOnly: Bool = false, dojo: DojoRun? = nil,
+                      preview: GameViewController.Preview? = nil) -> some View {
+        GameScreen(editOnly: editOnly, dojo: dojo, preview: preview) { errorMessage in
             // A finished or quit practice battle goes back to the list.
             model.screen = dojo != nil && errorMessage == nil ? .dojo : .home
             library.message = errorMessage
@@ -92,69 +132,40 @@ struct HomeView: View {
     @State private var showSaves = false
 
     var body: some View {
-        // Settings covers this screen and shows messages itself; the alert waits until it closes.
-        ScrollView {
-            VStack(spacing: 16) {
-                Text("Undertale")
-                    .font(.largeTitle.bold())
-                    .accessibilityAddTraits(.isHeader)
+        PixelScreen(title: "UNDERTALE") {
+            PixelBox {
                 if library.hasGame {
-                    button("Play", prominent: true) { model.screen = .playing }
-                    button("Battle Dojo") { model.screen = .dojo }
-                    button("Settings") { model.showSettings = true }
-                    button("Import / Export saves") { showSaves = true }
+                    PixelButton(title: "Play", icon: "icon_play") { model.screen = .playing }
+                    PixelButton(title: "Battle Dojo", icon: "icon_dojo") { model.screen = .dojo }
+                    PixelButton(title: "Settings", icon: "icon_settings") { model.showSettings = true }
+                    PixelButton(title: "Saves", icon: "icon_saves") { showSaves = true }
                     if library.hasImported {
-                        Button("Re-import game folder") { pickingFolder = true }
-                            .font(.footnote)
-                            .padding(.top, 8)
+                        PixelButton(title: "Re-import game folder") { pickingFolder = true }
                     }
                 } else {
                     Text("This app needs your own copy of Undertale. Copy the game folder from your computer to Files, then import it here.")
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
-                    button("Import game folder", prominent: true) { pickingFolder = true }
-                    button("Settings") { model.showSettings = true }
+                        .font(Theme.font(.body))
+                    PixelButton(title: "Import game folder") { pickingFolder = true }
+                    PixelButton(title: "Settings") { model.showSettings = true }
                 }
                 if library.isImporting {
-                    ProgressView("Importing…")
+                    Text("Importing…").font(Theme.font(.body))
                 }
             }
-            .frame(maxWidth: 360)
-            .padding(24)
-            .frame(maxWidth: .infinity)
+            Typewriter()
         }
         .disabled(library.isImporting)
+        // Settings covers this screen and shows messages itself; the dialog waits until it closes.
+        .pixelDialog(isPresented: Binding(
+            get: { library.message != nil && !model.showSettings },
+            set: { if !$0 { library.message = nil } }
+        ), message: library.message ?? "", choices: [DialogChoice("OK")])
         .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
             switch result {
             case .success(let url): library.importGame(from: url)
             case .failure(let error): library.message = error.localizedDescription
             }
         }
-        .sheet(isPresented: $showSaves) {
-            NavigationStack {
-                SavesView()
-            }
-        }
-        .alert("Undertale", isPresented: Binding(
-            get: { library.message != nil && !model.showSettings },
-            set: { if !$0, !model.showSettings { library.message = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(library.message ?? "")
-        }
-    }
-
-    @ViewBuilder
-    private func button(_ title: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
-        let base = Button(action: action) {
-            Text(title).frame(maxWidth: .infinity)
-        }
-        .controlSize(.large)
-        if prominent {
-            base.buttonStyle(.borderedProminent)
-        } else {
-            base.buttonStyle(.bordered)
-        }
+        .sheet(isPresented: $showSaves) { SavesView() }
     }
 }

@@ -1,37 +1,38 @@
 import SwiftUI
 
-/// A Section: place it inside the shell's Form or List.
 struct ControlsSettingsView: View {
+    let back: () -> Void
     @State private var settings = ControlsSettings.load()
     @State private var confirmingReset = false
 
+    // Explicit: the memberwise initializer would be private because of the properties above.
+    init(back: @escaping () -> Void) { self.back = back }
+
     var body: some View {
-        Section("Controls") {
-            Toggle("Touch controls", isOn: $settings.touchEnabled)
-            VStack(alignment: .leading) {
-                Text("Opacity \(percent(settings.opacity))%")
-                Slider(value: $settings.opacity, in: ControlsSettings.opacityRange)
-                    .accessibilityLabel("Touch control opacity")
-            }
-            VStack(alignment: .leading) {
-                Text("Size \(percent(settings.size))%")
-                Slider(value: $settings.size, in: ControlsSettings.sizeRange)
-                    .accessibilityLabel("Touch control size")
-            }
-            Toggle("Hide when a controller is connected", isOn: $settings.hideWithController)
-            Toggle("Haptic feedback", isOn: $settings.haptics)
-            Button("Edit layout") {
-                NotificationCenter.default.post(name: TouchControlsView.layoutDidRequestEdit, object: nil)
-            }
-            Button("Reset layout", role: .destructive) { confirmingReset = true }
-                .confirmationDialog("Reset all control positions and sizes?",
-                                    isPresented: $confirmingReset, titleVisibility: .visible) {
-                    Button("Reset", role: .destructive) { ControlsSettings.resetLayouts() }
+        PixelScreen(title: "CONTROLS", back: back) {
+            PixelBox(header: "Touch") {
+                PixelToggle(title: "Touch controls", isOn: $settings.touchEnabled)
+                PixelPicker(title: "Movement",
+                            selection: Binding(get: { settings.style.rawValue },
+                                               set: { settings.style = ControlsSettings.Style(rawValue: $0) ?? .dpad }),
+                            options: [(value: 0, name: "D-pad"), (value: 1, name: "Joystick"),
+                                      (value: 2, name: "Floating joystick")])
+                PixelSlider(title: "Opacity", value: $settings.opacity, range: ControlsSettings.opacityRange)
+                PixelSlider(title: "Size", value: $settings.size, range: ControlsSettings.sizeRange)
+                PixelToggle(title: "Haptic feedback", isOn: $settings.haptics)
+                PixelButton(title: "Edit layout") {
+                    NotificationCenter.default.post(name: TouchControlsView.layoutDidRequestEdit, object: nil)
                 }
+                PixelButton(title: "Reset layout") { confirmingReset = true }
+            }
+            PixelBox(header: "Controller",
+                     footer: "Right stick moves the red half in Mad Mew Mew's fight. The options button pauses.") {
+                PixelToggle(title: "Hide touch controls when one is connected", isOn: $settings.hideWithController)
+            }
         }
+        .pixelDialog(isPresented: $confirmingReset, message: "Reset all control positions and sizes?",
+                     choices: [DialogChoice("Reset") { ControlsSettings.resetLayouts() }, DialogChoice("Cancel")])
         .onAppear { settings = ControlsSettings.load() }
         .onChange(of: settings) { _, new in new.save() }
     }
-
-    private func percent(_ value: Double) -> Int { Int((value * 100).rounded()) }
 }
