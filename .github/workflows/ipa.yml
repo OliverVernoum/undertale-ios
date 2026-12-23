@@ -34,3 +34,36 @@ jobs:
           git init -q -b ipa && git add -A
           git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Build of $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ipa
+  screens:
+    if: github.event.repository.private
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for the Simulator and photograph every menu
+        run: |
+          set -o pipefail
+          mkdir out
+          xcodebuild -project Undertale.xcodeproj -scheme Undertale -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build \
+            > out/sim.log 2>&1 || { grep -E 'error:' out/sim.log; tail -30 out/sim.log; exit 1; }
+          app=$(find dd/Build/Products -name '*.app' -maxdepth 2 | head -1)
+          id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          for device in "iPhone 16" "iPad (A16)"; do
+            xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b >/dev/null
+            xcrun simctl install "$device" "$app"
+            for screen in home extras settings controls dojo mods pause; do
+              xcrun simctl launch --terminate-running-process "$device" "$id" -screen $screen
+              sleep 7
+              xcrun simctl io "$device" screenshot "out/${device%% *}-$screen.png"
+            done
+            xcrun simctl spawn "$device" launchctl list | grep -c "$id" || echo "NOT RUNNING at the end on $device"
+            xcrun simctl shutdown "$device"
+          done
+          cp ~/Library/Logs/DiagnosticReports/*.ips out/ 2>/dev/null || true
+      - name: Save the pictures to the shots branch
+        if: always()
+        run: |
+          cd out && git init -q -b shots && git add -A
+          git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Screens of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" shots
