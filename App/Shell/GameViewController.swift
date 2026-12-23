@@ -71,10 +71,13 @@ final class GameViewController: UIViewController {
 
     private static let buttonSize: CGFloat = 44
     private static let lastAreaKey = "controls.lastArea"
-    private static let lastChapterKey = "controls.lastChapter"
-    /// The wall behind DELTARUNE before its first chapter: the grey one. Chapter 1 is 8, see HandheldView.
-    private static let greyArea = 6
-    private var chapter = min(max(UserDefaults.standard.integer(forKey: lastChapterKey), 0), 5)
+    private static let lastLookKey = "controls.lastLookArea"
+    /// A BSLookArea of DELTARUNE; before the first one the grey of UNDERTALE's New Home.
+    private var lookArea = GameViewController.lastLook()
+    private static func lastLook() -> Int {
+        let last = UserDefaults.standard.integer(forKey: lastLookKey)
+        return Art.lookAreas.contains(last) ? last : 6
+    }
     private var area = min(max(UserDefaults.standard.integer(forKey: lastAreaKey), 1), 7) // kept through menus and the intro
 
     init(game: Game, editOnly: Bool, dojo: DojoRun?, preview: Preview?, onExit: @escaping (String?) -> Void) {
@@ -190,7 +193,7 @@ final class GameViewController: UIViewController {
             ? Self.handheldPicture(safe: safe, scale: displayScale, integer: integer, isPad: isPad, size: CGFloat(settings.size))
             : Self.pictureRect(safe: safe, scale: displayScale, integer: integer, portrait: portrait,
                                sideInset: sideInset, bottomReserve: bottomReserve, border: border)
-        let look = !game.hasUndertaleFeatures ? (chapter > 0 ? 7 + chapter : Self.greyArea)
+        let look = !game.hasUndertaleFeatures ? lookArea
             : settings.portraitLook > 0 ? settings.portraitLook : area
         handheld.isHidden = !isHandheld
         handheld.frame = view.bounds
@@ -481,17 +484,17 @@ final class GameViewController: UIViewController {
             area = now
             UserDefaults.standard.set(now, forKey: Self.lastAreaKey) // also lays out again
         }
-        let nowChapter = Int(bs_chapter())
-        if nowChapter != 0, nowChapter != chapter || !madeWall {
+        let nowLook = Int(bs_look_area())
+        if nowLook != 0, nowLook != lookArea || !madeWall {
             madeWall = true
-            chapter = nowChapter
-            Art.makeWall(area: 7 + chapter)
-            UserDefaults.standard.set(chapter, forKey: Self.lastChapterKey)
+            lookArea = nowLook
+            Art.makeWall(area: lookArea)
+            UserDefaults.standard.set(lookArea, forKey: Self.lastLookKey)
             view.setNeedsLayout()
         }
     }
 
-    /// The wall of the chapter was looked for in this session.
+    /// The wall of the area was looked for in this session.
     private var madeWall = false
 
     private func feel(_ events: UInt32) {

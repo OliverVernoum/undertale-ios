@@ -440,12 +440,12 @@ int32_t bs_dojo_won(void) {
     return VisualExtras_dojoWon() + ExtrasMewmew_practiceWon();
 }
 
-int32_t bs_chapter(void) {
-    return gRunner == nullptr || gExtrasOn ? 0 : Assist_chapter(gRunner);
+int32_t bs_look_area(void) {
+    return gRunner == nullptr || gExtrasOn ? 0 : Assist_lookArea(gRunner);
 }
 
-bool bs_save_chapter_wall(const char* pngPath) {
-    return bs_chapter() != 0 && gMappedLoading && Assist_saveWall(gRunner, pngPath);
+bool bs_save_wall(int32_t area, const char* pngPath) {
+    return gRunner != nullptr && !gExtrasOn && gMappedLoading && Assist_saveWall(gRunner, area, pngPath);
 }
 
 BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSeconds) {

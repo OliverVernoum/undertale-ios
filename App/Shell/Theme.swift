@@ -92,20 +92,22 @@ enum Art {
         (area > 0 ? game("\(name)_area\(area)") ?? tinted(name, area) : nil) ?? game(name) ?? UIImage(named: name)
     }
 
-    // MARK: DELTARUNE's chapters: areas 8...12
+    // MARK: DELTARUNE's areas
 
-    private static let wallFolder = URL.applicationSupportDirectory.appendingPathComponent("Walls", isDirectory: true)
-    private static let wallNames = Set((8...12).map { "game_wall_area\($0).png" })
+    static let lookAreas = Int(BS_LOOK_HOMETOWN.rawValue)...Int(BS_LOOK_FLOWER_CASTLE.rawValue)
 
-    /// From the chapter that runs, once. Without it the frame's colour is behind the controls.
+    private static let wallFolder = URL.applicationSupportDirectory.appendingPathComponent("AreaWalls", isDirectory: true)
+    private static let wallNames = Set(lookAreas.map { "game_wall_area\($0).png" })
+
+    /// From the chapter that runs, once for each area. Without it the frame's colour is behind the controls.
     static func makeWall(area: Int) {
         let url = wallFolder.appendingPathComponent("game_wall_area\(area).png")
         guard !FileManager.default.fileExists(atPath: url.path) else { return }
         try? FileManager.default.createDirectory(at: wallFolder, withIntermediateDirectories: true)
-        if bs_save_chapter_wall(url.path) { cache["wall_area\(area)"] = nil }
+        if bs_save_wall(Int32(area), url.path) { cache["wall_area\(area)"] = nil }
     }
 
-    /// The grey version (New Home's) in a chapter's colours.
+    /// The grey version (New Home's) in an area's colours.
     private static func tinted(_ name: String, _ area: Int) -> UIImage? {
         guard area > 7, name != "wall" else { return nil }
         let key = "\(name)_area\(area)"

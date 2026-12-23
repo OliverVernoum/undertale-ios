@@ -8,7 +8,7 @@
 //   POKE=frame:name=value,...  name is a global, object.variable, flag.N, or room with a room name as value
 //   PEEK=frame:name,...        prints it after that frame
 //   env: VISUAL="title,colours,backdrops,damage" (numbers), DOJO=index+index+...:level (fights those in saves/, HEAL=1)  PRACTICE=1|2 (see BSPractice)  CALM=1
-//   EVENTS=1 (prints hits)  WALL=file.png (saves the chapter's wall at the last frame)  BRIGHT=1 (prints sudden changes of brightness)
+//   EVENTS=1 (prints hits)  WALL=file.png (saves the area's wall at the last frame)  BRIGHT=1 (prints sudden changes of brightness)
 //   harness music file.ogg data.win  plays menu music and blips for a moment
 //   harness dojo           lists the battles
 //   harness titles saves/  prints the unlocked title screens
@@ -605,7 +605,7 @@ int main(int argc, char** argv) {
                 before = sum;
                 free(pixels);
             }
-            if (getenv("WALL") && frame == frames - 1) printf("chapter %d, wall %d\n", bs_chapter(), bs_save_chapter_wall(getenv("WALL")));
+            if (getenv("WALL") && frame == frames - 1) printf("area %d, wall %d\n", bs_look_area(), bs_save_wall(bs_look_area(), getenv("WALL")));
             if (getenv("AREA") && frame == frames - 1) printf("area %d\n", bs_area());
             if (listed(argv[8], frame)) saveShot(argv[4], cycle, frame, fbo, w, h);
             if (listed(getenv("WARN"), frame)) bs_memory_warning();

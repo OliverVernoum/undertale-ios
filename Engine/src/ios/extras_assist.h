@@ -1,4 +1,4 @@
-// Help and feedback in every game: practice mode, softer flashes and shaking, hits as events, the walls of the DELTARUNE portrait look.
+// Help and feedback in every game: practice mode, softer flashes and shaking, hits as events, the areas and walls of the DELTARUNE portrait look.
 #ifndef BS_EXTRAS_ASSIST_H
 #define BS_EXTRAS_ASSIST_H
 #include <stdbool.h>
@@ -13,6 +13,6 @@ int32_t Assist_practice(void);
 void Assist_beforeStep(Runner* runner);
 void Assist_afterStep(Runner* runner, bool dojo, bool waiting); // waiting: on the way to a dojo battle, HP is being set up
 void Assist_soften(uint32_t framebuffer, int32_t width, int32_t height); // over the finished picture, when it will be shown
-bool Assist_saveWall(Runner* runner, const char* path); // mapped loading only
-int32_t Assist_chapter(const Runner* runner); // 1...5, 0 = not in a chapter of DELTARUNE
+int32_t Assist_lookArea(const Runner* runner); // a BSLookArea, 0 = part of none
+bool Assist_saveWall(Runner* runner, int32_t area, const char* path); // mapped loading only
 #endif

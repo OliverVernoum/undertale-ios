@@ -2,7 +2,7 @@ import UIKit
 
 /// Behind the picture and the controls in portrait: a wall from the area the player is in, and a frame.
 final class HandheldView: UIView {
-    /// A BSTitle, 1...7, or 7 + a chapter of DELTARUNE.
+    /// A BSTitle, 1...7, or a BSLookArea.
     var area = 1 { didSet { if area != oldValue { setNeedsDisplay() } } }
     /// The game picture, in this view's coordinates.
     var picture = CGRect.zero { didSet { if picture != oldValue { setNeedsDisplay() } } }
@@ -10,7 +10,9 @@ final class HandheldView: UIView {
     // The same as "line" in tools/game_art.py, which colours the buttons.
     private static let lines: [(CGFloat, CGFloat, CGFloat)] = [
         (150, 92, 156), (104, 130, 178), (88, 98, 190), (188, 84, 46), (58, 132, 206), (146, 146, 150), (74, 136, 124),
-        (142, 142, 196), (52, 148, 216), (206, 62, 74), (92, 116, 230), (186, 86, 196), // chapters 1...5
+        // DELTARUNE, as BSLookArea in bs_bridge.h
+        (224, 164, 60), (108, 108, 188), (72, 112, 222), (200, 44, 104), (142, 142, 196), (52, 204, 140), (52, 148, 216), (212, 56, 100),
+        (206, 62, 74), (222, 92, 142), (170, 116, 66), (92, 116, 230), (136, 96, 206), (58, 88, 206), (186, 86, 196), (142, 92, 168), (204, 78, 60),
     ]
     static func line(_ area: Int) -> (CGFloat, CGFloat, CGFloat) { lines[min(max(area, 1), lines.count) - 1] }
 

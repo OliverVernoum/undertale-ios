@@ -188,10 +188,17 @@ uint32_t bs_take_events(void);
 // Between battles of a dojo and before the first: nothing is shown and the clock of a record stands still.
 bool bs_dojo_waiting(void);
 
-// The chapter of DELTARUNE that runs, 1...5; 0 = its menu, another game or nothing.
-int32_t bs_chapter(void);
-// Writes a small picture that repeats, from the running chapter's own tiles, for behind the portrait controls. Takes a moment. Needs mapped loading.
-bool bs_save_chapter_wall(const char* pngPath);
+// The areas of DELTARUNE, for the portrait look. They go on after UNDERTALE's (BSTitle, 1...7). HandheldView has a colour for each, in this order.
+typedef enum {
+    BS_LOOK_HOMETOWN = 8, BS_LOOK_CASTLE_TOWN, BS_LOOK_FIELD, BS_LOOK_FOREST, BS_LOOK_CARD_CASTLE, BS_LOOK_CYBER_FIELD, BS_LOOK_CYBER_CITY, BS_LOOK_MANSION,
+    BS_LOOK_TV_WORLD, BS_LOOK_BACKSTAGE, BS_LOOK_COLD_PLACE, BS_LOOK_DARK_SANCTUARY, BS_LOOK_SECOND_SANCTUARY, BS_LOOK_THIRD_SANCTUARY,
+    BS_LOOK_GARDEN, BS_LOOK_CLIFFS, BS_LOOK_FLOWER_CASTLE
+} BSLookArea;
+// The area the player is in; 0 = a room that is part of none, another game or nothing.
+int32_t bs_look_area(void);
+// Writes a small picture that repeats, from the area's own tiles in the running chapter, for behind the portrait controls. Takes 10 to 100 ms.
+// Needs mapped loading. False where the chapter does not have the tiles.
+bool bs_save_wall(int32_t area, const char* pngPath);
 
 // How many of the battles have been won so far; equal to count after a complete win. Stays readable after bs_stop, until the next start.
 int32_t bs_dr_dojo_won(void);

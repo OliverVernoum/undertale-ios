@@ -259,34 +259,66 @@ void Assist_soften(uint32_t framebuffer, int32_t width, int32_t height) {
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint) readTarget);
 }
 
-// ===[ DELTARUNE portrait walls ]===
+// ===[ DELTARUNE portrait look ]===
 
-int32_t Assist_chapter(const Runner* runner) {
-    const char* folder = strstr(((const OverlayFileSystem*) runner->fileSystem)->bundlePath, "/chapter");
-    int chapter = 0;
-    if (folder != nullptr) sscanf(folder, "/chapter%d_windows", &chapter);
-    return chapter >= 1 && 5 >= chapter ? chapter : 0;
+int32_t Assist_lookArea(const Runner* runner) {
+    if (runner->currentRoom == nullptr || runner->currentRoom->name == nullptr) return 0;
+    // The first that fits. Rooms that are part of no area (shops, menus, minigames) are left out: the last look stays.
+    static const struct { const char* prefix; int32_t area; } prefixes[] = {
+        { "town", BS_LOOK_HOMETOWN }, { "kris", BS_LOOK_HOMETOWN }, { "tor", BS_LOOK_HOMETOWN }, { "lw_", BS_LOOK_HOMETOWN },
+        { "school", BS_LOOK_HOMETOWN }, { "alphys", BS_LOOK_HOMETOWN }, { "hospital", BS_LOOK_HOMETOWN }, { "library", BS_LOOK_HOMETOWN },
+        { "diner", BS_LOOK_HOMETOWN }, { "flowershop", BS_LOOK_HOMETOWN }, { "beach", BS_LOOK_HOMETOWN }, { "graveyard", BS_LOOK_HOMETOWN },
+        { "insidecloset", BS_LOOK_HOMETOWN },
+        { "dark", BS_LOOK_CASTLE_TOWN }, { "castle_", BS_LOOK_CASTLE_TOWN }, { "dw_castle", BS_LOOK_CASTLE_TOWN }, { "dw_ralsei", BS_LOOK_CASTLE_TOWN },
+        { "field", BS_LOOK_FIELD }, { "forest", BS_LOOK_FOREST }, { "cc_", BS_LOOK_CARD_CASTLE },
+        { "dw_cyber", BS_LOOK_CYBER_FIELD }, { "dw_city", BS_LOOK_CYBER_CITY }, { "dw_mansion", BS_LOOK_MANSION },
+        { "dw_teevie", BS_LOOK_TV_WORLD }, { "dw_couch", BS_LOOK_TV_WORLD }, { "dw_snow", BS_LOOK_TV_WORLD }, { "dw_console", BS_LOOK_TV_WORLD },
+        { "dw_puzzlecloset", BS_LOOK_TV_WORLD }, { "dw_susiezilla", BS_LOOK_TV_WORLD }, { "dw_chef", BS_LOOK_TV_WORLD },
+        { "board", BS_LOOK_TV_WORLD }, { "ch3_", BS_LOOK_TV_WORLD },
+        { "dw_ranking", BS_LOOK_BACKSTAGE }, { "dw_green", BS_LOOK_BACKSTAGE }, { "dw_changing", BS_LOOK_BACKSTAGE },
+        { "dw_backstage", BS_LOOK_BACKSTAGE }, { "dw_inbetween", BS_LOOK_BACKSTAGE },
+        { "dw_b3bs", BS_LOOK_COLD_PLACE },
+        { "dw_churchb", BS_LOOK_SECOND_SANCTUARY }, { "dw_churchc", BS_LOOK_THIRD_SANCTUARY }, { "dw_titan", BS_LOOK_THIRD_SANCTUARY },
+        { "dw_church", BS_LOOK_DARK_SANCTUARY },
+        { "dw_garden", BS_LOOK_GARDEN }, { "dw_post", BS_LOOK_GARDEN }, { "dw_cliff", BS_LOOK_CLIFFS },
+        { "dw_fcastle", BS_LOOK_FLOWER_CASTLE }, { "dw_pink", BS_LOOK_FLOWER_CASTLE }, { "dw_flowery", BS_LOOK_FLOWER_CASTLE },
+    };
+    const char* name = runner->currentRoom->name;
+    if (strncmp(name, "room_", 5) == 0) name += 5;
+    repeat(sizeof(prefixes) / sizeof(prefixes[0]), i) {
+        if (strncmp(name, prefixes[i].prefix, strlen(prefixes[i].prefix)) == 0) return prefixes[i].area;
+    }
+    return 0;
 }
 
-#define TILE 40   // of the game's tile sets, each with a border of 2
-#define STRIDE 44
-
-bool Assist_saveWall(Runner* runner, const char* path) {
-    // Tiles (column, row) of a tile set of the chapter that repeat well, and how bright they may be behind the buttons
-    static const struct { const char* tiles; int8_t columns, count, percent, at[6][2]; } walls[] = {
-        { "bg_cctiles_tileset", 2, 4, 30, { { 5, 1 }, { 10, 1 }, { 11, 1 }, { 4, 2 } } },               // the suits of Card Castle
-        { "bg_dw_city_tileset", 4, 4, 70, { { 7, 24 }, { 8, 24 }, { 9, 24 }, { 10, 24 } } },            // circuit bricks of Cyber City
-        { "bg_ch3_dw_teevie_land_tileset", 2, 2, 55, { { 3, 12 }, { 4, 12 } } },                        // the curtain of TV World
-        { "bg_dw_church_tileset", 6, 6, 42, { { 6, 12 }, { 7, 12 }, { 8, 12 }, { 9, 12 }, { 10, 12 }, { 11, 12 } } }, // the Sanctuary's books
-        { "bg_dw_grasspurple_tileset", 4, 4, 50, { { 1, 8 }, { 2, 8 }, { 3, 8 }, { 4, 8 } } },          // the Garden's flowers
+bool Assist_saveWall(Runner* runner, int32_t area, const char* path) {
+    // Tiles (column, row) of one of the area's tile sets that repeat well, and how bright they may be behind the buttons.
+    // Tiles have a border of 2 around them. The Dark World's (40) are drawn at twice their size, so every second pixel says it all.
+    static const struct { const char* tiles; int8_t size, columns, count, percent, at[6][2]; } walls[] = {
+        [BS_LOOK_HOMETOWN] = { "bg_towntiles_tileset", 20, 4, 4, 35, { { 5, 13 }, { 6, 13 }, { 7, 13 }, { 8, 13 } } },
+        [BS_LOOK_CASTLE_TOWN] = { "bg_tiles_castle_tileset", 40, 1, 1, 55, { { 2, 3 } } },
+        [BS_LOOK_FIELD] = { "bg_darkfield_tiles_tileset", 40, 1, 1, 60, { { 7, 3 } } },
+        [BS_LOOK_FOREST] = { "bg_darkforest_tiles_tileset", 40, 1, 1, 50, { { 7, 0 } } },
+        [BS_LOOK_CARD_CASTLE] = { "bg_cctiles_tileset", 40, 2, 4, 30, { { 5, 1 }, { 10, 1 }, { 11, 1 }, { 4, 2 } } },
+        [BS_LOOK_CYBER_FIELD] = { "bg_dw_cyber_tileset", 40, 3, 6, 60, { { 2, 1 }, { 3, 1 }, { 4, 1 }, { 2, 2 }, { 3, 2 }, { 4, 2 } } },
+        [BS_LOOK_CYBER_CITY] = { "bg_dw_city_tileset", 40, 4, 4, 70, { { 7, 24 }, { 8, 24 }, { 9, 24 }, { 10, 24 } } },
+        [BS_LOOK_MANSION] = { "bg_dw_mansion_interior_tileset", 40, 3, 3, 40, { { 6, 13 }, { 7, 13 }, { 8, 13 } } },
+        [BS_LOOK_TV_WORLD] = { "bg_ch3_dw_teevie_land_tileset", 40, 2, 2, 55, { { 3, 12 }, { 4, 12 } } },
+        [BS_LOOK_BACKSTAGE] = { "bg_ch3_dw_tvland_backstage_tileset", 40, 1, 1, 60, { { 11, 0 } } },
+        [BS_LOOK_COLD_PLACE] = { "bg_dw_b3bs_tileset", 40, 3, 3, 100, { { 13, 9 }, { 14, 9 }, { 15, 9 } } },
+        [BS_LOOK_DARK_SANCTUARY] = { "bg_dw_church_tileset", 40, 6, 6, 42, { { 6, 12 }, { 7, 12 }, { 8, 12 }, { 9, 12 }, { 10, 12 }, { 11, 12 } } },
+        [BS_LOOK_SECOND_SANCTUARY] = { "bg_dw_church_tileset_new", 40, 1, 1, 50, { { 16, 8 } } },
+        [BS_LOOK_THIRD_SANCTUARY] = { "bg_dw_church_c_tileset", 40, 1, 1, 60, { { 14, 7 } } },
+        [BS_LOOK_GARDEN] = { "bg_dw_grasspurple_tileset", 40, 4, 4, 50, { { 1, 8 }, { 2, 8 }, { 3, 8 }, { 4, 8 } } },
+        [BS_LOOK_CLIFFS] = { "tiles_cliff_dark_new", 40, 2, 2, 90, { { 5, 18 }, { 6, 18 } } },
+        [BS_LOOK_FLOWER_CASTLE] = { "tiles_flowercastle", 40, 3, 3, 80, { { 24, 22 }, { 25, 22 }, { 26, 22 } } },
     };
-    int32_t chapter = Assist_chapter(runner);
-    if (chapter == 0) return false;
+    if (BS_LOOK_HOMETOWN > area || area > BS_LOOK_FLOWER_CASTLE) return false;
     DataWin* data = runner->dataWin;
     int32_t item = -1;
     repeat(data->bgnd.count, i) {
         const Background* background = &data->bgnd.backgrounds[i];
-        if (background->present && background->name != nullptr && strcmp(background->name, walls[chapter - 1].tiles) == 0) item = background->tpagIndex;
+        if (background->present && background->name != nullptr && strcmp(background->name, walls[area].tiles) == 0) item = background->tpagIndex;
     }
     if (0 > item || (uint32_t) item >= data->tpag.count) return false;
     const TexturePageItem* set = &data->tpag.items[item];
@@ -296,17 +328,17 @@ bool Assist_saveWall(Runner* runner, const char* path) {
     int pageW, pageH;
     uint8_t* pixels = ImageDecoder_decodeToRgba(page->blobData, page->blobSize, DataWin_isVersionAtLeast(data, 2022, 5, 0, 0), &pageW, &pageH);
     if (pixels == nullptr) return false;
-    // Everything in the Dark World is drawn at twice its size, so every second pixel says it all
-    int32_t columns = walls[chapter - 1].columns, count = walls[chapter - 1].count, half = TILE / 2, w = columns * half, h = count / columns * half;
+    int32_t stride = walls[area].size + 4, step = walls[area].size / 20;
+    int32_t columns = walls[area].columns, count = walls[area].count, half = 20, w = columns * half, h = count / columns * half;
     uint8_t* wall = safeCalloc((size_t) w * h, 3);
     repeat((int32_t) count, n) repeat((int32_t) half, y) repeat((int32_t) half, x) {
-        int32_t fromX = set->sourceX - set->targetX + walls[chapter - 1].at[n][0] * STRIDE + 2 + x * 2;
-        int32_t fromY = set->sourceY - set->targetY + walls[chapter - 1].at[n][1] * STRIDE + 2 + y * 2;
+        int32_t fromX = set->sourceX - set->targetX + walls[area].at[n][0] * stride + 2 + x * step;
+        int32_t fromY = set->sourceY - set->targetY + walls[area].at[n][1] * stride + 2 + y * step;
         if (set->sourceX > fromX || fromX >= set->sourceX + set->sourceWidth || fromX >= pageW) continue;
         if (set->sourceY > fromY || fromY >= set->sourceY + set->sourceHeight || fromY >= pageH) continue;
         const uint8_t* from = &pixels[((size_t) fromY * pageW + fromX) * 4];
         uint8_t* to = &wall[((n / columns * half + y) * w + n % columns * half + x) * 3];
-        repeat(3, c) to[c] = (uint8_t) (from[c] * from[3] / 255 * walls[chapter - 1].percent / 100);
+        repeat(3, c) to[c] = (uint8_t) (from[c] * from[3] / 255 * walls[area].percent / 100);
     }
     free(pixels);
     bool saved = stbi_write_png(path, w, h, 3, wall, w * 3) != 0;
