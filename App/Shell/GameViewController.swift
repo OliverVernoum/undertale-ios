@@ -105,9 +105,13 @@ final class GameViewController: UIViewController {
         subscribe()
         #if DEBUG
         if preview != nil {
-            controls.ignoresController = true
-            let pads = GCController.controllers().map { $0.vendorName ?? "unnamed" }.joined(separator: ", ")
-            loadingLabel.text = "Controllers: \(pads.isEmpty ? "none" : pads)"
+            controls.ignoresController = !UserDefaults.standard.bool(forKey: "normalRules")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in // pads connect after launch
+                guard let self else { return }
+                let pads = GCController.controllers().map { $0.vendorName ?? "unnamed" }.joined(separator: ", ")
+                self.loadingLabel.text = "Pads: \(pads.isEmpty ? "none" : pads); buttons \(self.controls.isHidden ? "hidden" : "shown")"
+                self.view.setNeedsLayout()
+            }
         }
         #endif
         if editOnly { beginEditing() }

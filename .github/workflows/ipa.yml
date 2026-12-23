@@ -61,6 +61,7 @@ jobs:
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
             for screen in home extras settings controls dojo mods pause; do shot $screen -screen $screen; done
+            shot normal -screen controls -normalRules YES
             shot stick -screen controls -stick 1
             shot wide -screen controls -landscape YES
             shot wide-stick -screen controls -landscape YES -stick 1
