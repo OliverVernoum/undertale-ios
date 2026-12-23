@@ -479,7 +479,21 @@ int main(int argc, char** argv) {
     otherTests();
     videoTests(argv[3]);
     assert(glGetError() == GL_NO_ERROR);
+    gRefuse = false; // a change of game, then a stop, while a video plays
+    for (int i = 0; i < 2; i++) {
+        call("video_open", 1, TEXT("vid/bs.mp4"));
+        assert(gOpen && access(gWav, F_OK) == 0);
+        if (i == 0) {
+            call("game_change", 2, TEXT("/"), TEXT("-game data.win -video_test"));
+            bs_begin_frame();
+            assert(bs_step_and_draw(640, 480, 1.0f / 30) == BS_FRAME_SKIP_PRESENT && !gOpen);
+            bs_begin_frame(); bs_step_and_draw(640, 480, 1.0f / 30);
+            assert(arrlen(gGame->gameArgs) == 4);
+            gFrame.self = gFrame.other = gGame->vmContext->globalScopeInstance;
+        }
+    }
     bs_stop();
+    assert(!gOpen && glGetError() == GL_NO_ERROR);
     puts("all passed");
     return 0;
 }
