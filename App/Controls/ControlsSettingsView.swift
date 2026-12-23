@@ -9,7 +9,7 @@ struct ControlsSettingsView: View {
     init(back: @escaping () -> Void) { self.back = back }
 
     var body: some View {
-        PixelScreen(title: "CONTROLS", back: back) {
+        PixelScreen(title: "CONTROLS", back: back, scene: .snow) {
             PixelBox(header: "Touch") {
                 PixelToggle(title: "Touch controls", isOn: $settings.touchEnabled)
                 PixelPicker(title: "Movement",
@@ -17,7 +17,9 @@ struct ControlsSettingsView: View {
                                                set: { settings.style = ControlsSettings.Style(rawValue: $0) ?? .dpad }),
                             options: [(value: 0, name: "D-pad"), (value: 1, name: "Joystick"),
                                       (value: 2, name: "Floating joystick")])
-                PixelSlider(title: "Opacity", value: $settings.opacity, range: ControlsSettings.opacityRange)
+                PixelPicker(title: "Portrait look", selection: $settings.portraitLook,
+                            options: ControlsSettings.portraitLooks)
+                PixelSlider(title: "Opacity (not in the portrait look)", value: $settings.opacity, range: ControlsSettings.opacityRange)
                 PixelSlider(title: "Size", value: $settings.size, range: ControlsSettings.sizeRange)
                 PixelToggle(title: "Haptic feedback", isOn: $settings.haptics)
                 PixelButton(title: "Edit layout") {

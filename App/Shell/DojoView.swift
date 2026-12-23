@@ -59,7 +59,7 @@ struct DojoView: View {
     }
 
     var body: some View {
-        PixelScreen(title: "BATTLE DOJO", backTitle: "Home", back: close) {
+        PixelScreen(title: "BATTLE DOJO", backTitle: "Home", back: close, scene: .forge) {
             if accepted {
                 PixelBox {
                     PixelPicker(title: "Your LV", selection: $level,

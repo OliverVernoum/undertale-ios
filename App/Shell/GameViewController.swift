@@ -38,6 +38,7 @@ final class GameViewController: UIViewController {
     private var keyboardFrame = CGRect.null // screen coordinates
     private let gameView = GameView(frame: .zero)
     private let controls = TouchControlsView(frame: .zero)
+    private let handheld = HandheldView(frame: .zero)
     private let pauseButton = UIButton(type: .custom)
     private let loadingLabel = UILabel()
     private var pauseMenu: UIViewController?
@@ -56,6 +57,8 @@ final class GameViewController: UIViewController {
     private var running = false
 
     private static let buttonSize: CGFloat = 44
+    private static let lastAreaKey = "controls.lastArea"
+    private var area = min(max(UserDefaults.standard.integer(forKey: lastAreaKey), 1), 7) // kept through menus and the intro
 
     init(editOnly: Bool, dojo: DojoRun?, preview: Preview?, onExit: @escaping (String?) -> Void) {
         self.editOnly = editOnly
@@ -73,6 +76,7 @@ final class GameViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
+        view.addSubview(handheld)
         view.addSubview(textInput)
         view.addSubview(gameView)
         previewPicture.backgroundColor = .gray
@@ -85,9 +89,8 @@ final class GameViewController: UIViewController {
         loadingLabel.font = Theme.uiFont(20)
         view.addSubview(loadingLabel)
 
-        if let image = UIImage(named: Art.button("pause", pressed: false)) {
-            pauseButton.setImage(image, for: .normal)
-            pauseButton.setImage(UIImage(named: Art.button("pause", pressed: true)), for: .highlighted)
+        if Art.image(Art.button("pause", pressed: false)) != nil {
+            pauseButton.setImage(Art.image(Art.button("pause", pressed: true)), for: .highlighted)
             pauseButton.imageView?.layer.magnificationFilter = .nearest
             pauseButton.contentHorizontalAlignment = .fill
             pauseButton.contentVerticalAlignment = .fill
@@ -142,27 +145,49 @@ final class GameViewController: UIViewController {
         controls.suppressed = textEntry && keyboard > 100 // not for a hardware keyboard's small bar
         if keyboard > 0 { safe.size.height = max(0, min(safe.maxY, view.bounds.maxY - keyboard) - safe.minY) }
         // Room for the default touch controls: beside the picture in landscape, below it in portrait.
+        let settings = ControlsSettings.load()
+        let isPad = traitCollection.userInterfaceIdiom == .pad
         var sideInset = size + 4
         var bottomReserve: CGFloat = 0
         if !controls.isHidden {
-            let isPad = traitCollection.userInterfaceIdiom == .pad
-            let scale = max(1, CGFloat(ControlsSettings.load().size))
+            let scale = max(1, CGFloat(settings.size))
             sideInset = (isPad ? 162 : 120) * scale
             bottomReserve = (isPad ? 200 : 150) * scale + 90
         }
         // `portrait` is the window's, not that of the area left above the keyboard.
         let border = !portrait && Extras.hasBorder
-        gameView.frame = Self.pictureRect(safe: safe, scale: max(1, traitCollection.displayScale),
-                                          integer: UserDefaults.standard.bool(forKey: AppSettings.integerScale),
-                                          portrait: portrait, sideInset: sideInset,
-                                          bottomReserve: bottomReserve, border: border)
+        let isHandheld = portrait && !controls.isHidden && settings.portraitLook >= 0
+        let displayScale = max(1, traitCollection.displayScale)
+        let integer = UserDefaults.standard.bool(forKey: AppSettings.integerScale)
+        gameView.frame = isHandheld
+            ? Self.handheldPicture(safe: safe, scale: displayScale, integer: integer, isPad: isPad, size: CGFloat(settings.size))
+            : Self.pictureRect(safe: safe, scale: displayScale, integer: integer, portrait: portrait,
+                               sideInset: sideInset, bottomReserve: bottomReserve, border: border)
+        let look = settings.portraitLook > 0 ? settings.portraitLook : area
+        handheld.isHidden = !isHandheld
+        handheld.frame = view.bounds
+        handheld.picture = gameView.frame
+        handheld.area = look
+        controls.handheldArea = isHandheld ? look : nil
         controls.frame = view.bounds
         controls.pictureFrame = border ? Self.gameRect(inBorder: gameView.frame) : gameView.frame
         previewPicture.frame = gameView.frame
         pauseMenu?.view.frame = view.bounds
-        pauseButton.alpha = CGFloat(max(0.4, ControlsSettings.load().opacity)) // the art is opaque
-        pauseButton.frame = CGRect(x: portrait ? safe.maxX - size - 4 : safe.minX + 2,
-                                   y: safe.minY + 2, width: size, height: size)
+        if let image = Art.image(Art.button("pause", pressed: false), area: isHandheld ? look : 0) {
+            pauseButton.setImage(image, for: .normal)
+        }
+        if isHandheld {
+            pauseButton.alpha = 1
+            let layout = TouchLayout.defaults(bounds: view.bounds.size, safe: safe, isPad: isPad, size: CGFloat(settings.size),
+                                              picture: gameView.frame, handheld: true)
+            let spot = TouchLayout.pause(menu: layout.menu, in: safe)
+            pauseButton.frame = CGRect(x: spot.center.x - spot.diameter / 2, y: spot.center.y - spot.diameter / 2,
+                                       width: spot.diameter, height: spot.diameter)
+        } else {
+            pauseButton.alpha = CGFloat(max(0.4, settings.opacity)) // the art is opaque
+            pauseButton.frame = CGRect(x: portrait ? safe.maxX - size - 4 : safe.minX + 2,
+                                       y: safe.minY + 2, width: size, height: size)
+        }
         loadingLabel.sizeToFit()
         loadingLabel.center = gameView.center
         applyExtras()
@@ -204,6 +229,15 @@ final class GameViewController: UIViewController {
         let x = floor((area.midX - width / 2) * scale) / scale
         let y = portrait ? area.minY : floor((area.midY - height / 2) * scale) / scale
         return CGRect(x: x, y: y, width: width, height: height)
+    }
+
+    /// The picture in the handheld look: framed, with no strip above it, as the pause button is at the bottom.
+    static func handheldPicture(safe: CGRect, scale: CGFloat, integer: Bool, isPad: Bool, size: CGFloat) -> CGRect {
+        let strip = buttonSize + 4 - 14 // pictureRect leaves this much more room at the top
+        return pictureRect(safe: CGRect(x: safe.minX + 14, y: safe.minY - strip, width: safe.width - 28,
+                                        height: safe.height + strip),
+                           scale: scale, integer: integer, portrait: true,
+                           bottomReserve: (isPad ? 200 : 150) * max(1, size) + 110)
     }
 
     /// Where the game sits inside a border picture: 1280x960 centred in 1920x1080, as on PS4.
@@ -387,6 +421,11 @@ final class GameViewController: UIViewController {
             loadingLabel.isHidden = true
         }
         setTextEntry(bs_wants_text())
+        let now = Int(bs_area())
+        if now != 0, now != area {
+            area = now
+            UserDefaults.standard.set(now, forKey: Self.lastAreaKey) // also lays out again
+        }
     }
 
     private func startEngine() {

@@ -61,7 +61,7 @@ struct SettingsView: View {
     }
 
     private var main: some View {
-        PixelScreen(title: "SETTINGS", backTitle: "Done", back: done) {
+        PixelScreen(title: "SETTINGS", backTitle: "Done", back: done, scene: .snow) {
             PixelBox {
                 PixelButton(title: "Mods and extras", icon: "icon_extras") { page = .extras }
                 PixelButton(title: "Controls") { page = .controls }

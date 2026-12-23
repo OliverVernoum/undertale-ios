@@ -59,8 +59,33 @@ enum Theme {
     }
 }
 
-/// Asset catalog names (App/Assets). Everything is drawn in code when an image is missing.
+/// Pictures made from the user's game by tools/game_art.py (Bundled/game_*.png), else our own in the asset catalog
+/// (App/Assets). Everything is drawn in code when an image is missing.
 enum Art {
+    static let fromGame = game("dpad") != nil
+    private static var cache: [String: UIImage?] = [:]
+
+    private static func game(_ name: String) -> UIImage? {
+        if let known = cache[name] { return known }
+        let image = UIImage(contentsOfFile: GameLibrary.bundledFolder.appendingPathComponent("game_\(name).png").path)
+        cache[name] = image
+        return image
+    }
+
+    /// `area`: a BSTitle, for the version in that area's colours. 0 = the ordinary one.
+    static func image(_ name: String, area: Int = 0) -> UIImage? {
+        (area > 0 ? game("\(name)_area\(area)") : nil) ?? game(name) ?? UIImage(named: name)
+    }
+
+    /// The largest square with whole device pixels for each of the art's, centred in `rect`.
+    static func sharp(_ image: UIImage, in rect: CGRect) -> CGRect {
+        let scale = UITraitCollection.current.displayScale, pixels = image.size.width * image.scale
+        let side = max(1, floor(rect.width * scale / pixels)) * pixels / scale
+        guard side <= rect.width else { return rect }
+        return CGRect(x: ((rect.midX - side / 2) * scale).rounded() / scale,
+                      y: ((rect.midY - side / 2) * scale).rounded() / scale, width: side, height: side)
+    }
+
     static let heart = "cursor_heart"
     static let dpad = "dpad"
     static let stickRing = "stick_ring"
@@ -78,8 +103,8 @@ private struct HeartShape: Shape {
 struct Heart: View {
     var body: some View {
         Group {
-            if UIImage(named: Art.heart) != nil {
-                Image(Art.heart).interpolation(.none).resizable().scaledToFit()
+            if let heart = Art.image(Art.heart) {
+                Image(uiImage: heart).interpolation(.none).resizable().scaledToFit()
             } else {
                 HeartShape().fill(Color(Theme.red))
             }
@@ -228,6 +253,7 @@ struct PixelBox<Content: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             if let header {
                 Text(header).font(Theme.font(.headline)).accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 6).background(Color.black.opacity(0.6)) // over a scene
             }
             VStack(alignment: .leading, spacing: 8) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -237,8 +263,46 @@ struct PixelBox<Content: View>: View {
             if let footer {
                 Text(footer).font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(6).background(Color.black.opacity(0.6))
             }
         }
+    }
+}
+
+/// A place behind a menu, darkened so that text stays readable.
+enum MenuScene: String {
+    case cave, snow, marsh, forge, ruins
+
+    /// The part of the game's picture that a tall phone puts in the middle, as a fraction of its width.
+    var focus: CGFloat {
+        guard Art.fromGame else { return 0.5 }
+        switch self {
+        case .cave: return 0.54
+        case .snow: return 0.31
+        case .marsh: return 0.49
+        case .forge: return 0.44
+        case .ruins: return 0.5
+        }
+    }
+}
+
+private struct SceneBackground: View {
+    let scene: MenuScene
+
+    var body: some View {
+        GeometryReader { area in
+            if let image = Art.image("scene_" + scene.rawValue) ?? Art.image("scene_cave") {
+                let scale = max(area.size.width / image.size.width, area.size.height / image.size.height)
+                let width = image.size.width * scale, height = image.size.height * scale
+                let x = min(0, max(area.size.width - width, area.size.width / 2 - width * scene.focus))
+                Image(uiImage: image).interpolation(.none).resizable()
+                    .frame(width: width, height: height)
+                    .offset(x: x, y: (area.size.height - height) / 2)
+            }
+        }
+        .overlay(Color.black.opacity(Art.fromGame ? 0.5 : 0.15))
+        .clipped()
+        .accessibilityHidden(true)
     }
 }
 
@@ -273,8 +337,9 @@ struct PixelButton: View {
             let colour = Color(chosen || selected ? Theme.yellow : (boxed ? Theme.orange : .white))
             Button(action: press) {
                 HStack {
-                    if let icon, UIImage(named: icon) != nil {
-                        Image(icon).interpolation(.none).resizable().frame(width: 16, height: 16)
+                    if let icon, let image = Art.image(icon) {
+                        Image(uiImage: image.withRenderingMode(.alwaysTemplate)).interpolation(.none).resizable()
+                            .frame(width: iconSize(image), height: iconSize(image))
                             .accessibilityHidden(true)
                     }
                     VStack(alignment: boxed ? .center : .leading, spacing: 2) {
@@ -305,6 +370,11 @@ struct PixelButton: View {
 }
 
 extension PixelButton {
+    /// Two device pixels for each of the game's larger icons.
+    fileprivate func iconSize(_ image: UIImage) -> CGFloat {
+        image.size.width > 16 ? image.size.width * 2 / UITraitCollection.current.displayScale : 16
+    }
+
     fileprivate func press() {
         MenuMusic.shared.blip(BS_MENU_SELECT)
         action()
@@ -435,6 +505,7 @@ struct PixelScreen<Content: View>: View {
     private let backTitle: String
     private let back: (() -> Void)?
     private let background: Color
+    private let scene: MenuScene?
     private let content: Content
 
     @StateObject private var focus = MenuFocus()
@@ -442,11 +513,12 @@ struct PixelScreen<Content: View>: View {
 
     // Explicit, as above.
     init(title: String, backTitle: String = "Back", back: (() -> Void)? = nil, background: Color = .black,
-         @ViewBuilder content: () -> Content) {
+         scene: MenuScene? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.backTitle = backTitle
         self.back = back
         self.background = background
+        self.scene = scene
         self.content = content()
     }
 
@@ -459,8 +531,9 @@ struct PixelScreen<Content: View>: View {
                             .font(Theme.font(.largeTitle))
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
+                            .shadow(color: .black, radius: 0, x: 3, y: 3)
                             .accessibilityAddTraits(.isHeader)
-                        if let back { PixelButton(title: backTitle, action: back) }
+                        if let back { PixelButton(title: backTitle, action: back).background(Color.black.opacity(0.6)) }
                         content
                     }
                     .frame(maxWidth: 420)
@@ -474,7 +547,13 @@ struct PixelScreen<Content: View>: View {
             }
         }
         .foregroundStyle(.white)
-        .background(background.ignoresSafeArea())
+        .background {
+            ZStack {
+                background
+                if let scene { SceneBackground(scene: scene) }
+            }
+            .ignoresSafeArea()
+        }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .environmentObject(focus)
         .onAppear {

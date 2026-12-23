@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the menu backgrounds and the handheld's buttons into the asset catalog. All original. Needs Pillow, numpy and fontTools.
+"""Draws the menu backgrounds into the asset catalog, for when tools/game_art.py has not made the game's own. All original. Needs Pillow, numpy and fontTools.
 Run: python3 tools/make_scenes.py [preview.png]
 
 Scenes are 400x440. A tall phone shows the middle 200 columns, a wide one the lower half, so the interest is there.
@@ -7,7 +7,7 @@ They stay dark: menu text sits on them."""
 import sys
 import numpy as np
 from PIL import Image
-from make_art import CAT, INFO, ORANGE, YELLOW, WHITE, canvas, disc, put, rows, write_json
+from make_art import CAT, INFO, write_json
 
 W, H = 400, 440
 Y, X = np.mgrid[0:H, 0:W]
@@ -192,48 +192,6 @@ def forge():
     gear(118, 226, 24, 10); gear(154, 250, 13, 7); gear(286, 246, 28, 11)
     return s.a
 
-# ---------- handheld buttons: solid, lit from above ----------
-SMALL = {'M': '#...# ##.## #.#.# #...# #...#', 'E': '### #.. ##. #.. ###', 'N': '#..# ##.# #.## #..# #..#', 'U': '#.# #.# #.# #.# ###', 'P': '### #.# ### #.. #..', 'A': '### #.# ### #.# #.#', 'S': '### #.. ### ..# ###'}
-LETTER = {'confirm': '###### ....## ...##. ..##.. .##... ##.... ######', 'cancel': '##..## ##..## .####. ..##.. .####. ##..## ##..##'}
-
-def rgb(*c): return (*c, 255)
-
-def round_button(name, down):
-    im = canvas(40); shade = canvas(40)
-    disc(shade, 18, rgb(34, 8, 18)); im.alpha_composite(shade, (0, 1))
-    top = canvas(36); disc(top, 17, rgb(150, 20, 44)); face = canvas(36); disc(face, 15, rgb(222, 38, 66) if not down else rgb(255, 196, 64)); top.alpha_composite(face)
-    if not down:
-        for x, y in ((11, 7), (12, 6), (13, 6), (14, 5), (15, 5), (10, 8), (9, 9), (9, 10)): top.putpixel((x, y), rgb(255, 138, 148))
-    put(top, rows(LETTER[name]), 15, 15, rgb(120, 60, 10) if down else rgb(255, 226, 220))
-    im.alpha_composite(top, (2, 1 if not down else 3)); return im
-
-def pill(text, down):
-    im = canvas(48); w, h = 40, 15; x0, y0 = 4, 16 + down
-    for y in range(h):
-        cut = [4, 2, 1, 1, 0][min(y, h - 1 - y, 4)]
-        for x in range(cut, w - cut):
-            edge = y >= h - 2 or min(y, h - 1 - y) == 0 or x in (cut, w - cut - 1)
-            im.putpixel((x0 + x, y0 + y), rgb(18, 16, 26) if edge else (rgb(250, 190, 62) if down else (rgb(104, 100, 122) if y == 1 else rgb(70, 66, 88))))
-    wide = lambda ch: SMALL[ch].index(' ') + 1; x = 24 - (sum(map(wide, text)) - 1) // 2
-    for ch in text: put(im, rows(SMALL[ch]), x, y0 + 5, rgb(60, 34, 8) if down else rgb(238, 236, 246)); x += wide(ch)
-    return im
-
-def cross():
-    im = canvas(48); px = im.load()
-    inside = lambda x, y: 0 <= x < 48 and 0 <= y < 48 and ((16 <= x < 32) or (16 <= y < 32)) and not ((x, y) in corners)
-    corners = {(16, 0), (31, 0), (16, 47), (31, 47), (0, 16), (0, 31), (47, 16), (47, 31)}
-    for y in range(48):
-        for x in range(48):
-            if not inside(x, y): continue
-            if not inside(x, y - 1) or not inside(x - 1, y): c = rgb(112, 108, 128)
-            elif not inside(x, y + 1) or not inside(x, y + 2) or not inside(x + 1, y): c = rgb(16, 14, 24)
-            else: c = rgb(52, 49, 66)
-            px[x, y] = c
-    m = canvas(16); disc(m, 6, rgb(36, 33, 48)); disc(m, 5, rgb(44, 41, 57)); im.alpha_composite(m, (16, 16))
-    for turn in (None, Image.ROTATE_90, Image.ROTATE_180, Image.ROTATE_270):
-        t = canvas(48); put(t, rows('...##... ..####.. .######.'), 20, 6, rgb(146, 142, 164)); im.alpha_composite(t if turn is None else t.transpose(turn))
-    return im
-
 def save(name, im):
     out = CAT / f'{name}.imageset'; out.mkdir(exist_ok=True); im.save(out / f'{name}.png', optimize=True)
     write_json(out, {'images': [{'filename': f'{name}.png', 'idiom': 'universal', 'scale': '1x'}], 'info': INFO})
@@ -241,14 +199,8 @@ def save(name, im):
 if __name__ == '__main__':
     scenes = {'scene_cave': cave(), 'scene_snow': snow(), 'scene_marsh': marsh(), 'scene_forge': forge()}
     art = {n: Image.fromarray(a) for n, a in scenes.items()}
-    art |= {f'hand_{n}{"_pressed" * d}': round_button(n, d) for n in LETTER for d in (0, 1)}
-    art |= {f'hand_{n.lower()}{"_pressed" * d}': pill(n, d) for n in ('MENU', 'PAUSE') for d in (0, 1)}
-    art['hand_dpad'] = cross()
     for n, im in art.items(): save(n, im)
     if len(sys.argv) > 1:
-        sheet = Image.new('RGB', (1640, 1400), (74, 58, 110)); 
-        for i, n in enumerate(scenes): sheet.paste(art[n], (i * 410, 0))
-        sheet.paste(art['scene_cave'].crop((98, 0, 302, 440)).resize((408, 880), 0), (0, 460))
-        for i, n in enumerate([k for k in art if k.startswith('hand')]):
-            b = art[n].resize((art[n].width * 5, art[n].height * 5), 0); sheet.paste(b, (430 + i % 5 * 240, 480 + i // 5 * 260), b)
+        sheet = Image.new('RGB', (1640, 440))
+        for i, n in enumerate(art): sheet.paste(art[n], (i * 410, 0))
         sheet.save(sys.argv[1])

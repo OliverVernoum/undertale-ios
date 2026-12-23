@@ -162,6 +162,11 @@ static void pokes(const char* list, int frame) {
             assert(gGame->pendingRoom >= 0);
             continue;
         }
+        if (strcmp(name, "hide") == 0) { // an object, for pictures of an empty room
+            for (uint32_t o = 0; o < gGame->dataWin->objt.count; o++)
+                if (strcmp(gGame->dataWin->objt.objects[o].name, value) == 0) repeat(arrlen(gGame->instancesByObject[o]), i) gGame->instancesByObject[o][i]->visible = false;
+            continue;
+        }
         RValue* var = findVar(name);
         if (!var) { printf("frame %d: no variable for poke %s\n", frame, name); continue; }
         RValue_free(var);
@@ -280,6 +285,7 @@ int main(int argc, char** argv) {
             if (spent > worst) worst = spent;
             for (GLenum e; (e = glGetError()) != GL_NO_ERROR;) if (glErrors++ < 10) printf("GL error 0x%x at frame %d\n", e, frame);
             peeks(getenv("PEEK"), frame);
+            if (getenv("AREA") && frame == frames - 1) printf("area %d\n", bs_area());
             if (listed(argv[8], frame)) saveShot(argv[4], cycle, frame, fbo[7], w, h);
             if (result == BS_FRAME_EXIT) { printf("game exited at frame %d\n", frame); break; }
             if (realtime && spent < 1.0 / 30) usleep((useconds_t) ((1.0 / 30 - spent) * 1e6));

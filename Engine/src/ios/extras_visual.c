@@ -968,6 +968,14 @@ bool VisualExtras_dojoFinished(Runner* runner) {
 }
 bool VisualExtras_dojoWaiting(void) { return gDojo.index >= 0 && !gDojo.inBattle; }
 
+int32_t bs_area(void) {
+    if (gRun == nullptr || gRun->currentRoom == nullptr) return AREA_NONE;
+    if (!inRoom("room_battle")) return areaOfRoom(gRun->currentRoom->name);
+    int32_t room = (int32_t) globalReal("currentroom", -1); // where the battle was met
+    if (0 > room || (uint32_t) room >= gRun->dataWin->room.count || gRun->dataWin->room.rooms[room].name == nullptr) return AREA_NONE;
+    return areaOfRoom(gRun->dataWin->room.rooms[room].name);
+}
+
 // ===[ Hooks ]===
 
 void VisualExtras_drawBackdrop(Runner* runner) {
@@ -975,9 +983,7 @@ void VisualExtras_drawBackdrop(Runner* runner) {
     gBackdrop = false;
     if (gTitleArea != AREA_NONE) { paintTitle(); return; }
     if (!gExtras.battleBackgrounds || !inRoom("room_battle") || hasOwnBackdrop()) return;
-    int32_t room = (int32_t) globalReal("currentroom", -1);
-    if (0 > room || (uint32_t) room >= runner->dataWin->room.count || runner->dataWin->room.rooms[room].name == nullptr) return;
-    int32_t area = areaOfRoom(runner->dataWin->room.rooms[room].name);
+    int32_t area = bs_area();
     if (area != AREA_NONE) {
         gBackdrop = true;
         paintBackdrop(area, (float) gTick);

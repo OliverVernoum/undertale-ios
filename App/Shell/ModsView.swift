@@ -141,7 +141,7 @@ struct ModsView: View {
         let running = bs_is_running()
         let hasGame = GameLibrary.shared.hasGame
         let locked = running || !hasGame || library.isImporting
-        PixelScreen(title: "MOD FILES", back: back) {
+        PixelScreen(title: "MOD FILES", back: back, scene: .marsh) {
             if running {
                 note("Quit the game to change mod files.")
             } else if !hasGame {

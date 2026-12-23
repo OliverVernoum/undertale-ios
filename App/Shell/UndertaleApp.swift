@@ -32,6 +32,7 @@ final class AppModel: ObservableObject {
         ModLibrary.applyBundledDefaults()
         ControllerManager.shared.start()
         assert(GameViewController.pictureRectSelfCheck())
+        assert(TouchLayout.selfCheck())
         #if DEBUG
         applyLaunchScreen()
         #endif
@@ -40,18 +41,21 @@ final class AppModel: ObservableObject {
 
 #if DEBUG
 extension AppModel {
-    /// `-screen home|extras|settings|controls|dojo|mods|pause` opens that screen without a game.
+    /// `-screen home|extras|settings|controls|controls-settings|dojo|mods|pause` opens that screen without a game.
     func applyLaunchScreen() {
         // Always written, so one screenshot's style does not carry over to the next.
         if UserDefaults.standard.string(forKey: "screen") != nil {
             var controls = ControlsSettings()
             controls.style = ControlsSettings.Style(rawValue: UserDefaults.standard.integer(forKey: "stick")) ?? .dpad
+            let look = UserDefaults.standard.integer(forKey: "look")
+            controls.portraitLook = look == 8 ? -1 : look // a launch argument cannot be negative
             controls.save()
         }
         switch UserDefaults.standard.string(forKey: "screen") {
         case "extras": screen = .page(.extras)
         case "settings": screen = .page(.main)
         case "mods": screen = .page(.mods)
+        case "controls-settings": screen = .page(.controls)
         case "controls": screen = .preview(pause: false)
         case "pause": screen = .preview(pause: true)
         case "dojo":
@@ -138,7 +142,7 @@ struct HomeView: View {
     @State private var showSaves = false
 
     var body: some View {
-        PixelScreen(title: "UNDERTALE") {
+        PixelScreen(title: "UNDERTALE", scene: .cave) {
             PixelBox {
                 if library.hasGame {
                     PixelButton(title: "Play", icon: "icon_play") { model.screen = .playing }

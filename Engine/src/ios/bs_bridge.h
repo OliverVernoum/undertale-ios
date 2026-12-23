@@ -66,6 +66,9 @@ typedef struct {
     bool madMewMew;           // her door in the Dog Shrine; needs consoleContent and mewmew.pck
 } BSExtras;
 
+// The area the player is in, as a BSTitle; a battle counts as the place it was met. 0 = none (menus, the intro) or nothing is running.
+int32_t bs_area(void);
+
 // May be called at any time, also before bs_start; takes effect on the next step.
 void bs_set_extras(BSExtras extras);
 

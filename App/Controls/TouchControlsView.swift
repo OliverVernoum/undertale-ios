@@ -81,14 +81,17 @@ private final class ControlView: UIView {
         }
     }
 
+    /// Handheld look: the area whose colours to wear, else 0.
+    var area = 0 { didSet { if area != oldValue { setNeedsDisplay() } } }
+
     private static let dim = UIColor(white: 0.05, alpha: 0.85)
 
     private func drawButton() {
         let isDown = control.key.map { pressed.contains($0) } ?? false
-        // Inside the circle that takes the touch.
+        // Inside the circle that takes the touch; the game's art is round itself.
         let square = bounds.insetBy(dx: bounds.width * 0.11, dy: bounds.height * 0.11)
-        if let image = UIImage(named: Art.button(control.rawValue, pressed: isDown)) {
-            image.draw(in: square)
+        if let image = Art.image(Art.button(control.rawValue, pressed: isDown), area: area) {
+            image.draw(in: Art.fromGame ? Art.sharp(image, in: bounds) : square)
             return
         }
         let colour = isDown ? Theme.yellow : Theme.orange
@@ -112,10 +115,11 @@ private final class ControlView: UIView {
         let directions: [(GameKey, String, CGFloat, CGFloat)] = [
             (.up, "up", 0, -1), (.down, "down", 0, 1), (.left, "left", -1, 0), (.right, "right", 1, 0),
         ]
-        if let image = UIImage(named: Art.dpad) {
-            image.draw(in: bounds)
+        if let image = Art.image(Art.dpad, area: area) {
+            let rect = Art.sharp(image, in: bounds)
+            image.draw(in: rect)
             for (key, name, _, _) in directions where pressed.contains(key) {
-                UIImage(named: Art.dpadLit(name))?.draw(in: bounds)
+                Art.image(Art.dpadLit(name))?.draw(in: rect)
             }
             return
         }
@@ -142,7 +146,7 @@ private final class ControlView: UIView {
         let centre = CGPoint(x: bounds.midX + base.x * radius, y: bounds.midY + base.y * radius)
         let ring = bounds.offsetBy(dx: base.x * radius, dy: base.y * radius)
             .insetBy(dx: bounds.width * 0.08, dy: bounds.width * 0.08)
-        if let image = UIImage(named: Art.stickRing) {
+        if let image = Art.image(Art.stickRing, area: area) {
             image.draw(in: ring)
         } else {
             // An eight-sided frame, which reads as a pixel circle.
@@ -164,7 +168,7 @@ private final class ControlView: UIView {
         let side = bounds.width * 0.36
         let heart = CGRect(x: centre.x + knob.x * radius - side / 2, y: centre.y + knob.y * radius - side / 2,
                            width: side, height: side)
-        if let image = UIImage(named: Art.stickKnob(pressed: !pressed.isEmpty)) {
+        if let image = Art.image(Art.stickKnob(pressed: !pressed.isEmpty), area: area) {
             image.draw(in: heart)
         } else {
             context.addPath(Theme.heartPath(in: heart))
@@ -197,6 +201,14 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
     /// Where the game picture is, in this view's coordinates. Default controls stay off it.
     var pictureFrame = CGRect.zero {
         didSet { if pictureFrame != oldValue { setNeedsLayout() } }
+    }
+    /// The handheld look: laid out below the picture, solid, in an area's colours. nil = the ordinary overlay.
+    var handheldArea: Int? {
+        didSet {
+            guard handheldArea != oldValue else { return }
+            if (handheldArea == nil) != (oldValue == nil) { releaseTouches() } // the controls move
+            applySettings()
+        }
     }
     /// Hides the controls while the on-screen keyboard is up.
     var suppressed = false {
@@ -291,7 +303,8 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
         if hide { releaseTouches() }
         isHidden = hide
         for view in views.values {
-            view.alpha = CGFloat(isEditing ? max(settings.opacity, 0.6) : settings.opacity)
+            view.alpha = handheldArea != nil ? 1 : CGFloat(isEditing ? max(settings.opacity, 0.6) : settings.opacity)
+            view.area = handheldArea ?? 0
             view.outlined = isEditing
             view.style = settings.style
         }
@@ -324,12 +337,13 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
 
     private var isLandscape: Bool { bounds.width > bounds.height }
     private var isPad: Bool { traitCollection.userInterfaceIdiom == .pad }
-    private var layoutKey: String { "\(isLandscape ? "landscape" : "portrait")-\(isPad ? "pad" : "phone")" }
+    private var layoutKey: String { "\(handheldArea != nil ? "handheld" : isLandscape ? "landscape" : "portrait")-\(isPad ? "pad" : "phone")" }
     private var safeRect: CGRect { bounds.inset(by: safeAreaInsets) }
 
     private func defaultLayout() -> [TouchControl: TouchLayout.Spot] {
         let layout = TouchLayout.defaults(bounds: bounds.size, safe: safeRect, isPad: isPad,
-                                          size: CGFloat(settings.size), picture: pictureFrame)
+                                          size: CGFloat(settings.size), picture: pictureFrame,
+                                          handheld: handheldArea != nil)
         return [.dpad: layout.dpad, .confirm: layout.confirm, .cancel: layout.cancel, .menu: layout.menu]
     }
 
@@ -337,7 +351,7 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
     private func baseDiameter(_ control: TouchControl) -> CGFloat {
         let narrow = isLandscape ? 1 : min(1, safeRect.width / 360)
         if control == .dpad { return (isPad ? 200 : 150) * narrow }
-        return (isPad ? 90 : 68) * narrow
+        return TouchLayout.button(isPad: isPad, handheld: handheldArea != nil) * narrow * (control == .menu && handheldArea != nil ? TouchLayout.small : 1)
     }
 
     override func layoutSubviews() {

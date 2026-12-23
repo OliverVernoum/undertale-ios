@@ -17,19 +17,27 @@ enum TouchLayout {
     static let minPad: CGFloat = 96
     static let minButton: CGFloat = 44
 
-    static func defaults(bounds: CGSize, safe: CGRect, isPad: Bool, size: CGFloat, picture: CGRect) -> Layout {
+    /// Handheld look: C and pause are this much smaller than Z and X, but never under `minButton`.
+    static let small: CGFloat = 0.75
+    static func button(isPad: Bool, handheld: Bool) -> CGFloat { handheld ? (isPad ? 112 : 84) : (isPad ? 90 : 68) }
+
+    static func defaults(bounds: CGSize, safe: CGRect, isPad: Bool, size: CGFloat, picture: CGRect,
+                         handheld: Bool = false) -> Layout {
         let narrow = bounds.width > bounds.height ? 1 : min(1, safe.width / 360) // Slide Over and other narrow windows
         let pad: CGFloat = (isPad ? 200 : 150) * narrow
-        let button: CGFloat = (isPad ? 90 : 68) * narrow
+        let button: CGFloat = Self.button(isPad: isPad, handheld: handheld) * narrow
         let padFloor = min(size, minPad / pad)
         let buttonFloor = min(size, minButton / button)
         var padScale = size
         var buttonScale = size
         while true {
-            let layout = place(bounds: bounds, safe: safe, pad: pad * padScale, button: button * buttonScale)
+            let layout = handheld
+                ? placeHandheld(safe: safe, below: picture.maxY, pad: pad * padScale, button: button * buttonScale)
+                : place(bounds: bounds, safe: safe, pad: pad * padScale, button: button * buttonScale)
             let crossed = layout.buttons.contains { overlap($0, layout.dpad) }
                 || overlap(layout.confirm, layout.cancel) || overlap(layout.confirm, layout.menu)
                 || overlap(layout.cancel, layout.menu)
+                || (handheld && overlap(pause(menu: layout.menu, in: safe), layout.dpad))
             let shrinkPad = padScale > padFloor && (crossed || overlap(layout.dpad, picture))
             let shrinkButtons = buttonScale > buttonFloor
                 && (crossed || layout.buttons.contains { overlap($0, picture) })
@@ -57,6 +65,46 @@ enum TouchLayout {
                       confirm: spot(right, y - button * 0.4, button),
                       cancel: spot(right - button - 6, y + button * 0.5, button),
                       menu: spot(right, y - button * 1.6, button))
+    }
+
+    /// D-pad left, Z and X slanted right, C and the pause button in a row at the bottom.
+    private static func placeHandheld(safe: CGRect, below top: CGFloat, pad: CGFloat, button: CGFloat) -> Layout {
+        let small = max(minButton, button * Self.small)
+        let row = safe.maxY - 4 - small / 2
+        let middle = (top + row - small / 2) / 2
+        func spot(_ x: CGFloat, _ y: CGFloat, _ d: CGFloat) -> Spot {
+            Spot(center: clamp(CGPoint(x: x, y: y), radius: d / 2, in: safe), diameter: d)
+        }
+        let right = safe.maxX - 14 - button / 2
+        return Layout(dpad: spot(safe.minX + 18 + pad / 2, middle, pad),
+                      confirm: spot(right, middle - button * 0.37, button),
+                      cancel: spot(right - button, middle + button * 0.37, button),
+                      menu: spot(safe.midX + small * 0.75, row, small))
+    }
+
+    /// Mirrors the menu button.
+    static func pause(menu: Spot, in safe: CGRect) -> Spot {
+        Spot(center: CGPoint(x: 2 * safe.midX - menu.center.x, y: menu.center.y), diameter: menu.diameter)
+    }
+
+    /// The handheld look on every screen and size setting: inside the safe area, off the picture, nothing touching.
+    static func selfCheck() -> Bool {
+        let phones = [(320, 548), (375, 647), (393, 759), (440, 862)].map { ($0, false) }
+        let pads = [(744, 1089), (1024, 1322)].map { ($0, true) }
+        return (phones + pads).allSatisfy { screen, isPad in
+            [0.6, 1, 1.5].allSatisfy { (size: CGFloat) in
+                let safe = CGRect(x: 0, y: 20, width: screen.0, height: screen.1)
+                let picture = GameViewController.handheldPicture(safe: safe, scale: 2, integer: false, isPad: isPad, size: size)
+                let layout = defaults(bounds: safe.size, safe: safe, isPad: isPad, size: size, picture: picture, handheld: true)
+                let spots = [layout.dpad] + layout.buttons + [pause(menu: layout.menu, in: safe)]
+                return picture.width > 0 && spots.indices.allSatisfy { i in
+                    let box = CGRect(x: spots[i].center.x - spots[i].diameter / 2, y: spots[i].center.y - spots[i].diameter / 2,
+                                     width: spots[i].diameter, height: spots[i].diameter)
+                    return safe.insetBy(dx: -0.5, dy: -0.5).contains(box) && !overlap(spots[i], picture)
+                        && spots[(i + 1)...].allSatisfy { !overlap(spots[i], $0) }
+                }
+            }
+        }
     }
 
     static func clamp(_ point: CGPoint, radius: CGFloat, in rect: CGRect) -> CGPoint {

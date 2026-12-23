@@ -53,7 +53,7 @@ jobs:
           for file in data.win colour_mod.win border_mod.win mewmew.pck mewmew_skin.png; do echo placeholder > "$app/Bundled/$file"; done
           # Our own letters in the sizes of the game's font, which is never in this repository.
           python3 -m venv v && v/bin/pip -q install pillow numpy fonttools
-          v/bin/python tools/game_fonts.py --stand-in && cp Bundled/game_*.ttf "$app/Bundled/"
+          v/bin/python tools/game_fonts.py --stand-in && v/bin/python tools/stand_in_art.py && cp Bundled/game_* "$app/Bundled/"
           for device in "iPhone 16" "iPad (A16)"; do
             xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b >/dev/null
             xcrun simctl install "$device" "$app"
@@ -63,8 +63,10 @@ jobs:
               sleep 6
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
-            for screen in home extras settings controls dojo mods pause; do shot $screen -screen $screen; done
+            for screen in home extras settings controls controls-settings dojo mods pause; do shot $screen -screen $screen; done
             shot normal -screen controls -normalRules YES
+            shot off -screen controls -look 8
+            shot hotland -screen controls -look 4
             shot stick -screen controls -stick 1
             shot wide -screen controls -landscape YES
             shot wide-stick -screen controls -landscape YES -stick 1

@@ -8,6 +8,12 @@ struct ControlsSettings: Codable, Equatable {
     var hideWithController = true
     var haptics = true
     var style = Style.dpad
+    /// The handheld look in portrait: 0 follows the area, 1... = that area (a BSTitle), -1 = off.
+    var portraitLook = 0
+    static let portraitLooks: [(value: Int, name: String)] = [
+        (0, "Follow the area"), (1, "Ruins"), (2, "Snowdin"), (3, "Waterfall"), (4, "Hotland"), (5, "CORE"),
+        (6, "New Home"), (7, "True Lab"), (-1, "Off"),
+    ]
 
     enum Style: Int, Codable { case dpad, joystick, floatingJoystick }
 
@@ -30,6 +36,7 @@ struct ControlsSettings: Codable, Equatable {
         hideWithController = (try? c.decode(Bool.self, forKey: .hideWithController)) ?? true
         haptics = (try? c.decode(Bool.self, forKey: .haptics)) ?? true
         style = (try? c.decode(Style.self, forKey: .style)) ?? .dpad
+        portraitLook = ((try? c.decode(Int.self, forKey: .portraitLook)) ?? 0).clamped(to: -1...7)
     }
 
     static func load(from defaults: UserDefaults = .standard) -> ControlsSettings {

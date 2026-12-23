@@ -115,7 +115,7 @@ struct ExtrasView: View {
 
     // Split into small pieces: one large view builder is slow for the Swift type checker.
     var body: some View {
-        PixelScreen(title: "EXTRAS", back: back) {
+        PixelScreen(title: "EXTRAS", back: back, scene: .marsh) {
             modsBox
             moreBox
             titleBox

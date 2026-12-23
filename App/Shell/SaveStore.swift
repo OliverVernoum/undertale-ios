@@ -105,7 +105,7 @@ struct SavesView: View {
     @State private var message: String?
 
     var body: some View {
-        PixelScreen(title: "SAVES", backTitle: "Done", back: { if !busy { dismiss() } }) {
+        PixelScreen(title: "SAVES", backTitle: "Done", back: { if !busy { dismiss() } }, scene: .ruins) {
             PixelBox(footer: "Pick the save files, or the folder holding them (on Windows: %LOCALAPPDATA%\\UNDERTALE). Files with the same name are replaced, after your current saves are backed up.") {
                 PixelButton(title: "Import PC saves") { picking = true }
                 if !files.isEmpty {
