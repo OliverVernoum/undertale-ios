@@ -11,6 +11,8 @@ final class MenuMusic {
 
     /// Set by the root view: a game screen is up (also while it is still loading).
     var inGame = false { didSet { update() } }
+    /// Set by the root view: false on screens that are not UNDERTALE's. Blips still sound there.
+    var songAllowed = true { didSet { update() } }
 
     private var appActive = true
     private var interrupted = false
@@ -87,7 +89,7 @@ final class MenuMusic {
             _ = bs_menu_sounds_load(dataWin) // silent blips if it fails
         }
         let path = GameLibrary.gameFolder.appendingPathComponent("mus_shop.ogg").path
-        guard UserDefaults.standard.bool(forKey: Self.enabled), FileManager.default.fileExists(atPath: path) else {
+        guard songAllowed, UserDefaults.standard.bool(forKey: Self.enabled), FileManager.default.fileExists(atPath: path) else {
             if playing != nil { stop() }
             return
         }

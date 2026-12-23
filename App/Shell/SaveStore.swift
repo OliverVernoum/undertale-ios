@@ -3,53 +3,45 @@ import UniformTypeIdentifiers
 
 enum SaveStore {
     /// Visible in the Files app.
-    static var savesFolder: URL { URL.documentsDirectory.appendingPathComponent("Saves", isDirectory: true) }
-    static var backupsFolder: URL { URL.documentsDirectory.appendingPathComponent("Save Backups", isDirectory: true) }
+    static var savesFolder: URL { Game.undertale.savesFolder }
 
-    static func prepare() throws {
-        try FileManager.default.createDirectory(at: savesFolder, withIntermediateDirectories: true)
+    static func prepare(_ game: Game = .undertale) throws {
+        try FileManager.default.createDirectory(at: game.savesFolder, withIntermediateDirectories: true)
     }
 
-    static func saveFiles() -> [URL] {
-        ((try? folderFiles(savesFolder)) ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+    static func saveFiles(_ game: Game = .undertale) -> [URL] {
+        ((try? folderFiles(game.savesFolder)) ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
     /// Newest first.
-    static func backups() -> [URL] {
+    static func backups(_ game: Game = .undertale) -> [URL] {
         let items = (try? FileManager.default.contentsOfDirectory(
-            at: backupsFolder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+            at: game.backupsFolder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
         return items.sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
-    private static func backUpCurrent() throws {
-        guard !saveFiles().isEmpty else { return }
+    private static func backUpCurrent(_ game: Game) throws {
+        guard !saveFiles(game).isEmpty else { return }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss-SSS"
-        try FileManager.default.createDirectory(at: backupsFolder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: game.backupsFolder, withIntermediateDirectories: true)
         // copyItem refuses to overwrite, so an earlier backup can never be lost.
-        try FileManager.default.copyItem(at: savesFolder,
-                                         to: backupsFolder.appendingPathComponent(formatter.string(from: Date())))
-    }
-
-    private static let gameAssetExtensions: Set<String> = ["win", "ios", "unx", "ogg", "exe", "dll", "png"]
-
-    private static func isKnownSave(_ name: String) -> Bool {
-        ["file0", "file8", "file9", "undertale.ini", "config.ini"].contains(name)
-            || name.hasPrefix("system_information_")
+        try FileManager.default.copyItem(at: game.savesFolder,
+                                         to: game.backupsFolder.appendingPathComponent(formatter.string(from: Date())))
     }
 
     /// Merges the picked files (or the files in picked folders) into the saves, after a backup.
     /// The caller must make sure the game is not running.
-    static func importSaves(from urls: [URL]) throws -> Int {
+    static func importSaves(from urls: [URL], game: Game = .undertale) throws -> Int {
         let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
         defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
 
         let fm = FileManager.default
-        try prepare()
-        let staged = try makeStagingFolder(for: savesFolder)
+        try prepare(game)
+        let staged = try makeStagingFolder(for: game.savesFolder)
         defer { try? fm.removeItem(at: staged.deletingLastPathComponent()) }
-        for file in saveFiles() {
+        for file in saveFiles(game) {
             try fm.copyItem(at: file, to: staged.appendingPathComponent(file.lastPathComponent))
         }
 
@@ -57,7 +49,7 @@ enum SaveStore {
         func take(_ source: URL) throws {
             // PC file names are case-insensitive; the game asks for lower case.
             let name = source.lastPathComponent.lowercased()
-            guard !gameAssetExtensions.contains(source.pathExtension.lowercased()) else { return }
+            guard game.takesSave(named: name) else { return }
             let target = staged.appendingPathComponent(name)
             try coordinatedRead(source) { readURL in
                 if fm.fileExists(atPath: target.path) { try fm.removeItem(at: target) }
@@ -74,28 +66,31 @@ enum SaveStore {
                 try take(url)
             }
         }
-        guard imported.contains(where: isKnownSave) else {
-            throw ShellError("No Undertale save files found (file0, undertale.ini, …). Nothing was changed.")
+        guard imported.contains(where: game.isKnownSave) else {
+            throw ShellError(game == .undertale
+                ? "No Undertale save files found (file0, undertale.ini, …). Nothing was changed."
+                : "No DELTARUNE save files found (filech1_0, dr.ini, …). Nothing was changed.")
         }
-        try backUpCurrent()
-        try installFolder(staged, at: savesFolder)
+        try backUpCurrent(game)
+        try installFolder(staged, at: game.savesFolder)
         return imported.count
     }
 
     /// Makes the saves exactly match the backup, after backing up what is there now.
-    static func restore(_ backup: URL) throws {
+    static func restore(_ backup: URL, game: Game = .undertale) throws {
         let fm = FileManager.default
-        let staged = try makeStagingFolder(for: savesFolder)
+        let staged = try makeStagingFolder(for: game.savesFolder)
         defer { try? fm.removeItem(at: staged.deletingLastPathComponent()) }
         for file in try folderFiles(backup) {
             try fm.copyItem(at: file, to: staged.appendingPathComponent(file.lastPathComponent))
         }
-        try backUpCurrent()
-        try installFolder(staged, at: savesFolder)
+        try backUpCurrent(game)
+        try installFolder(staged, at: game.savesFolder)
     }
 }
 
 struct SavesView: View {
+    var game = Game.undertale
     @Environment(\.dismiss) private var dismiss
     @State private var files: [URL] = []
     @State private var backups: [URL] = []
@@ -106,7 +101,7 @@ struct SavesView: View {
 
     var body: some View {
         PixelScreen(title: "SAVES", backTitle: "Done", back: { if !busy { dismiss() } }, scene: .ruins) {
-            PixelBox(footer: "Pick the save files, or the folder holding them (on Windows: %LOCALAPPDATA%\\UNDERTALE). Files with the same name are replaced, after your current saves are backed up.") {
+            PixelBox(footer: "Pick the save files, or the folder holding them (on Windows: %LOCALAPPDATA%\\\(game.name)). Files with the same name are replaced, after your current saves are backed up.") {
                 PixelButton(title: "Import PC saves") { picking = true }
                 if !files.isEmpty {
                     // A system share button: reached by touch, not by controller.
@@ -142,8 +137,9 @@ struct SavesView: View {
                       allowsMultipleSelection: true) { result in
             switch result {
             case .success(let urls):
+                let game = game
                 run {
-                    let count = try SaveStore.importSaves(from: urls)
+                    let count = try SaveStore.importSaves(from: urls, game: game)
                     return "Imported \(count) file(s)."
                 }
             case .failure(let error):
@@ -161,18 +157,19 @@ struct SavesView: View {
     private var restoreChoices: [DialogChoice] {
         // Captured now: choosing closes the dialog, which clears restoreCandidate.
         let backup = restoreCandidate
+        let game = game
         return [DialogChoice("Restore") {
             guard let backup else { return }
             run {
-                try SaveStore.restore(backup)
+                try SaveStore.restore(backup, game: game)
                 return "Backup restored."
             }
         }, DialogChoice("Cancel")]
     }
 
     private func reload() {
-        files = SaveStore.saveFiles()
-        backups = SaveStore.backups()
+        files = SaveStore.saveFiles(game)
+        backups = SaveStore.backups(game)
     }
 
     private func run(_ work: @escaping @Sendable () throws -> String) {
