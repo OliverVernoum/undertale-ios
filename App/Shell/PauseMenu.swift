@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PauseMenu: View {
     let isDojo: Bool
+    let hasExtras: Bool
     let resume: () -> Void
     let extras: () -> Void
     let settings: () -> Void
@@ -10,9 +11,10 @@ struct PauseMenu: View {
     @State private var confirmingQuit = false
 
     // Explicit: the memberwise initializer would be private because of the property above.
-    init(isDojo: Bool, resume: @escaping () -> Void, extras: @escaping () -> Void,
+    init(isDojo: Bool, hasExtras: Bool, resume: @escaping () -> Void, extras: @escaping () -> Void,
          settings: @escaping () -> Void, restart: @escaping () -> Void, quit: @escaping () -> Void) {
         self.isDojo = isDojo
+        self.hasExtras = hasExtras
         self.resume = resume
         self.extras = extras
         self.settings = settings
@@ -24,7 +26,7 @@ struct PauseMenu: View {
         PixelScreen(title: "PAUSED", background: Color.black.opacity(0.75)) {
             PixelBox {
                 PixelButton(title: "Resume", action: resume)
-                PixelButton(title: "Mods and extras", action: extras)
+                if hasExtras { PixelButton(title: "Mods and extras", action: extras) }
                 PixelButton(title: "Settings", action: settings)
                 if isDojo {
                     PixelButton(title: "Restart battle", action: restart)

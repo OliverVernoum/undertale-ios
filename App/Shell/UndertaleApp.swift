@@ -16,15 +16,26 @@ struct UndertaleApp: App {
 @MainActor
 final class AppModel: ObservableObject {
     enum Screen: Equatable {
-        case home, playing, editingLayout, dojo, dojoBattle(DojoRun)
+        case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun)
         // Only reached by the DEBUG launch argument, for screenshots.
         case page(SettingsView.Page), preview(pause: Bool)
     }
 
     @Published var screen = Screen.home
+    /// The one whose home, settings and game are shown.
+    @Published private(set) var game = Game.undertale
     @Published var showSettings = false
     var editAfterSettings = false
     let library = GameLibrary.shared
+
+    /// Where leaving a game or a sub-screen goes.
+    var homeScreen: Screen { game == .undertale ? .home : .deltaruneHome }
+
+    func open(_ game: Game) {
+        self.game = game
+        Game.last = game
+        screen = homeScreen
+    }
 
     init() {
         AppSettings.register()
@@ -33,6 +44,7 @@ final class AppModel: ObservableObject {
         ControllerManager.shared.start()
         assert(GameViewController.pictureRectSelfCheck())
         assert(TouchLayout.selfCheck())
+        if library.has(.deltarune) { screen = .chooser }
         #if DEBUG
         applyLaunchScreen()
         #endif
@@ -41,7 +53,7 @@ final class AppModel: ObservableObject {
 
 #if DEBUG
 extension AppModel {
-    /// `-screen home|extras|settings|controls|controls-settings|dojo|mods|pause` opens that screen without a game.
+    /// `-screen home|chooser|deltarune-home|extras|settings|controls|controls-settings|dojo|mods|pause` opens that screen without a game.
     func applyLaunchScreen() {
         // Always written, so one screenshot's style does not carry over to the next.
         if UserDefaults.standard.string(forKey: "screen") != nil {
@@ -52,6 +64,11 @@ extension AppModel {
             controls.save()
         }
         switch UserDefaults.standard.string(forKey: "screen") {
+        case "home": screen = .home
+        case "chooser": screen = .chooser
+        case "deltarune-home":
+            game = .deltarune
+            screen = .deltaruneHome
         case "extras": screen = .page(.extras)
         case "settings": screen = .page(.main)
         case "mods": screen = .page(.mods)
@@ -76,6 +93,10 @@ struct RootView: View {
             switch model.screen {
             case .home:
                 HomeView(model: model, library: library)
+            case .chooser:
+                ChooserView(model: model)
+            case .deltaruneHome:
+                DeltaruneHomeView(model: model, library: library)
             case .dojo:
                 DojoView(start: { model.screen = .dojoBattle($0) }, close: { model.screen = .home })
             case .playing:
@@ -85,7 +106,7 @@ struct RootView: View {
             case .dojoBattle(let run):
                 game(dojo: run)
             case .page(let page):
-                SettingsView(page: page) { model.screen = .home }
+                SettingsView(page: page) { model.screen = model.homeScreen }
             case .preview(let pause):
                 game(preview: pause ? .pause : .controls)
             }
@@ -100,11 +121,11 @@ struct RootView: View {
                 model.screen = .editingLayout
             }
         }) {
-            SettingsView { model.showSettings = false }
+            SettingsView(game: model.game) { model.showSettings = false }
         }
         // While a game screen is up, GameViewController handles this itself.
         .onReceive(NotificationCenter.default.publisher(for: TouchControlsView.layoutDidRequestEdit)) { _ in
-            guard model.screen == .home else { return }
+            guard model.screen == model.homeScreen else { return }
             if model.showSettings {
                 model.editAfterSettings = true
                 model.showSettings = false
@@ -115,6 +136,8 @@ struct RootView: View {
     }
 
     private func updateMusic(_ screen: AppModel.Screen) {
+        // The title song is UNDERTALE's.
+        MenuMusic.shared.songAllowed = screen == .chooser || model.game == .undertale
         switch screen {
         case .playing, .dojoBattle: MenuMusic.shared.inGame = true
         default: MenuMusic.shared.inGame = false
@@ -123,9 +146,9 @@ struct RootView: View {
 
     private func game(editOnly: Bool = false, dojo: DojoRun? = nil,
                       preview: GameViewController.Preview? = nil) -> some View {
-        GameScreen(editOnly: editOnly, dojo: dojo, preview: preview) { errorMessage in
+        GameScreen(game: model.game, editOnly: editOnly, dojo: dojo, preview: preview) { errorMessage in
             // A finished or quit practice battle goes back to the list.
-            model.screen = dojo != nil && errorMessage == nil ? .dojo : .home
+            model.screen = dojo != nil && errorMessage == nil ? .dojo : model.homeScreen
             library.message = errorMessage
         }
         .ignoresSafeArea()
@@ -152,11 +175,13 @@ struct HomeView: View {
                     if library.hasImported {
                         PixelButton(title: "Re-import game folder") { pickingFolder = true }
                     }
+                    otherGame
                 } else {
                     Text("This app needs your own copy of Undertale. Copy the game folder from your computer to Files, then import it here.")
                         .font(Theme.font(.body))
                     PixelButton(title: "Import game folder") { pickingFolder = true }
                     PixelButton(title: "Settings") { model.showSettings = true }
+                    otherGame
                 }
                 if library.isImporting {
                     Text("Importing…").font(Theme.font(.body))
@@ -177,5 +202,13 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showSaves) { SavesView() }
+    }
+
+    @ViewBuilder private var otherGame: some View {
+        if library.has(.deltarune) {
+            PixelButton(title: "Games") { model.screen = .chooser }
+        } else {
+            PixelButton(title: "Add DELTARUNE") { model.open(.deltarune) }
+        }
     }
 }

@@ -1,11 +1,7 @@
 import Combine
 import Foundation
 import OpenGLES
-
-struct ShellError: LocalizedError {
-    let errorDescription: String?
-    init(_ message: String) { errorDescription = message }
-}
+import UIKit
 
 /// Reads through NSFileCoordinator so that cloud-backed items are downloaded first.
 func coordinatedRead<T>(_ url: URL, _ body: (URL) throws -> T) throws -> T {
@@ -67,13 +63,16 @@ func makeStagingFolder(for target: URL) throws -> URL {
 final class GameLibrary: ObservableObject {
     static let shared = GameLibrary()
 
-    /// The only game folder that is ever written to.
-    nonisolated static var importedFolder: URL {
-        URL.applicationSupportDirectory.appendingPathComponent("Game", isDirectory: true)
-    }
+    // The plain names are UNDERTALE's; `for:` picks a game.
+
+    /// The only UNDERTALE folder that is ever written to.
+    nonisolated static var importedFolder: URL { Game.undertale.importedFolder }
     /// Files built into the app. Read-only: read in place, never copied or changed.
-    nonisolated static var bundledFolder: URL {
-        Bundle.main.bundleURL.appendingPathComponent("Bundled", isDirectory: true)
+    nonisolated static var bundledFolder: URL { Game.undertale.bundledFolder }
+    /// An imported game wins over the built-in one.
+    nonisolated static func dataWin(for game: Game) -> URL {
+        let folder = hasData(game.importedFolder) ? game.importedFolder : game.bundledFolder
+        return folder.appendingPathComponent("data.win")
     }
     nonisolated private static func hasData(_ folder: URL) -> Bool {
         FileManager.default.fileExists(atPath: folder.appendingPathComponent("data.win").path)
@@ -86,6 +85,13 @@ final class GameLibrary: ObservableObject {
 
     @Published private(set) var hasImported = GameLibrary.hasData(GameLibrary.importedFolder)
     var hasGame: Bool { hasImported || Self.hasBundled }
+    @Published private(set) var hasImportedDeltarune = GameLibrary.hasData(Game.deltarune.importedFolder)
+    func has(_ game: Game) -> Bool {
+        game == .undertale ? hasGame : hasImportedDeltarune || Self.hasData(game.bundledFolder)
+    }
+    /// 0...1 while DELTARUNE is being copied.
+    @Published private(set) var progress: Double?
+    private var copying: Task<(URL, [Int]), Error>?
     @Published private(set) var isImporting = false
     @Published var message: String?
 
@@ -99,7 +105,7 @@ final class GameLibrary: ObservableObject {
                     try GameLibrary.stage(from: folder)
                 }.value
                 defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
-                try validate(staged.appendingPathComponent("data.win"))
+                try validate(staged.appendingPathComponent("data.win"), as: .undertale)
                 try excludeFromBackup(staged)
                 // The user's mods live in the folder about to be replaced. On APFS these copies take no space.
                 for mod in Mod.allCases where FileManager.default.fileExists(atPath: mod.importedURL.path) {
@@ -131,14 +137,99 @@ final class GameLibrary: ObservableObject {
         }
     }
 
-    private func validate(_ dataWin: URL) throws {
+    /// Copies the whole tree aside, checks every chapter, and only then replaces the old copy.
+    func importDeltarune(from folder: URL) {
+        guard !isImporting, !bs_is_running() else { return }
+        isImporting = true
+        progress = 0
+        UIApplication.shared.isIdleTimerDisabled = true // a locked phone stops the copy
+        let report: @Sendable (Double) -> Void = { value in
+            Task { @MainActor in GameLibrary.shared.report(value) }
+        }
+        let copy = Task.detached(priority: .userInitiated) {
+            try GameLibrary.stageDeltarune(from: folder, progress: report)
+        }
+        copying = copy
+        Task {
+            defer {
+                isImporting = false
+                progress = nil
+                copying = nil
+                UIApplication.shared.isIdleTimerDisabled = false
+            }
+            do {
+                let (staged, chapters) = try await copy.value
+                defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
+                if copy.isCancelled { throw CancellationError() }
+                try validate(staged.appendingPathComponent("data.win"), as: .deltarune)
+                for chapter in chapters {
+                    try validate(staged.appendingPathComponent("chapter\(chapter)_windows/data.win"),
+                                 as: .deltarune, chapter: chapter)
+                }
+                try excludeFromBackup(staged)
+                try installFolder(staged, at: Game.deltarune.importedFolder)
+                try excludeFromBackup(Game.deltarune.importedFolder)
+                hasImportedDeltarune = true
+                message = chapters.isEmpty ? "DELTARUNE imported."
+                    : "DELTARUNE imported, chapters \(chapters.map { String($0) }.joined(separator: ", "))."
+            } catch is CancellationError {
+                message = "Import cancelled. Nothing was changed."
+            } catch {
+                message = "Import failed: \(importFailureReason(error))"
+            }
+        }
+    }
+
+    func cancelImport() { copying?.cancel() }
+
+    private func report(_ value: Double) {
+        if let progress { self.progress = max(progress, value) }
+    }
+
+    nonisolated private static func stageDeltarune(from folder: URL,
+                                                   progress: @Sendable (Double) -> Void) throws -> (URL, [Int]) {
+        let scoped = folder.startAccessingSecurityScopedResource()
+        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+
+        return try coordinatedRead(folder) { folder in
+            let fm = FileManager.default
+            let plan = try DeltaruneTree.plan(picked: folder)
+            let total = max(1, plan.bytes)
+            let target = Game.deltarune.importedFolder
+            let staged = try makeStagingFolder(for: target)
+            do {
+                let space = try? target.deletingLastPathComponent()
+                    .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+                try DeltaruneTree.checkSpace(needed: plan.bytes,
+                                             available: space?.volumeAvailableCapacityForImportantUsage)
+                var done: Int64 = 0
+                for file in plan.files {
+                    try Task.checkCancellation()
+                    let destination = staged.appendingPathComponent(file.path)
+                    try fm.createDirectory(at: destination.deletingLastPathComponent(),
+                                           withIntermediateDirectories: true)
+                    try coordinatedRead(file.source) { try fm.copyItem(at: $0, to: destination) }
+                    done += file.size
+                    progress(Double(done) / Double(total))
+                }
+            } catch {
+                try? fm.removeItem(at: staged.deletingLastPathComponent())
+                throw error
+            }
+            return (staged, plan.chapters)
+        }
+    }
+
+    private func validate(_ dataWin: URL, as game: Game, chapter: Int? = nil) throws {
         GL.makeCurrent()
         var name = [CChar](repeating: 0, count: 128)
         let version = bs_probe(dataWin.path, &name, Int32(name.count))
         let gameName = name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
-        guard version != 0 else { throw ShellError("The data file is not a usable GameMaker data.win.") }
-        guard version == 16, gameName.uppercased() == "UNDERTALE" else {
-            throw ShellError("This is not Undertale 1.08 (found \"\(gameName)\", WAD \(version)).")
+        let part = chapter.map { "Chapter \($0): " } ?? ""
+        guard version != 0 else { throw ShellError(part + "The data file is not a usable GameMaker data.win.") }
+        guard game.accepts(wad: version, internalName: gameName) else {
+            let wanted = game == .undertale ? "Undertale 1.08" : "DELTARUNE"
+            throw ShellError(part + "This is not \(wanted) (found \"\(gameName)\", WAD \(version)).")
         }
     }
 

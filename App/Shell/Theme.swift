@@ -315,13 +315,14 @@ struct PixelButton: View {
     var boxed = true
     var selected = false
     var spoken: String? = nil
+    var height: CGFloat = 44
     let action: () -> Void
 
     @Environment(\.isEnabled) private var enabled
 
     // Explicit: the memberwise initializer would be private because of the property above.
     init(title: String, detail: String? = nil, icon: String? = nil, mark: String? = nil, boxed: Bool = true, selected: Bool = false,
-         spoken: String? = nil, action: @escaping () -> Void) {
+         spoken: String? = nil, height: CGFloat = 44, action: @escaping () -> Void) {
         self.title = title
         self.detail = detail
         self.icon = icon
@@ -329,6 +330,7 @@ struct PixelButton: View {
         self.boxed = boxed
         self.selected = selected
         self.spoken = spoken
+        self.height = height
         self.action = action
     }
 
@@ -355,7 +357,7 @@ struct PixelButton: View {
                 .foregroundStyle(colour)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .frame(minHeight: 44)
+                .frame(minHeight: height)
                 .overlay {
                     if boxed { Rectangle().strokeBorder(colour, lineWidth: 3) }
                 }
