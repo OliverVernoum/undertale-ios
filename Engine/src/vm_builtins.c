@@ -8852,6 +8852,9 @@ static RValue builtin_gamepad_set_axis_deadzone(VMContext* ctx, RValue* args, MA
     return RValue_makeUndefined();
 }
 
+// No-op: the app has no way yet to make a controller rumble
+STUB_RETURN_UNDEFINED(gamepad_set_vibration)
+
 static RValue builtin_gamepad_axis_count(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
     Runner* runner = ctx->runner;
     if (runner == NULL || runner->gamepads == NULL) return RValue_makeReal(0.0);
@@ -16368,6 +16371,32 @@ static RValue builtin_layer_set_visible(VMContext* ctx, RValue* args, MAYBE_UNUS
     return RValue_makeUndefined();
 }
 
+// ===[ Effect layers ]===
+// No-ops: the filters are GameMaker's own shaders and the engine draws no effect layers. Each logs once per caller.
+// They answer as if no layer had an effect and every filter were unknown: -1 is what layer_get_fx documents for that.
+STUB_RETURN_VALUE(fx_create, -1.0)
+STUB_RETURN_UNDEFINED(fx_get_name)
+STUB_RETURN_UNDEFINED(fx_get_parameter)
+STUB_RETURN_UNDEFINED(fx_set_parameter)
+STUB_RETURN_UNDEFINED(fx_set_parameters)
+STUB_RETURN_FALSE(fx_get_single_layer)
+STUB_RETURN_UNDEFINED(fx_set_single_layer)
+STUB_RETURN_VALUE(layer_get_fx, -1.0)
+STUB_RETURN_UNDEFINED(layer_set_fx)
+STUB_RETURN_UNDEFINED(layer_clear_fx)
+STUB_RETURN_UNDEFINED(layer_enable_fx)
+STUB_RETURN_FALSE(layer_fx_is_enabled)
+
+static RValue builtin_fx_get_parameter_names(VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    logStubbedFunction(ctx, "fx_get_parameter_names");
+    return RValue_makeArray(GMLArray_create(ctx->dataWin, 0));
+}
+
+static RValue builtin_fx_get_parameters(VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    logStubbedFunction(ctx, "fx_get_parameters");
+    return RValue_makeStructAndIncRef(Runner_createStruct(ctx->runner));
+}
+
 // layer_shader
 static RValue builtin_layer_shader(VMContext* ctx, RValue* args, MAYBE_UNUSED int32_t argCount) {
     Runner* runner = ctx->runner;
@@ -19609,6 +19638,19 @@ typedef struct {
     Instance* boundInstance;
 } JsonReviver;
 
+static void jsonResolveCallback(JsonReviver* reviver, RValue function, const char* caller) {
+    if (!resolveFunctionRef(reviver->ctx, function, &reviver->codeIndex, &reviver->builtin)) {
+        logWarn("[%s] Invalid function reference\n", caller);
+        reviver->codeIndex = -1;
+        reviver->builtin = nullptr;
+    }
+#if IS_WAD17_OR_HIGHER_ENABLED
+    else if (function.type == RVALUE_METHOD && function.method != nullptr && function.method->boundInstanceId >= 0) {
+        reviver->boundInstance = hmget(reviver->ctx->runner->instancesById, function.method->boundInstanceId);
+    }
+#endif
+}
+
 static RValue jsonReviverCall(JsonReviver* reviver, const char* key, RValue value) {
     assert(reviver->ctx->stack.top + 2 <= VM_STACK_SIZE);
     RValue* callArgs = &reviver->ctx->stack.slots[reviver->ctx->stack.top];
@@ -19698,22 +19740,111 @@ static RValue builtin_json_parse(VMContext* ctx, RValue* args, int32_t argCount)
     JsonReviver reviver = {0};
     reviver.ctx = ctx;
     reviver.codeIndex = -1;
-    if (argCount >= 2 && args[1].type != RVALUE_UNDEFINED) {
-        if (!resolveFunctionRef(ctx, args[1], &reviver.codeIndex, &reviver.builtin)) {
-            logWarn("[json_parse] Invalid reviver function reference\n");
-            reviver.codeIndex = -1;
-            reviver.builtin = nullptr;
-        }
-#if IS_WAD17_OR_HIGHER_ENABLED
-        else if (args[1].type == RVALUE_METHOD && args[1].method != nullptr && args[1].method->boundInstanceId >= 0) {
-            reviver.boundInstance = hmget(ctx->runner->instancesById, args[1].method->boundInstanceId);
-        }
-#endif
-    }
+    if (argCount >= 2 && args[1].type != RVALUE_UNDEFINED) jsonResolveCallback(&reviver, args[1], "json_parse");
 
     RValue result = jsonParseValue(&reviver, json, "");
     JsonReader_free(json);
     return result;
+}
+
+#define JSON_STRINGIFY_MAX_DEPTH 256
+
+static bool jsonIsMethod(RValue value) {
+#if IS_WAD17_OR_HIGHER_ENABLED
+    return value.type == RVALUE_METHOD;
+#else
+    return false;
+#endif
+}
+
+static void jsonStringifyValue(JsonReviver* filter, JsonWriter* writer, RValue value, const char* key, int32_t depth) {
+    VMContext* ctx = filter->ctx;
+    bool filtered = filter->codeIndex >= 0 || filter->builtin != nullptr;
+    // The filter sees a container before its members, and its answer is what gets written
+    if (filtered) value = jsonReviverCall(filter, key, value);
+
+    if (depth > JSON_STRINGIFY_MAX_DEPTH) {
+        logWarn("[json_stringify] More than %d levels, probably a struct that contains itself; the rest is null\n", JSON_STRINGIFY_MAX_DEPTH);
+        JsonWriter_null(writer);
+    } else if (value.type == RVALUE_ARRAY && value.array != nullptr) {
+        JsonWriter_beginArray(writer);
+        for (int32_t i = 0; i < GMLArray_length1D(value.array); i++) { // the filter may change the length
+            char indexKey[16];
+            snprintf(indexKey, sizeof(indexKey), "%d", i);
+            RValue* slot = GMLArray_slot(value.array, i);
+            jsonStringifyValue(filter, writer, slot != nullptr ? *slot : RValue_makeUndefined(), indexKey, depth + 1);
+        }
+        JsonWriter_endArray(writer);
+    } else if (value.type == RVALUE_STRUCT && value.structInst != nullptr) {
+        JsonWriter_beginObject(writer);
+        IntRValueHashMap* members = &value.structInst->selfVars;
+        for (uint32_t i = 0; i < members->capacity; i++) {
+            IntRValueEntry member = members->entries[i];
+            if (member.key == INT_RVALUE_HASHMAP_EMPTY_KEY || jsonIsMethod(member.value)) continue; // methods are left out
+            const char* name = VM_getVariableNameByVarId(ctx, member.key);
+            if (name == nullptr) continue;
+            JsonWriter_key(writer, name);
+            jsonStringifyValue(filter, writer, member.value, name, depth + 1);
+        }
+        JsonWriter_endObject(writer);
+    } else if (jsonIsMethod(value)) {
+        JsonWriter_null(writer);
+    } else {
+        jsonEncodeValue(writer, value, DataWin_isVersionAtLeast(ctx->dataWin, 2023, 2, 0, 0), ctx->dataWin);
+    }
+    if (filtered) RValue_free(&value);
+}
+
+static void jsonNewLine(StringBuilder* out, int32_t indent) {
+    StringBuilder_appendChar(out, '\n');
+    repeat(indent, i) StringBuilder_append(out, "  ");
+}
+
+// The layout in the GameMaker manual: two spaces per level, one member per line, no space after the colon.
+static char* jsonPrettify(const char* json) {
+    StringBuilder out = StringBuilder_create(256);
+    int32_t indent = 0;
+    bool inString = false;
+    for (const char* p = json; *p != '\0'; p++) {
+        char c = *p;
+        if (inString) {
+            StringBuilder_appendChar(&out, c);
+            if (c == '\\') StringBuilder_appendChar(&out, *++p); // the writer never ends on a backslash
+            else if (c == '"') inString = false;
+        } else if ((c == '{' && p[1] == '}') || (c == '[' && p[1] == ']')) {
+            StringBuilder_appendChar(&out, c);
+            StringBuilder_appendChar(&out, *++p);
+        } else if (c == '{' || c == '[') {
+            StringBuilder_appendChar(&out, c);
+            jsonNewLine(&out, ++indent);
+        } else if (c == '}' || c == ']') {
+            jsonNewLine(&out, --indent);
+            StringBuilder_appendChar(&out, c);
+        } else {
+            StringBuilder_appendChar(&out, c);
+            if (c == ',') jsonNewLine(&out, indent);
+            if (c == '"') inString = true;
+        }
+    }
+    char* result = StringBuilder_toString(&out);
+    StringBuilder_free(&out);
+    return result;
+}
+
+// json_stringify(value [, prettify [, filter(key, value)]])
+// Members come in the order of the struct's hash map, as in GameMaker itself not the order they were set in. An int64 beyond 2^53 is written as a plain number, not with GameMaker's "@i64@" marker, because json_parse here does not read that.
+static RValue builtin_json_stringify(VMContext* ctx, RValue* args, int32_t argCount) {
+    REQUIRE_ARGC_AT_LEAST("json_stringify", 1, RValue_makeUndefined());
+    JsonReviver filter = {0};
+    filter.ctx = ctx;
+    filter.codeIndex = -1;
+    if (argCount >= 3 && args[2].type != RVALUE_UNDEFINED) jsonResolveCallback(&filter, args[2], "json_stringify");
+
+    JsonWriter writer = JsonWriter_create();
+    jsonStringifyValue(&filter, &writer, args[0], "", 0);
+    char* result = argCount >= 2 && RValue_toBool(args[1]) ? jsonPrettify(JsonWriter_getOutput(&writer)) : JsonWriter_copyOutput(&writer);
+    JsonWriter_free(&writer);
+    return RValue_makeOwnedString(result);
 }
 
 static RValue builtin_json_decode(VMContext* ctx, RValue* args, int32_t argCount) {
@@ -20451,6 +20582,73 @@ static RValue builtin_texturegroup_get_textures(MAYBE_UNUSED VMContext* ctx, MAY
     return RValue_makeArray(out);
 }
 
+static bool textureGroupHasPage(const TextureGroup* group, int32_t page) {
+    for (uint32_t i = 0; i < group->texturePageCount; i++) if ((int32_t) group->texturePages[i] == page) return true;
+    return false;
+}
+
+static TextureGroup* textureGroupArg(VMContext* ctx, RValue* args, int32_t argCount) {
+    if (argCount < 1 || args[0].type != RVALUE_STRING || args[0].string == nullptr) return nullptr;
+    Tgin* tgin = &ctx->dataWin->tgin;
+    repeat(tgin->count, i) {
+        TextureGroup* group = &tgin->textureGroups[i];
+        if (group->present && group->name != nullptr && strcmp(group->name, args[0].string) == 0) return group;
+    }
+    return nullptr;
+}
+
+// texturegroup_load(name [, prefetch]): 0, or -1 for an unknown group.
+// The renderer loads every page when it is first drawn and texturegroup_get_status always says "fetched", so there is nothing to load here.
+static RValue builtin_texturegroup_load(VMContext* ctx, RValue* args, int32_t argCount) {
+    return RValue_makeReal(textureGroupArg(ctx, args, argCount) != nullptr ? 0 : -1);
+}
+
+// texturegroup_unload(name): no-op, the pages stay in memory. The renderer has no call to drop a page.
+static RValue builtin_texturegroup_unload(VMContext* ctx, RValue* args, int32_t argCount) {
+    logStubbedFunction(ctx, "texturegroup_unload");
+    return RValue_makeReal(textureGroupArg(ctx, args, argCount) != nullptr ? 0 : -1);
+}
+
+// No-op: pages always load when they are drawn, which is GameMaker's default ("implicit") mode
+STUB_RETURN_UNDEFINED(texturegroup_set_mode)
+
+// texture_is_ready(texture): a page that is not in memory yet loads as soon as it is drawn
+static RValue builtin_texture_is_ready(MAYBE_UNUSED VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    return RValue_makeBool(true);
+}
+
+static RValue builtin_texturegroup_get_names(VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
+    GMLArray* out = GMLArray_create(ctx->dataWin, 0);
+    repeat(ctx->dataWin->tgin.count, i) {
+        TextureGroup* group = &ctx->dataWin->tgin.textureGroups[i];
+        if (group->present && group->name != nullptr) GMLArray_add(out, RValue_makeString(group->name));
+    }
+    return RValue_makeArray(out);
+}
+
+typedef enum { TEXTURE_GROUP_SPRITES, TEXTURE_GROUP_FONTS, TEXTURE_GROUP_TILESETS } TextureGroupContent;
+
+// The assets of a texture group: those whose first picture lies on one of its pages. An empty array for an unknown group.
+static RValue textureGroupAssets(VMContext* ctx, RValue* args, int32_t argCount, TextureGroupContent content) {
+    DataWin* dw = ctx->dataWin;
+    GMLArray* out = GMLArray_create(dw, 0);
+    TextureGroup* group = textureGroupArg(ctx, args, argCount);
+    uint32_t count = group == nullptr ? 0 : content == TEXTURE_GROUP_SPRITES ? dw->sprt.count : content == TEXTURE_GROUP_FONTS ? dw->font.count : dw->bgnd.count;
+    repeat(count, i) {
+        int32_t tpag = -1;
+        if (content == TEXTURE_GROUP_FONTS) tpag = dw->font.fonts[i].tpagIndex;
+        else if (content == TEXTURE_GROUP_TILESETS) tpag = dw->bgnd.backgrounds[i].tpagIndex;
+        else if (dw->sprt.sprites[i].textureCount > 0 && dw->sprt.sprites[i].tpagIndices != nullptr) tpag = dw->sprt.sprites[i].tpagIndices[0];
+        if (tpag >= 0 && (uint32_t) tpag < dw->tpag.count && textureGroupHasPage(group, dw->tpag.items[tpag].texturePageId))
+            GMLArray_add(out, RValue_makeInt32((int32_t) i));
+    }
+    return RValue_makeArray(out);
+}
+
+static RValue builtin_texturegroup_get_sprites(VMContext* ctx, RValue* args, int32_t argCount) { return textureGroupAssets(ctx, args, argCount, TEXTURE_GROUP_SPRITES); }
+static RValue builtin_texturegroup_get_fonts(VMContext* ctx, RValue* args, int32_t argCount) { return textureGroupAssets(ctx, args, argCount, TEXTURE_GROUP_FONTS); }
+static RValue builtin_texturegroup_get_tilesets(VMContext* ctx, RValue* args, int32_t argCount) { return textureGroupAssets(ctx, args, argCount, TEXTURE_GROUP_TILESETS); }
+
 static RValue builtin_texture_set_stage(VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
     int32_t TextureSlot = (int32_t) RValue_toReal(args[0]);
     int32_t texID = (int32_t) RValue_toInt32(args[1]);
@@ -20507,6 +20705,16 @@ static RValue builtin_shader_set_uniform_f_array(VMContext* ctx, MAYBE_UNUSED RV
     }
 
     free(values);
+    return RValue_makeUndefined();
+}
+
+// shader_set_uniform_matrix(handle): the current world matrix, as matrix_get(matrix_world) gives it
+static RValue builtin_shader_set_uniform_matrix(VMContext* ctx, RValue* args, int32_t argCount) {
+    REQUIRE_ARGC_AT_LEAST("shader_set_uniform_matrix", 1, RValue_makeUndefined());
+    Renderer* renderer = ctx->runner->renderer;
+    if (renderer->vtable->shaderSetUniformFArray != nullptr) {
+        renderer->vtable->shaderSetUniformFArray(renderer, RValue_toInt32(args[0]), renderer->gmlMatrices[MATRIX_WORLD].m, 16);
+    }
     return RValue_makeUndefined();
 }
 
@@ -23410,7 +23618,7 @@ static bool videoAudioStart(Runner* runner, const char* url) {
     if (videoDecoder == nullptr || videoDecoder->vtable->extractAudio == nullptr) return false;
     if (!videoDecoder->vtable->extractAudio(videoDecoder, runner, url)) return false;
     AudioSystem* audio = runner->audioSystem;
-    const char* wavPath = "butterscotch_video_extract.wav";
+    const char* wavPath = videoDecoder->audioPath != nullptr ? videoDecoder->audioPath : "butterscotch_video_extract.wav";
     int32_t streamIndex = audio->vtable->createStream(audio, wavPath);
     if (streamIndex < 0) return false;
     videoAudioStreamIndex = streamIndex;
@@ -23453,6 +23661,11 @@ static void videoAudioReplay(Runner* runner) {
     }
 }
 
+static void videoFreeSurface(Runner* runner) {
+    if (videoSurfId != 0 && runner->renderer != nullptr) runner->renderer->vtable->surfaceFree(runner->renderer, videoSurfId);
+    videoSurfId = 0;
+}
+
 static void video_cleanup(Runner* runner) {
     if (videoDecoder != nullptr) {
         videoDecoder->vtable->close(videoDecoder);
@@ -23462,11 +23675,15 @@ static void video_cleanup(Runner* runner) {
         videoDecoder = nullptr;
     }
     videoAudioDiscard(runner);
-    videoSurfId = 0;
+    videoFreeSurface(runner);
     video_w = 0;
     video_h = 0;
     videoRunnin = false;
     pendingVideoEventCount = 0;
+}
+
+void Video_close(Runner* runner) {
+    video_cleanup(runner);
 }
 
 static void video_process(Runner* runner) {
@@ -23519,9 +23736,11 @@ static RValue builtin_video_open(VMContext* ctx, RValue* args, MAYBE_UNUSED int3
         videoEnqueueAsyncEvent("video_end");
         return RValue_makeUndefined();
     }
-    videoSurfId = 0;
+    videoAudioDiscard(runner);
+    videoFreeSurface(runner);
     video_w = 0;
     video_h = 0;
+    videoRunnin = false;
     printf("%s\n", url);
     if (!videoDecoder->vtable->open(videoDecoder, url)) {
         fprintf(stderr, "Unable to open video: %s\n", url);
@@ -23594,6 +23813,24 @@ static RValue builtin_video_resume(VMContext* ctx, RValue* args, MAYBE_UNUSED in
             ctx->runner->audioSystem->vtable->resumeSound(ctx->runner->audioSystem, videoAudioInstanceId);
         }
     }
+    return RValue_makeUndefined();
+}
+
+// video_seek_to(milliseconds)
+static RValue builtin_video_seek_to(VMContext* ctx, RValue* args, int32_t argCount) {
+    REQUIRE_ARGC_AT_LEAST("video_seek_to", 1, RValue_makeUndefined());
+    if (videoDecoder == nullptr || !videoRunnin) return RValue_makeUndefined();
+    if (videoDecoder->vtable->seek == nullptr) {
+        logStubbedFunction(ctx, "video_seek_to");
+        return RValue_makeUndefined();
+    }
+    double seconds = RValue_toReal(args[0]) / 1000.0;
+    double duration = videoDecoder->vtable->duration(videoDecoder);
+    if (duration > 0 && seconds > duration) seconds = duration;
+    if (!(seconds > 0)) seconds = 0; // also NaN
+    videoDecoder->vtable->seek(videoDecoder, seconds);
+    AudioSystem* audio = ctx->runner->audioSystem;
+    if (videoAudioInstanceId >= SOUND_INSTANCE_ID_BASE && audio != nullptr) audio->vtable->setTrackPosition(audio, videoAudioInstanceId, (float) seconds);
     return RValue_makeUndefined();
 }
 
@@ -25250,6 +25487,7 @@ void VMBuiltins_registerAll(VMContext* ctx) {
     VM_registerBuiltin(ctx, "gamepad_set_button_threshold", builtin_gamepad_set_button_threshold);
     VM_registerBuiltin(ctx, "gamepad_get_axis_deadzone", builtin_gamepad_get_axis_deadzone);
     VM_registerBuiltin(ctx, "gamepad_set_axis_deadzone", builtin_gamepad_set_axis_deadzone);
+    VM_registerBuiltin(ctx, "gamepad_set_vibration", builtin_gamepad_set_vibration);
     VM_registerBuiltin(ctx, "gamepad_axis_count", builtin_gamepad_axis_count);
     VM_registerBuiltin(ctx, "gamepad_button_count", builtin_gamepad_button_count);
     VM_registerBuiltin(ctx, "gamepad_hat_count", builtin_gamepad_hat_count);
@@ -25705,6 +25943,20 @@ void VMBuiltins_registerAll(VMContext* ctx) {
     VM_registerBuiltin(ctx, "layer_depth", builtin_layer_depth);
     VM_registerBuiltin(ctx, "layer_get_visible", builtin_layer_get_visible);
     VM_registerBuiltin(ctx, "layer_set_visible", builtin_layer_set_visible);
+    VM_registerBuiltin(ctx, "fx_create", builtin_fx_create);
+    VM_registerBuiltin(ctx, "fx_get_name", builtin_fx_get_name);
+    VM_registerBuiltin(ctx, "fx_get_parameter", builtin_fx_get_parameter);
+    VM_registerBuiltin(ctx, "fx_get_parameter_names", builtin_fx_get_parameter_names);
+    VM_registerBuiltin(ctx, "fx_get_parameters", builtin_fx_get_parameters);
+    VM_registerBuiltin(ctx, "fx_get_single_layer", builtin_fx_get_single_layer);
+    VM_registerBuiltin(ctx, "fx_set_parameter", builtin_fx_set_parameter);
+    VM_registerBuiltin(ctx, "fx_set_parameters", builtin_fx_set_parameters);
+    VM_registerBuiltin(ctx, "fx_set_single_layer", builtin_fx_set_single_layer);
+    VM_registerBuiltin(ctx, "layer_set_fx", builtin_layer_set_fx);
+    VM_registerBuiltin(ctx, "layer_get_fx", builtin_layer_get_fx);
+    VM_registerBuiltin(ctx, "layer_clear_fx", builtin_layer_clear_fx);
+    VM_registerBuiltin(ctx, "layer_enable_fx", builtin_layer_enable_fx);
+    VM_registerBuiltin(ctx, "layer_fx_is_enabled", builtin_layer_fx_is_enabled);
     VM_registerBuiltin(ctx, "layer_shader", builtin_layer_shader);
     VM_registerBuiltin(ctx, "layer_get_shader", builtin_layer_get_shader);
     VM_registerBuiltin(ctx, "layer_get_x", builtin_layer_get_x);
@@ -26077,6 +26329,7 @@ void VMBuiltins_registerAll(VMContext* ctx) {
     VM_registerBuiltin(ctx, "json_decode", builtin_json_decode);
     VM_registerBuiltin(ctx, "json_parse", builtin_json_parse);
     VM_registerBuiltin(ctx, "json_encode", builtin_json_encode);
+    VM_registerBuiltin(ctx, "json_stringify", builtin_json_stringify);
     VM_registerBuiltin(ctx, "font_add_sprite", builtin_font_add_sprite);
     VM_registerBuiltin(ctx, "font_add_sprite_ext", builtin_font_add_sprite_ext);
     VM_registerBuiltin(ctx, "font_exists", builtin_font_exists);
@@ -26148,6 +26401,8 @@ void VMBuiltins_registerAll(VMContext* ctx) {
     VM_registerBuiltin(ctx, "shader_get_sampler_index", builtin_shader_get_sampler_index);
     VM_registerBuiltin(ctx, "shader_set_uniform_f", builtin_shader_set_uniformF);
     VM_registerBuiltin(ctx, "shader_set_uniform_f_array", builtin_shader_set_uniform_f_array);
+    VM_registerBuiltin(ctx, "shader_set_uniform_matrix", builtin_shader_set_uniform_matrix);
+    VM_registerBuiltin(ctx, "shader_set_uniform_matrix_array", builtin_shader_set_uniform_f_array); // the renderer goes by the uniform's own type
     VM_registerBuiltin(ctx, "shader_set_uniform_i", builtin_shader_set_uniformI);
     VM_registerBuiltin(ctx, "sprite_get_uvs", builtin_sprite_get_uvs);
     VM_registerBuiltin(ctx, "sprite_get_texture", builtin_sprite_get_texture);
@@ -26159,6 +26414,14 @@ void VMBuiltins_registerAll(VMContext* ctx) {
     VM_registerBuiltin(ctx, "texture_get_uvs", builtin_texture_get_uvs);
     VM_registerBuiltin(ctx, "texturegroup_get_status", builtin_texturegroup_get_status);
     VM_registerBuiltin(ctx, "texturegroup_get_textures", builtin_texturegroup_get_textures);
+    VM_registerBuiltin(ctx, "texturegroup_load", builtin_texturegroup_load);
+    VM_registerBuiltin(ctx, "texturegroup_unload", builtin_texturegroup_unload);
+    VM_registerBuiltin(ctx, "texturegroup_set_mode", builtin_texturegroup_set_mode);
+    VM_registerBuiltin(ctx, "texturegroup_get_names", builtin_texturegroup_get_names);
+    VM_registerBuiltin(ctx, "texturegroup_get_sprites", builtin_texturegroup_get_sprites);
+    VM_registerBuiltin(ctx, "texturegroup_get_fonts", builtin_texturegroup_get_fonts);
+    VM_registerBuiltin(ctx, "texturegroup_get_tilesets", builtin_texturegroup_get_tilesets);
+    VM_registerBuiltin(ctx, "texture_is_ready", builtin_texture_is_ready);
     VM_registerBuiltin(ctx, "texture_set_stage", builtin_texture_set_stage);
     VM_registerBuiltin(ctx, "sprite_get_info", builtin_sprite_get_info);
     VM_registerBuiltin(ctx, "video_open", builtin_video_open);
@@ -26167,6 +26430,7 @@ void VMBuiltins_registerAll(VMContext* ctx) {
     VM_registerBuiltin(ctx, "video_draw", builtin_video_draw);
     VM_registerBuiltin(ctx, "video_pause", builtin_video_pause);
     VM_registerBuiltin(ctx, "video_resume", builtin_video_resume);
+    VM_registerBuiltin(ctx, "video_seek_to", builtin_video_seek_to);
     VM_registerBuiltin(ctx, "video_enable_loop", builtin_video_enable_loop);
     VM_registerBuiltin(ctx, "video_set_volume", builtin_video_set_volume);
     VM_registerBuiltin(ctx, "video_get_format", builtin_video_get_format);
