@@ -260,7 +260,8 @@ static const Entry ENTRIES[] = {
     { { "Scarecrow x3", 5, REGULAR }, 233, "KSR", "room_dw_fcastle_ultradash" },
     { { "Floradinn x3", 5, REGULAR }, 214, "KSR", "room_dw_fcastle_ultradash" },
     { { "Floradinn", 5, REGULAR }, 230, "KSR", "room_dw_post_fountain_close" },
-    { { "Flowery", 5, MAIN }, 225, "KSR", "room_dw_fcastle_flowery", .set = "-obj_battleback" },
+    { { "Flowery", 5, MAIN }, 225, "KSR", "room_dw_fcastle_flowery", .x = 1622, .y = 160,
+        .set = "+obj_flowery_battle_transition obj_flowery_battle_transition.con=3 -obj_battleback" },
 };
 #define ENTRY_COUNT ((int32_t) (sizeof(ENTRIES) / sizeof(*ENTRIES)))
 
