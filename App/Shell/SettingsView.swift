@@ -23,7 +23,7 @@ enum AppSettings {
 }
 
 struct SettingsView: View {
-    enum Page: Equatable { case main, extras, mods, controls }
+    enum Page: Equatable { case main, extras, mods, controls, about }
 
     let done: () -> Void
     private let game: Game
@@ -60,6 +60,7 @@ struct SettingsView: View {
         case .extras: ExtrasView(back: back)
         case .mods: ModsView(back: back)
         case .controls: ControlsSettingsView(back: back)
+        case .about: AboutView(back: back)
         }
     }
 
@@ -89,6 +90,7 @@ struct SettingsView: View {
                 PixelToggle(title: "Integer scaling", isOn: $integerScale)
             }
             if game == .undertale { gameBox }
+            PixelButton(title: "About and licences") { page = .about }
         }
         .onAppear { controls = ControlsSettings.load() } // the Controls page may have changed it
         .pixelDialog(isPresented: $confirmingRemoval, message: "Delete the imported game and its mods? Saves are kept.",

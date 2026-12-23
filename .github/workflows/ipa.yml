@@ -15,11 +15,15 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the check below reads the whole history
       - name: Build
         run: |
           set -o pipefail
           xcodebuild -version
           bash tools/build_ipa.sh 2>&1 | tee build.log | grep -E 'error:|warning: .*(App|ios)/|BUILD|\.ipa' || { tail -60 build.log; exit 1; }
+      - name: No game or mod files in the app or the repository
+        run: python3 tools/check_public.py Undertale.ipa
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -69,7 +73,7 @@ jobs:
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
             perl -e 'alarm 60; exec @ARGV' xcrun simctl launch --console-pty "$device" "$id" -videotest YES | tee out/video.log || true
-            for screen in home extras settings controls controls-settings dojo mods pause chooser deltarune-home deltarune-dojo; do shot $screen -screen $screen; done
+            for screen in home extras settings controls controls-settings dojo mods about pause chooser deltarune-home deltarune-dojo; do shot $screen -screen $screen; done
             shot normal -screen controls -normalRules YES
             shot off -screen controls -look 8
             shot hotland -screen controls -look 4

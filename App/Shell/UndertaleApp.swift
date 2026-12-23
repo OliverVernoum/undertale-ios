@@ -61,7 +61,7 @@ final class AppModel: ObservableObject {
 
 #if DEBUG
 extension AppModel {
-    /// `-screen home|chooser|deltarune-home|deltarune-dojo|extras|settings|controls|controls-settings|dojo|mods|pause` opens that screen without a game.
+    /// `-screen home|chooser|deltarune-home|deltarune-dojo|extras|settings|controls|controls-settings|dojo|mods|about|pause` opens that screen without a game.
     func applyLaunchScreen() {
         // Always written, so one screenshot's style does not carry over to the next.
         if UserDefaults.standard.string(forKey: "screen") != nil {
@@ -80,6 +80,7 @@ extension AppModel {
         case "extras": screen = .page(.extras)
         case "settings": screen = .page(.main)
         case "mods": screen = .page(.mods)
+        case "about": screen = .page(.about)
         case "controls-settings": screen = .page(.controls)
         case "controls": screen = .preview(pause: false)
         case "pause": screen = .preview(pause: true)
