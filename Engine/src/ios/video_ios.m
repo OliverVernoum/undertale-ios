@@ -6,6 +6,8 @@
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
+#include <math.h>
+#include <unistd.h>
 #include "video_ios.h"
 #include "video.h"
 #include "video_player.h"

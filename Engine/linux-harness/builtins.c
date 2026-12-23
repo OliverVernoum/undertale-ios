@@ -1,6 +1,8 @@
 // Checks the built-ins that DELTARUNE may need and the video playback around a made-up decoder.
 //   make OUT=/tmp/x SAN=1 /tmp/x/builtins && /tmp/x/builtins data.win saves/ out/
 // data.win is any game the engine starts: the functions are called directly, not from its code.
+//   builtins parse data.win            what the engine's parser reads, for tools/test_inspect_game.py
+//   builtins missing data.win saves/   the functions the engine does not find, likewise
 #include "bs_bridge.h"
 
 #undef NDEBUG
@@ -421,10 +423,29 @@ static void videoTests(const char* shots) {
     puts("video functions: passed");
 }
 
+static int parse(const char* path) {
+    DataWin* dw = DataWin_parse(path, (DataWinParserOptions) { .parseGen8 = true, .parseExtn = true, .parseAgrp = true, .parseShdr = true, .parseTgin = true, .parseCode = true,
+        .parseScpt = true, .parseFunc = true, .parseStrg = true, .parseTxtr = true, .loadType = DATAWINLOADTYPE_LOAD_IN_MEMORY_AHEAD_OF_TIME });
+    DetectedFormat v = dw->detectedFormat;
+    printf("game|%s|%s|%d|%u.%u.%u.%u|%u|%u\n", dw->gen8.name, dw->gen8.displayName, dw->gen8.wadVersion, v.major, v.minor, v.release, v.build, dw->gen8.defaultWindowWidth, dw->gen8.defaultWindowHeight);
+    repeat(dw->extn.count, i) repeat(dw->extn.extensions[i].fileCount, j) repeat(dw->extn.extensions[i].files[j].functionCount, k)
+        printf("extension|%s|%s|%s|%s\n", dw->extn.extensions[i].name, dw->extn.extensions[i].files[j].filename, dw->extn.extensions[i].files[j].functions[k].name, dw->extn.extensions[i].files[j].functions[k].extName);
+    repeat(dw->agrp.count, i) printf("group|%s\n", dw->agrp.audioGroups[i].name);
+    repeat(dw->shdr.count, i) if (dw->shdr.shaders[i].present) printf("shader|%s|%zu|%zu|%u\n", dw->shdr.shaders[i].name, strlen(dw->shdr.shaders[i].glslES_Vertex), strlen(dw->shdr.shaders[i].glslES_Fragment), dw->shdr.shaders[i].vertexAttributeCount);
+    repeat(dw->tgin.count, i) printf("textures|%s|%u\n", dw->tgin.textureGroups[i].name, dw->tgin.textureGroups[i].texturePageCount);
+    repeat(dw->txtr.count, i) printf("page|%.4s|%s\n", dw->txtr.textures[i].blobSize ? (const char*) dw->txtr.textures[i].blobData : "none", dw->txtr.textures[i].externalPath ? dw->txtr.textures[i].externalPath : "");
+    repeat(dw->func.functionCount, i) printf("function|%s|%u\n", dw->func.functions[i].name, dw->func.functions[i].occurrences);
+    DataWin_free(dw);
+    return 0;
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
+    if (argc == 3 && strcmp(argv[1], "parse") == 0) return parse(argv[2]);
+    bool missing = argc == 4 && strcmp(argv[1], "missing") == 0;
     assert(argc == 4);
-    playerTests();
+    if (missing) { argv++; argv[3] = argv[2]; }
+    else playerTests();
     snprintf(gWav, sizeof(gWav), "%s/bs_test.wav", argv[3]);
 
     EGLDisplay display = eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, NULL);
@@ -443,6 +464,15 @@ int main(int argc, char** argv) {
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
 
     assert(bs_start(argv[1], argv[2], fbo));
+    if (missing) {
+        bs_begin_frame(); bs_step_and_draw(640, 480, 1.0f / 30);
+        repeat(gGame->dataWin->func.functionCount, i) {
+            FuncCallCache* found = &gGame->vmContext->funcCallCache[i];
+            if (!found->builtin && found->scriptCodeIndex < 0 && gGame->dataWin->func.functions[i].occurrences) printf("missing|%s|%u\n", gGame->dataWin->func.functions[i].name, gGame->dataWin->func.functions[i].occurrences);
+        }
+        bs_stop();
+        return 0;
+    }
     for (int i = 0; i < 5; i++) { bs_begin_frame(); bs_step_and_draw(640, 480, 1.0f / 30); }
     gFrame.self = gFrame.other = gGame->vmContext->globalScopeInstance;
     jsonTests();
