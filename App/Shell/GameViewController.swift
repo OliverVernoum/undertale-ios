@@ -181,8 +181,10 @@ final class GameViewController: UIViewController {
             let layout = TouchLayout.defaults(bounds: view.bounds.size, safe: safe, isPad: isPad, size: CGFloat(settings.size),
                                               picture: gameView.frame, handheld: true)
             let spot = TouchLayout.pause(menu: layout.menu, in: safe)
-            pauseButton.frame = CGRect(x: spot.center.x - spot.diameter / 2, y: spot.center.y - spot.diameter / 2,
-                                       width: spot.diameter, height: spot.diameter)
+            let circle = CGRect(x: spot.center.x - spot.diameter / 2, y: spot.center.y - spot.diameter / 2,
+                                width: spot.diameter, height: spot.diameter)
+            // As large as the C button beside it is drawn.
+            pauseButton.frame = Art.image(Art.button("pause", pressed: false)).map { Art.sharp($0, in: circle) } ?? circle
         } else {
             pauseButton.alpha = CGFloat(max(0.4, settings.opacity)) // the art is opaque
             pauseButton.frame = CGRect(x: portrait ? safe.maxX - size - 4 : safe.minX + 2,
