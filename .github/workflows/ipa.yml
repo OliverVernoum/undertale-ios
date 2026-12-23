@@ -66,6 +66,7 @@ jobs:
               sleep 6
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
+            perl -e 'alarm 60; exec @ARGV' xcrun simctl launch --console-pty "$device" "$id" -videotest YES | tee out/video.log || true
             for screen in home extras settings controls controls-settings dojo mods pause chooser deltarune-home; do shot $screen -screen $screen; done
             shot normal -screen controls -normalRules YES
             shot off -screen controls -look 8
