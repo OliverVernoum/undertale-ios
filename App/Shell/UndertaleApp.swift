@@ -26,6 +26,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var game = Game.undertale
     @Published var showSettings = false
     var editAfterSettings = false
+    /// How a DELTARUNE rush went.
+    @Published var dojoResult: String?
     let library = GameLibrary.shared
 
     /// Where leaving a game or a sub-screen goes.
@@ -59,7 +61,7 @@ final class AppModel: ObservableObject {
 
 #if DEBUG
 extension AppModel {
-    /// `-screen home|chooser|deltarune-home|extras|settings|controls|controls-settings|dojo|mods|pause` opens that screen without a game.
+    /// `-screen home|chooser|deltarune-home|deltarune-dojo|extras|settings|controls|controls-settings|dojo|mods|pause` opens that screen without a game.
     func applyLaunchScreen() {
         // Always written, so one screenshot's style does not carry over to the next.
         if UserDefaults.standard.string(forKey: "screen") != nil {
@@ -81,6 +83,10 @@ extension AppModel {
         case "controls-settings": screen = .page(.controls)
         case "controls": screen = .preview(pause: false)
         case "pause": screen = .preview(pause: true)
+        case "deltarune-dojo":
+            UserDefaults.standard.set(true, forKey: "deltarune.dojo.spoilersAccepted")
+            game = .deltarune
+            screen = .dojo
         case "dojo":
             UserDefaults.standard.set(true, forKey: "dojo.spoilersAccepted")
             screen = .dojo
@@ -104,7 +110,12 @@ struct RootView: View {
             case .deltaruneHome:
                 DeltaruneHomeView(model: model, library: library)
             case .dojo:
-                DojoView(start: { model.screen = .dojoBattle($0) }, close: { model.screen = .home })
+                if model.game == .deltarune {
+                    DeltaruneDojoView(result: $model.dojoResult, start: { model.screen = .dojoBattle($0) },
+                                      close: { model.screen = .deltaruneHome })
+                } else {
+                    DojoView(start: { model.screen = .dojoBattle($0) }, close: { model.screen = .home })
+                }
             case .playing:
                 game()
             case .editingLayout:
@@ -154,6 +165,11 @@ struct RootView: View {
                       preview: GameViewController.Preview? = nil) -> some View {
         GameScreen(game: model.game, editOnly: editOnly, dojo: dojo, preview: preview) { errorMessage in
             // A finished or quit practice battle goes back to the list.
+            if let dojo, !dojo.rush.isEmpty, errorMessage == nil {
+                let won = Int(bs_dr_dojo_won()), all = dojo.rush.count
+                model.dojoResult = won == all ? "You won\(all == 1 ? "" : " all \(all) fights")!"
+                    : all == 1 ? nil : "You won \(won) of \(all) fights."
+            }
             model.screen = dojo != nil && errorMessage == nil ? .dojo : model.homeScreen
             library.message = errorMessage
         }

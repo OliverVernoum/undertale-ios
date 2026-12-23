@@ -473,7 +473,10 @@ final class GameViewController: UIViewController {
                 // Never the saves folder: a practice battle gets an empty one of its own.
                 let folder = try DojoScratch.make()
                 scratch = folder
-                started = dojo.battle == DojoRun.mewMew
+                started = game == .deltarune
+                    ? bs_dr_dojo_start(GameLibrary.dataWin(for: game).path, folder.path, gameView.framebuffer,
+                                       dojo.rush, Int32(dojo.rush.count), dojo.heal)
+                    : dojo.battle == DojoRun.mewMew
                     ? bs_mewmew_start(GameLibrary.dataWin.path, folder.path, gameView.framebuffer, dojo.level)
                     : bs_dojo_start(GameLibrary.dataWin.path, folder.path, gameView.framebuffer,
                                     dojo.battle, dojo.level)

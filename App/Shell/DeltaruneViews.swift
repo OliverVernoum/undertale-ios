@@ -33,6 +33,10 @@ struct DeltaruneHomeView: View {
                     Text("This needs your own copy of DELTARUNE. Copy the whole Windows game folder to Files, then import it here.")
                         .font(Theme.font(.body))
                 }
+                if library.has(.deltarune) {
+                    PixelButton(title: "Battle Dojo", icon: "icon_dojo") { model.screen = .dojo }
+                        .disabled(library.isImporting)
+                }
                 PixelButton(title: "Settings", icon: "icon_settings") { model.showSettings = true }
                     .disabled(library.isImporting)
                 PixelButton(title: "Saves", icon: "icon_saves") { showSaves = true }
