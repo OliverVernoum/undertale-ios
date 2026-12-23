@@ -15,7 +15,7 @@
 //   FUN=1...100 (the fun value)
 //   COLOURS_AT=frame (switches the colours over at that frame)
 //   DRDOJO=index,first-last,... or all (DELTARUNE battles; saves/ is their scratch folder)  HEAL=1
-//     BOT=1 mashes Z and keeps the party alive, BOT=2 also moves about the menus (ACT)  WEAK=frames sets the enemies to 1 HP so many frames into each battle  LOSE=index lets the party fall there
+//     BOT=1 mashes Z and keeps the party alive, BOT=2 also moves about the menus (ACT)  WEAK=frames sets the enemies to 1 HP every so many frames  LOSE=index lets the party fall there
 //     LIMIT=frames gives up on a longer battle
 //     DRSHOTS=frame,... pictures so many frames into each battle, named after its index
 //   harness drdojo         lists them
@@ -265,7 +265,7 @@ static void drBefore(int frame) { // between bs_begin_frame and the step
     int loseAt = getenv("LOSE") ? atoi(getenv("LOSE")) : -1;
     bool lose = bs_dr_dojo_won() < gDrCount && gDrList[bs_dr_dojo_won()] == loseAt;
     for (int i = 1; i <= 4; i++) if (gDrSince > 30) drSetGlobal("hp", i, lose ? 1 : drGlobal("maxhp", i));
-    if (getenv("WEAK") && gDrSince >= atoi(getenv("WEAK"))) for (int i = 0; i < 3; i++) if (drGlobal("monsterhp", i) > 1) drSetGlobal("monsterhp", i, 1);
+    if (getenv("WEAK") && gDrSince > 0 && gDrSince % atoi(getenv("WEAK")) == 0) for (int i = 0; i < 3; i++) if (drGlobal("monsterhp", i) > 1) drSetGlobal("monsterhp", i, 1);
 }
 
 static void drAfter(int frame, const char* dir, GLuint fbo, int w, int h) {
