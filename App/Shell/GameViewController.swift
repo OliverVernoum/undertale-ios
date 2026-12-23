@@ -424,7 +424,7 @@ final class GameViewController: UIViewController {
             InputHub.shared.flush()
             let result = bs_step_and_draw(gameView.pixelWidth, gameView.pixelHeight, Float(step))
             if result == BS_FRAME_EXIT {
-                leave(error: nil)
+                leave(error: Self.engineError) // nil after an ordinary exit
                 return
             }
             present = result == BS_FRAME_PRESENT
@@ -442,6 +442,18 @@ final class GameViewController: UIViewController {
         }
     }
 
+    private static var engineError: String? {
+        let text = String(cString: bs_last_error())
+        return text.isEmpty ? nil : text
+    }
+
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        guard running, bs_is_running() else { return } // no GL work in the background
+        GL.makeCurrent()
+        bs_memory_warning()
+    }
+
     private func startEngine() {
         // Wait for a sized framebuffer and give "Loading…" a chance to appear.
         guard gameView.pixelWidth > 0 else { return }
@@ -451,6 +463,10 @@ final class GameViewController: UIViewController {
         }
         applyExtras()
         AppSettings.applyVolumes()
+        // DELTARUNE is many times larger. Undertale's extras draw into its pages, so they stay loaded.
+        let large = game == .deltarune
+        bs_set_mapped_loading(large)
+        bs_set_texture_budget(large ? ProcessInfo.processInfo.physicalMemory / 8 : 0)
         let started: Bool
         do {
             if let dojo {
@@ -470,7 +486,7 @@ final class GameViewController: UIViewController {
             return
         }
         guard started else {
-            leave(error: "The game could not be started. Try re-importing the game folder.")
+            leave(error: Self.engineError ?? "The game could not be started. Try re-importing the game folder.")
             return
         }
         // Again: the master volume only reaches an audio device that exists.
