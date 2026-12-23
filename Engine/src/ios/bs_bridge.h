@@ -144,6 +144,28 @@ void bs_set_texture_budget(uint64_t bytes);
 // It makes GL calls, so not while the app is in the background.
 void bs_memory_warning(void);
 
+// ===[ v5: DELTARUNE battle dojo ]===
+
+typedef enum { BS_DR_MAIN = 0, BS_DR_MINI, BS_DR_SECRET, BS_DR_REGULAR } BSDrKind;
+typedef struct {
+    const char* name; // for the menu, "Spamton NEO"
+    int32_t chapter;  // 1...5
+    BSDrKind kind;
+} BSDrBattle;
+
+// In story order. The list is ours, so the count and the indexes are the same whatever is installed; do not save indexes.
+int32_t bs_dr_battle_count(void);
+const BSDrBattle* bs_dr_battle(int32_t index); // null outside the list; the strings live forever
+
+// Instead of bs_start: fights battles[0...count-1] one after the other, changing chapter by itself where needed. 1 <= count <= the whole list.
+// dataWinPath is the main data.win. scratchPath is an empty folder of its own, never the saves folder.
+// healBetween: the party starts every fight with full HP; otherwise HP and items carry over inside a rush.
+// bs_step_and_draw returns BS_FRAME_EXIT when the last one is won, when the party loses, or with bs_last_error set if a chapter is missing.
+bool bs_dr_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, const int32_t* battles, int32_t count, bool healBetween);
+
+// How many of the battles have been won so far; equal to count after a complete win. Stays readable after bs_stop, until the next start.
+int32_t bs_dr_dojo_won(void);
+
 #ifdef __cplusplus
 }
 #endif

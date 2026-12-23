@@ -15,6 +15,7 @@
 //   FUN=1...100 (the fun value)
 //   COLOURS_AT=frame (switches the colours over at that frame)
 //   MAPPED=1 (mapped loading)  BUDGET=bytes (texture budget)  WARN=frame,... (a memory warning after that frame)
+//   CHAPTER=n (with DELTARUNE's main data.win: goes to that chapter)
 //   harness other data.win copy.win   writes a copy with another internal name: the same game, but not Undertale to the engine
 //   harness change folder/ scratch/ [rounds]   game_change back and forth between copies of the game made of symlinks in scratch/ (emptied by
 //                                      you), then the requests that must be refused. folder/ is the one with data.win.
@@ -430,6 +431,12 @@ int main(int argc, char** argv) {
         double worst = 0, total = 0;
         for (int frame = 0; frame < frames; frame++) {
             t0 = now();
+            if (getenv("CHAPTER") && frame == 2) { // as DELTARUNE's chapter select does it
+                char folder[64];
+                snprintf(folder, sizeof(folder), "/chapter%s_windows", getenv("CHAPTER"));
+                gGame->pendingWorkingDirectory = strdup(folder);
+                gGame->pendingLaunchParameters = strdup("-game data.win launcher switch_-1 returning_0");
+            }
             bs_begin_frame();
             for (const char* p = argv[7]; p && *p; p = strchr(p, ',') ? strchr(p, ',') + 1 : NULL) {
                 int f, vk, hold;
