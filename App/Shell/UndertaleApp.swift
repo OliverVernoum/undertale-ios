@@ -42,6 +42,12 @@ final class AppModel: ObservableObject {
 extension AppModel {
     /// `-screen home|extras|settings|controls|dojo|mods|pause` opens that screen without a game.
     func applyLaunchScreen() {
+        // Always written, so one screenshot's style does not carry over to the next.
+        if UserDefaults.standard.string(forKey: "screen") != nil {
+            var controls = ControlsSettings()
+            controls.style = ControlsSettings.Style(rawValue: UserDefaults.standard.integer(forKey: "stick")) ?? .dpad
+            controls.save()
+        }
         switch UserDefaults.standard.string(forKey: "screen") {
         case "extras": screen = .page(.extras)
         case "settings": screen = .page(.main)

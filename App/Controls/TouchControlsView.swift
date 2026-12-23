@@ -203,6 +203,11 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
         didSet { if suppressed != oldValue { applySettings() } }
     }
 
+    /// Screenshots: the Simulator may report a controller of its own.
+    var ignoresController = false {
+        didSet { if ignoresController != oldValue { applySettings() } }
+    }
+
     private struct Finger {
         let onPad: Bool
         var point: CGPoint
@@ -282,7 +287,7 @@ final class TouchControlsView: UIView, UIGestureRecognizerDelegate {
 
     private func applySettings() {
         let hide = !isEditing && (suppressed || !settings.touchEnabled
-            || (settings.hideWithController && ControllerManager.shared.isConnected))
+            || (settings.hideWithController && !ignoresController && ControllerManager.shared.isConnected))
         if hide { releaseTouches() }
         isHidden = hide
         for view in views.values {

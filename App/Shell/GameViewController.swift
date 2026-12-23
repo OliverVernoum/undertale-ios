@@ -1,3 +1,4 @@
+import GameController
 import UIKit
 import SwiftUI
 import Combine
@@ -102,12 +103,24 @@ final class GameViewController: UIViewController {
         view.addSubview(pauseButton)
 
         subscribe()
+        #if DEBUG
+        if preview != nil {
+            controls.ignoresController = true
+            let pads = GCController.controllers().map { $0.vendorName ?? "unnamed" }.joined(separator: ", ")
+            loadingLabel.text = "Controllers: \(pads.isEmpty ? "none" : pads)"
+        }
+        #endif
         if editOnly { beginEditing() }
         if preview == .pause { showMenu() }
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        #if DEBUG
+        if preview != nil, UserDefaults.standard.bool(forKey: "landscape") {
+            view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+        }
+        #endif
         updateRunState()
     }
 

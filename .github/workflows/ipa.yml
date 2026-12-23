@@ -49,14 +49,21 @@ jobs:
             > out/sim.log 2>&1 || { grep -E 'error:' out/sim.log; tail -30 out/sim.log; exit 1; }
           app=$(find dd/Build/Products -name '*.app' -maxdepth 2 | head -1)
           id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          # Stand-ins, so the menus look as they do with a game and mods built in.
+          for file in data.win colour_mod.win border_mod.win mewmew.pck mewmew_skin.png; do echo placeholder > "$app/Bundled/$file"; done
           for device in "iPhone 16" "iPad (A16)"; do
             xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b >/dev/null
             xcrun simctl install "$device" "$app"
-            for screen in home extras settings controls dojo mods pause; do
-              xcrun simctl launch --terminate-running-process "$device" "$id" -screen $screen
-              sleep 7
-              xcrun simctl io "$device" screenshot "out/${device%% *}-$screen.png"
-            done
+            shot() { # name, launch arguments
+              name=$1; shift
+              xcrun simctl launch --terminate-running-process "$device" "$id" "$@"
+              sleep 6
+              xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
+            }
+            for screen in home extras settings controls dojo mods pause; do shot $screen -screen $screen; done
+            shot stick -screen controls -stick 1
+            shot wide -screen controls -landscape YES
+            shot wide-stick -screen controls -landscape YES -stick 1
             xcrun simctl spawn "$device" launchctl list | grep -c "$id" || echo "NOT RUNNING at the end on $device"
             xcrun simctl shutdown "$device"
           done

@@ -224,6 +224,7 @@ struct PixelBox<Content: View>: View {
                 .overlay(Rectangle().strokeBorder(Color.white, lineWidth: 4))
             if let footer {
                 Text(footer).font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
