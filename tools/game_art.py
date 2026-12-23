@@ -36,19 +36,23 @@ Z, X = taller(Z, [2, 9, 14, 21]), taller(X, [1, 2, 20, 21])
 C = mask(talk[0], (58, 4, 80, 38))
 BARS = drawn(' '.join(['#####...#####'] * 27))
 
-def button(icon, letter, colour, pressed):
-    """A square battle button: icon and letter, or when pressed the soul and the letter, as in the game."""
-    im = Image.new('RGBA', (48, 48), YELLOW if pressed else colour); im.paste(BLACK, (2, 2, 46, 46)); c = im.getpixel((0, 0))
-    if icon is None: middle(im, letter, 24, 24, c)
-    else:
-        if pressed: im.alpha_composite(heart, (5, 16))
-        else: middle(im, icon, 13, 24, c)
-        middle(im, letter, 33, 24, c)
-    return im
+def low_circle(size, unit=2):
+    """A round shape with eight chunky sides in steps of `unit` pixels, and its inside: one step in, corners too."""
+    n = size // unit; yy, xx = np.mgrid[0:n, 0:n]; dx, dy = abs(xx + .5 - n / 2), abs(yy + .5 - n / 2)
+    whole = np.pad(dx + dy < n * .72, 1)
+    inside = np.min([np.roll(whole, (a, b), (0, 1)) for a in (-1, 0, 1) for b in (-1, 0, 1)], 0)
+    return [np.repeat(np.repeat(m[1:-1, 1:-1], unit, 0), unit, 1) for m in (whole, inside)]
 
-def wide(text_mask, colour, pressed):
-    im = Image.new('RGBA', (72, 72), CLEAR); c = YELLOW if pressed else colour
-    im.paste(c, (2, 22, 70, 50)); im.paste(BLACK, (4, 24, 68, 48)); middle(im, text_mask, 36, 36, c); return im
+def button(icon, letter, colour, pressed, size=60):
+    """A battle button cut round: icon and letter, or when pressed the soul and the letter, as in the game."""
+    im = Image.new('RGBA', (size, size), CLEAR); c = YELLOW if pressed else colour; m = size // 2
+    whole, inside = low_circle(size); stamp(im, whole, 0, 0, c); stamp(im, inside, 0, 0, BLACK)
+    if icon is None: middle(im, letter, m, m, c)
+    else:
+        if pressed: im.alpha_composite(heart, (m - 19, m - 8))
+        else: middle(im, icon, m - 11, m, c)
+        middle(im, letter, m + 10, m, c)
+    return im
 
 ARROWS = {'up': 'spr_uppbutton', 'down': 'spr_downpbutton', 'left': 'spr_leftpbutton', 'right': 'spr_rightpbutton'}
 def arrow(way):
