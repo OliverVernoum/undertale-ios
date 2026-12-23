@@ -44,6 +44,12 @@ final class AppModel: ObservableObject {
         ControllerManager.shared.start()
         assert(GameViewController.pictureRectSelfCheck())
         assert(TouchLayout.selfCheck())
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "videotest") {
+            print("VIDEO SELF-TEST:", String(cString: bs_video_self_test()))
+            exit(0)
+        }
+        #endif
         if library.has(.deltarune) { screen = .chooser }
         #if DEBUG
         applyLaunchScreen()
