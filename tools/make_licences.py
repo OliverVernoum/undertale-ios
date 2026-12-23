@@ -16,6 +16,7 @@ PARTS = [
     ('RSA Data Security, Inc. MD5 Message-Digest Algorithm', head(V / 'md5/md5.c').group(2).strip()),
     ('Vorbis setup data', read(ROOT / 'Engine/src/fmod/VORBIS_SETUP_LICENSE.txt')),
     ('JetBrains Mono (font), Copyright 2020 The JetBrains Mono Project Authors', read(ROOT / 'tools/OFL.txt')),
+    ('Mad Mew Mew fight', 'Adapted from "Mad Mew Mew Port" by DeadDuck (2020), with permission.'),
     ('miniaudio, stb, base64 and sha1', 'These are in the public domain.'),
 ]
 text = '\n\n\n'.join(f'{name}\n{"=" * len(name)}\n\n{body}' for name, body in PARTS) + '\n'

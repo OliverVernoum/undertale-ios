@@ -2,10 +2,9 @@
 
 ## Decisions
 - [ ] A name and icon that cannot be taken for an official app.
-- [ ] Mad Mew Mew: `Engine/src/ios/extras_mewmew*` holds texts, timings and attack patterns copied from a fan port. Get its author's permission, or take the fight out.
+- [ ] Mad Mew Mew: the fight in `Engine/src/ios/extras_mewmew*` is adapted from a fan port by DeadDuck. Oliver has permission; keep it in writing.
 - [ ] The logo-style lettering of the menu titles: our own builds take it from a picture of the fan font Monster Friend. Ask its author, else the public version keeps the game's dialogue font for titles.
 - [ ] Ask the Butterscotch project whether they mind, and offer them our engine fixes.
-- [ ] Which address may be public. Every commit so far carries a private e-mail address, so publish a fresh copy without this history.
 
 ## Must be true
 - [ ] Undertale played from start to end on a real iPhone, and the start of every DELTARUNE chapter.
@@ -14,8 +13,6 @@
 - [ ] A clean first start without any game, and clear messages for wrong folders.
 - [ ] Every fight in the DELTARUNE dojo ends and goes on to the next one.
 - [ ] Speed measured on the oldest iPhone we name.
-- [ ] `SourceURL` in `App/Info.plist` is the public repository (the About page shows it; the AGPL asks for it).
-- [ ] Working notes (`handoffs/`, `CONTRACT.md`) are not in the public copy.
 
 ## Each release
 1. Raise `MARKETING_VERSION` in `tools/make_xcodeproj.py` and run it.

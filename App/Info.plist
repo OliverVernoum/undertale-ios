@@ -64,5 +64,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>SourceURL</key>
+	<string>https://github.com/OliverVernoum/undertale-ios</string>
 </dict>
 </plist>

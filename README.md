@@ -27,6 +27,9 @@ Open `Undertale.xcodeproj` in Xcode 16 or newer, choose your team under Signing 
 - `tools/make_xcodeproj.py` regenerates the project after adding files (this resets signing).
 - `Engine/linux-harness` runs a game without the app, for tests on Linux.
 
+## Credits
+Undertale and DELTARUNE are by Toby Fox and Temmie Chang. The optional Mad Mew Mew fight is adapted from "Mad Mew Mew Port" by DeadDuck (2020), with permission; it needs your own copy of that program.
+
 ## Licence
 GNU AGPL 3, see [LICENSE](LICENSE). The engine is a changed copy of [Butterscotch](https://github.com/ButterscotchRunner/Butterscotch). If you share a build, share its source too. The other parts and their licences are in `Bundled/licences.txt`, which the app shows under Settings, About and licences.
 

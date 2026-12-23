@@ -1,5 +1,5 @@
 // The Mad Mew Mew fight for people whose Undertale does not have it.
-// This is a C adaptation of the game logic of "Mad Mew Mew Port" by DeadDuck (2020), for personal use. The fight, the characters and the art are
+// This is a C adaptation of the game logic of "Mad Mew Mew Port" by DeadDuck (2020), with permission. The fight, the characters and the art are
 // by Toby Fox and Temmie Chang. No art, sound or text is in here: all of it is read at runtime from the user's own copy of that program.
 #ifdef BS_EXTRAS
 #include "extras_mewmew.h"
