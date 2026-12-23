@@ -89,4 +89,56 @@ final class GameTests: XCTestCase {
         XCTAssertThrowsError(try DeltaruneTree.checkSpace(needed: 850_000_000, available: 900_000_000))
         XCTAssertNoThrow(try DeltaruneTree.checkSpace(needed: 850_000_000, available: nil))
     }
+
+    // MARK: Saves
+
+    func testUndertaleSummary() throws {
+        var lines = [String](repeating: "0", count: 549)
+        func set(_ values: [Int: String]) { for (index, value) in values { lines[index] = value } }
+        set([0: "Chara", 1: "3 ", 11: "0", 547: "90", 548: "117000.00"]) // 65 minutes at 30 steps a second
+        var save = try XCTUnwrap(SaveSummary.undertale(lines.joined(separator: "\r\n")))
+        XCTAssertEqual(save.detail, "LV 3, 1 h 5 min, Waterfall, No kills")
+        set([11: "40", 30 + 202: "20", 30 + 45: "4", 30 + 52: "1", 30 + 53: "1", 30 + 54: "1", 30 + 57: "2", 30 + 203: "16"])
+        save = try XCTUnwrap(SaveSummary.undertale(lines.joined(separator: "\n")))
+        XCTAssertEqual(save.route, "Genocide so far")
+        set([30 + 57: "0"])
+        XCTAssertEqual(SaveSummary.undertale(lines.joined(separator: "\n"))?.route, "40 kills")
+        XCTAssertNil(SaveSummary.undertale("Chara\n3\n"))
+        XCTAssertNil(SaveSummary.undertale(""))
+    }
+
+    func testDeltaruneSummaries() throws {
+        var lines = [String](repeating: "0", count: 3000)
+        (lines[0], lines[12], lines[2998], lines[2999]) = ("KRIS", "1", "40228", "54000")
+        let text = lines.joined(separator: "\n")
+        for name in ["filech4_1", "filech4_4", "filech4_9"] {
+            try Data(text.utf8).write(to: folder.appendingPathComponent(name))
+        }
+        try Data("junk".utf8).write(to: folder.appendingPathComponent("filech1_0"))
+        try Data("[G_4_0]\r\nSideB=\"1.000000\"\r\n[G_4_1]\r\nSideB=\"1.000000\"\r\n".utf8).write(to: folder.appendingPathComponent("dr.ini"))
+        let saves = SaveSummary.all(of: .deltarune, in: folder)
+        XCTAssertEqual(saves.map(\.title), ["Chapter 4, slot 2", "Chapter 4, slot 2, finished"])
+        XCTAssertEqual(saves.first?.detail, "LV 1, 30 min, Dark Sanctuary, Weird route")
+        XCTAssertNil(saves.last?.route)
+    }
+
+    // MARK: Dojo records
+
+    func testDojoRecords() throws {
+        let name = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        func fight(_ won: Int, _ seconds: Double, hits: Int, of count: Int = 1, practice: Bool = false) -> String? {
+            DojoRecords.finish(DojoResult(won: won, of: count, seconds: seconds, hits: hits), title: "a", practice: practice, in: defaults)
+        }
+        XCTAssertEqual(fight(1, 61.23, hits: 2), "You won!\nTime 1:01.2")
+        XCTAssertEqual(fight(1, 50, hits: 0), "You won!\nTime 0:50.0\nNo hits taken!\nNew best! Before: 1:01.2\n2 wins in a row")
+        XCTAssertNotNil(fight(1, 10, hits: 0, practice: true))
+        var record = try XCTUnwrap(DojoRecords.all(in: defaults)["a"])
+        XCTAssertEqual(record.summary, "0:50.0, no hits, streak 2")
+        XCTAssertNil(fight(0, 5, hits: 9))
+        record = try XCTUnwrap(DojoRecords.all(in: defaults)["a"])
+        XCTAssertEqual(record, DojoRecord(best: 50, noHit: true, streak: 0, longest: 2, wins: 2))
+        XCTAssertEqual(fight(2, 5, hits: 9, of: 3), "You won 2 of 3 fights.")
+        XCTAssertNil(DojoRecords.all(in: defaults)["b"])
+    }
 }

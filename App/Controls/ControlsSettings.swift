@@ -7,6 +7,10 @@ struct ControlsSettings: Codable, Equatable {
     var size = 1.0
     var hideWithController = true
     var haptics = true
+    /// Hits given and taken in the game.
+    var hitHaptics = true
+    var fastButton = true
+    var fastSpeed = 3
     var style = Style.dpad
     /// The handheld look in portrait: 0 follows the area, 1... = that area (a BSTitle), -1 = off.
     var portraitLook = 0
@@ -35,6 +39,9 @@ struct ControlsSettings: Codable, Equatable {
         size = ((try? c.decode(Double.self, forKey: .size)) ?? 1.0).clamped(to: Self.sizeRange)
         hideWithController = (try? c.decode(Bool.self, forKey: .hideWithController)) ?? true
         haptics = (try? c.decode(Bool.self, forKey: .haptics)) ?? true
+        hitHaptics = (try? c.decode(Bool.self, forKey: .hitHaptics)) ?? true
+        fastButton = (try? c.decode(Bool.self, forKey: .fastButton)) ?? true
+        fastSpeed = ((try? c.decode(Int.self, forKey: .fastSpeed)) ?? 3).clamped(to: 2...4)
         style = (try? c.decode(Style.self, forKey: .style)) ?? .dpad
         portraitLook = ((try? c.decode(Int.self, forKey: .portraitLook)) ?? 0).clamped(to: -1...7)
     }

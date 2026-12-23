@@ -70,11 +70,15 @@ enum Art {
     private static var cache: [String: UIImage?] = [:]
 
     static func file(_ name: String) -> URL? {
-        let url = (isBundled ? GameLibrary.bundledFolder : LookMaker.folder).appendingPathComponent(name)
+        let url = (wallNames.contains(name) ? wallFolder
+                   : isBundled ? GameLibrary.bundledFolder : LookMaker.folder).appendingPathComponent(name)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
-    static func reload() { cache = [:] }
+    static func reload() {
+        cache = [:]
+        drawn = [:]
+    }
 
     private static func game(_ name: String) -> UIImage? {
         if let known = cache[name] { return known }
@@ -85,7 +89,86 @@ enum Art {
 
     /// `area`: a BSTitle, for the version in that area's colours. 0 = the ordinary one.
     static func image(_ name: String, area: Int = 0) -> UIImage? {
-        (area > 0 ? game("\(name)_area\(area)") : nil) ?? game(name) ?? UIImage(named: name)
+        (area > 0 ? game("\(name)_area\(area)") ?? tinted(name, area) : nil) ?? game(name) ?? UIImage(named: name)
+    }
+
+    // MARK: DELTARUNE's chapters: areas 8...12
+
+    private static let wallFolder = URL.applicationSupportDirectory.appendingPathComponent("Walls", isDirectory: true)
+    private static let wallNames = Set((8...12).map { "game_wall_area\($0).png" })
+
+    /// From the chapter that runs, once. Without it the frame's colour is behind the controls.
+    static func makeWall(area: Int) {
+        let url = wallFolder.appendingPathComponent("game_wall_area\(area).png")
+        guard !FileManager.default.fileExists(atPath: url.path) else { return }
+        try? FileManager.default.createDirectory(at: wallFolder, withIntermediateDirectories: true)
+        if bs_save_chapter_wall(url.path) { cache["wall_area\(area)"] = nil }
+    }
+
+    /// The grey version (New Home's) in a chapter's colours.
+    private static func tinted(_ name: String, _ area: Int) -> UIImage? {
+        guard area > 7, name != "wall" else { return nil }
+        let key = "\(name)_area\(area)"
+        if let known = drawn[key] { return known }
+        let line = HandheldView.line(area), grey = HandheldView.line(6)
+        let image = game("\(name)_area6").flatMap { edit($0) { pixels, _, _ in
+            for i in stride(from: 0, to: pixels.count, by: 4) where pixels[i + 3] > 0 {
+                if pixels[i + 3] == 255 {
+                    guard abs(CGFloat(pixels[i]) - grey.0) < 8, abs(CGFloat(pixels[i + 1]) - grey.1) < 8 else { continue } // the heart
+                    (pixels[i], pixels[i + 1], pixels[i + 2]) = (UInt8(line.0), UInt8(line.1), UInt8(line.2))
+                } else { // the see-through inside
+                    (pixels[i], pixels[i + 1], pixels[i + 2]) = (UInt8(line.0 / 14), UInt8(line.1 / 14), UInt8(line.2 / 14))
+                }
+            }
+        } }
+        drawn[key] = image
+        return image
+    }
+
+    /// The pause button with two arrows instead of its bars.
+    static func fast(area: Int) -> UIImage? {
+        let key = "fast_area\(area)"
+        if let known = drawn[key] { return known }
+        let made = image(button("pause", pressed: false), area: area).flatMap { edit($0) { pixels, width, height in
+            func at(_ x: Int, _ y: Int) -> Int { (y * width + x) * 4 }
+            let middle = at(width / 2, height / 2), inside = Array(pixels[middle..<middle + 4])
+            // The nearest bar gives the colour.
+            guard let x = (0..<width / 2).reversed().first(where: { Array(pixels[at($0, height / 2)..<at($0, height / 2) + 4]) != inside }) else { return }
+            let mark = Array(pixels[at(x, height / 2)..<at(x, height / 2) + 4])
+            for y in height / 5..<height - height / 5 {
+                for x in width / 5..<width - width / 5 { pixels.replaceSubrange(at(x, y)..<at(x, y) + 4, with: inside) }
+            }
+            let unit = max(1, width / 24), reach = 5 // art pixels stay chunky
+            for arrow in 0..<2 {
+                for row in -reach...reach {
+                    for column in 0...(reach - abs(row)) {
+                        let left = width / 2 + (arrow * (reach + 1) - reach - 1 + column) * unit, top = height / 2 + row * unit - unit / 2
+                        for y in top..<top + unit { for x in left..<left + unit where x >= 0 && x < width && y >= 0 && y < height {
+                            pixels.replaceSubrange(at(x, y)..<at(x, y) + 4, with: mark)
+                        } }
+                    }
+                }
+            }
+        } } ?? UIImage(systemName: "forward.fill")
+        drawn[key] = made
+        return made
+    }
+
+    private static var drawn: [String: UIImage] = [:]
+
+    /// RGBA, 8 bits each, colours multiplied by alpha.
+    private static func edit(_ image: UIImage, _ change: (inout [UInt8], Int, Int) -> Void) -> UIImage? {
+        guard let source = image.cgImage else { return nil }
+        let (width, height) = (source.width, source.height)
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        func context(_ data: UnsafeMutableRawPointer?) -> CGContext? {
+            CGContext(data: data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        }
+        pixels.withUnsafeMutableBytes { context($0.baseAddress)?.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height)) }
+        change(&pixels, width, height)
+        let result = pixels.withUnsafeMutableBytes { context($0.baseAddress)?.makeImage() }
+        return result.map { UIImage(cgImage: $0, scale: image.scale, orientation: .up) }
     }
 
     /// The largest square with whole device pixels for each of the art's, centred in `rect`.

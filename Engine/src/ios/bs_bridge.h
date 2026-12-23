@@ -76,12 +76,16 @@ void bs_set_extras(BSExtras extras);
 uint32_t bs_unlocked_titles(const char* savesPath);
 
 // Battle Dojo: a fixed list of practice battles.
-typedef struct { const char* name; const char* area; bool boss; } BSDojoBattle;
+typedef enum { BS_DOJO_REGULAR = 0, BS_DOJO_MINI, BS_DOJO_MAIN, BS_DOJO_SECRET, BS_DOJO_GENOCIDE } BSDojoKind;
+typedef struct { const char* name; const char* area; BSDojoKind kind; } BSDojoBattle;
 int32_t bs_dojo_count(void);
 BSDojoBattle bs_dojo_battle(int32_t index);
-// Like bs_start, but goes straight into the battle with the given LV (1...20). scratchPath is an EMPTY throwaway folder: real saves are never
-// read or written. bs_step_and_draw returns BS_FRAME_EXIT when the battle is over, won or lost.
-bool bs_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, int32_t index, int32_t level);
+// Like bs_start, but fights battles[0...count-1] one after the other with the given LV (1...20). scratchPath is an EMPTY throwaway folder: real
+// saves are never read or written. healBetween as in bs_dr_dojo_start; the gear and the area's items are new for every fight then, else kept.
+// bs_step_and_draw returns BS_FRAME_EXIT when the last one is won, or one is lost or fled from.
+bool bs_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, const int32_t* battles, int32_t count, int32_t level, bool healBetween);
+// How many battles have been won (Mad Mew Mew's practice fight counts as one). Stays readable after bs_stop, until the next start.
+int32_t bs_dojo_won(void);
 
 // ===[ v3: mods the user supplies himself. The app only copies the files; the engine reads them in place, beside data.win. ]===
 
@@ -167,6 +171,27 @@ int32_t bs_look_step(void); // one frame of the game, as fast as the caller like
 // healBetween: the party starts every fight with full HP; otherwise HP and items carry over inside a rush.
 // bs_step_and_draw returns BS_FRAME_EXIT when the last one is won, when the party loses, or with bs_last_error set if a chapter is missing.
 bool bs_dr_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, const int32_t* battles, int32_t count, bool healBetween);
+
+// ===[ v6: practice, calm, events; all in every game ]===
+
+// In the battle dojos and Mad Mew Mew's practice fight only; never in the story. Any time.
+typedef enum { BS_PRACTICE_OFF = 0, BS_PRACTICE_NO_DAMAGE, BS_PRACTICE_ENDLESS_HP } BSPractice;
+void bs_set_practice(int32_t practice);
+
+// Softer flashes and less screen shaking. Any time.
+void bs_set_calm(bool calm);
+
+// What happened since the last call, for haptics and records. Bits: the player (or one of the party) lost HP; an enemy lost HP.
+enum { BS_EVENT_HURT = 1, BS_EVENT_HIT = 2 };
+uint32_t bs_take_events(void);
+
+// Between battles of a dojo and before the first: nothing is shown and the clock of a record stands still.
+bool bs_dojo_waiting(void);
+
+// The chapter of DELTARUNE that runs, 1...5; 0 = its menu, another game or nothing.
+int32_t bs_chapter(void);
+// Writes a small picture that repeats, from the running chapter's own tiles, for behind the portrait controls. Takes a moment. Needs mapped loading.
+bool bs_save_chapter_wall(const char* pngPath);
 
 // How many of the battles have been won so far; equal to count after a complete win. Stays readable after bs_stop, until the next start.
 int32_t bs_dr_dojo_won(void);

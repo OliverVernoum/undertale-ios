@@ -26,6 +26,9 @@ final class ControllerManager: NSObject {
     /// Held when a menu closed: the game must not see them until they are let go.
     private var swallowed: [ObjectIdentifier: Set<GameKey>] = [:]
     private var optionsDown = false
+    /// Who holds fast-forward: a pad or the keyboard.
+    private var fastSources: Set<String> = []
+    var fastForward: Bool { !fastSources.isEmpty }
 
     static let pauseRequested = Notification.Name("ControllerManager.pauseRequested")
     /// While set, input drives the menus and not the game.
@@ -100,6 +103,7 @@ final class ControllerManager: NSObject {
         let optionsPressed = options && !optionsDown
         optionsDown = options
 
+        setFast(pad.rightShoulder.isPressed || pad.rightTrigger.isPressed, source: source(for: controller))
         if let menuHandler {
             swallowed[id] = keys
             InputHub.shared.hold([], source: source(for: controller))
@@ -113,6 +117,10 @@ final class ControllerManager: NSObject {
         keys.subtract(held)
         keys.formUnion(redKeys(pad, id: id))
         InputHub.shared.hold(keys, source: source(for: controller))
+    }
+
+    private func setFast(_ on: Bool, source: String) {
+        if on { fastSources.insert(source) } else { fastSources.remove(source) }
     }
 
     /// Right stick. Silent while the game takes typed text, where any key press counts.
@@ -141,6 +149,7 @@ final class ControllerManager: NSObject {
         lastKeys[id] = nil
         swallowed[id] = nil
         InputHub.shared.hold([], source: source(for: controller))
+        setFast(false, source: source(for: controller))
         NotificationCenter.default.post(name: Self.connectionDidChange, object: self)
     }
 
@@ -150,6 +159,7 @@ final class ControllerManager: NSObject {
         guard let keyboard = GCKeyboard.coalesced else { return }
         keyboard.handlerQueue = .main
         keyboard.keyboardInput?.keyChangedHandler = { [weak self] _, _, code, pressed in
+            if code == .tab { self?.setFast(pressed, source: "kb") }
             guard let key = Self.keyboardMap[code] else { return }
             // One source per physical key: Z and Enter both holding confirm are counted separately.
             let source = "kb-\(code.rawValue)"
@@ -171,6 +181,7 @@ final class ControllerManager: NSObject {
     }
 
     @objc private func keyboardDisconnected(_ note: Notification) {
+        setFast(false, source: "kb")
         for (code, key) in Self.keyboardMap {
             InputHub.shared.release(key, source: "kb-\(code.rawValue)")
         }

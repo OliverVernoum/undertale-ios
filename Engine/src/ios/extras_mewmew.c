@@ -11,6 +11,7 @@
 
 #include "collision.h"
 #include "extras.h"
+#include "extras_assist.h"
 #include "extras_mewmew_pck.h"
 #include "instance.h"
 #include "log.h"
@@ -176,6 +177,7 @@ static char* gRecordPath = nullptr;
 static int32_t gSkin = BS_MEW_RANDOM;
 static bool gHavePack = false;
 static int32_t gPracticeLevel = 0; // 0 = this is the story
+static bool gPracticeWon;
 static int32_t gBootSteps = 0;
 static bool gExit = false;
 static int32_t gEscapeSteps = 0;
@@ -576,7 +578,10 @@ static void hurt(Runner* runner) {
     int32_t damage = 7 + (g.hp > 20);
     for (int32_t step = 30; 90 >= step; step += 10) damage += g.hp >= step;
     damage = (int32_t) lrintf((float) damage - (float) g.defence / 5);
-    g.hp -= damage > 1 ? damage : 1;
+    Assist_event(BS_EVENT_HURT);
+    int32_t practice = g.story ? BS_PRACTICE_OFF : Assist_practice();
+    if (practice != BS_PRACTICE_NO_DAMAGE) g.hp -= damage > 1 ? damage : 1;
+    if (practice == BS_PRACTICE_ENDLESS_HP && g.hp < g.maxHp * 2 / 3) g.hp = g.maxHp;
     if (0 > g.hp) g.hp = 0;
     g.hits++;
     g.invincible = 2;
@@ -756,6 +761,7 @@ static bool hitScript(Runner* runner) {
     g.strikeTime = 0.6f;
     HIT_WAIT_SECONDS(0.6f);
     play(runner, SND_HIT);
+    Assist_event(BS_EVENT_HIT);
     g.shaker = 6;
     g.shakeSign = 1;
     HIT_WAIT_FOR(g.shaker == 0);
@@ -1380,6 +1386,7 @@ bool ExtrasMewmew_step(Runner* runner) {
         readKeys(runner, i == 0);
         update(runner);
         if (g.result != RESULT_NONE) {
+            gPracticeWon = !g.story && g.result != RESULT_DIED;
             finish(runner);
             return !gExit ? false : true;
         }
@@ -1391,6 +1398,9 @@ bool ExtrasMewmew_step(Runner* runner) {
 bool ExtrasMewmew_wantsExit(void) {
     return gExit;
 }
+
+bool ExtrasMewmew_practising(void) { return gPracticeLevel > 0; }
+int32_t ExtrasMewmew_practiceWon(void) { return gPracticeWon; }
 
 bool ExtrasMewmew_practice(int32_t level) {
     gPracticeLevel = level < 1 ? 1 : level > 20 ? 20 : level;
@@ -1414,6 +1424,7 @@ void ExtrasMewmew_start(Runner* runner, const char* dataWinPath, const char* sav
         gFonts[i] = -1;
         repeat(runner->dataWin->font.count, j) if (strcmp(runner->dataWin->font.fonts[j].name, fontInfo[i].name) == 0) gFonts[i] = (int32_t) j;
     }
+    gPracticeWon = false;
     gSeed = (uint32_t) time(NULL);
     readRecord();
 }

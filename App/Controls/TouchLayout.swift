@@ -37,7 +37,8 @@ enum TouchLayout {
             let crossed = layout.buttons.contains { overlap($0, layout.dpad) }
                 || overlap(layout.confirm, layout.cancel) || overlap(layout.confirm, layout.menu)
                 || overlap(layout.cancel, layout.menu)
-                || (handheld && overlap(pause(menu: layout.menu, in: safe), layout.dpad))
+                || (handheld && [pause(menu: layout.menu, in: safe), fast(menu: layout.menu, in: safe)].contains { overlap($0, layout.dpad) })
+                || (handheld && overlap(pause(menu: layout.menu, in: safe), fast(menu: layout.menu, in: safe)))
             let shrinkPad = padScale > padFloor && (crossed || overlap(layout.dpad, picture))
             let shrinkButtons = buttonScale > buttonFloor
                 && (crossed || layout.buttons.contains { overlap($0, picture) })
@@ -87,6 +88,13 @@ enum TouchLayout {
         Spot(center: CGPoint(x: 2 * safe.midX - menu.center.x, y: menu.center.y), diameter: menu.diameter)
     }
 
+    /// Fast-forward, left of the pause button and a little smaller.
+    static func fast(menu: Spot, in safe: CGRect) -> Spot {
+        let pause = Self.pause(menu: menu, in: safe), diameter = max(minButton, menu.diameter * 0.8)
+        let x = max(safe.minX + 4 + diameter / 2, pause.center.x - menu.diameter * 1.3)
+        return Spot(center: CGPoint(x: x, y: pause.center.y), diameter: diameter)
+    }
+
     /// The handheld look on every screen and size setting: inside the safe area, off the picture, nothing touching.
     static func selfCheck() -> Bool {
         let phones = [(320, 548), (375, 647), (393, 759), (440, 862)].map { ($0, false) }
@@ -96,7 +104,7 @@ enum TouchLayout {
                 let safe = CGRect(x: 0, y: 20, width: screen.0, height: screen.1)
                 let picture = GameViewController.handheldPicture(safe: safe, scale: 2, integer: false, isPad: isPad, size: size)
                 let layout = defaults(bounds: safe.size, safe: safe, isPad: isPad, size: size, picture: picture, handheld: true)
-                let spots = [layout.dpad] + layout.buttons + [pause(menu: layout.menu, in: safe)]
+                let spots = [layout.dpad] + layout.buttons + [pause(menu: layout.menu, in: safe), fast(menu: layout.menu, in: safe)]
                 return picture.width > 0 && spots.indices.allSatisfy { i in
                     let box = CGRect(x: spots[i].center.x - spots[i].diameter / 2, y: spots[i].center.y - spots[i].diameter / 2,
                                      width: spots[i].diameter, height: spots[i].diameter)

@@ -42,6 +42,7 @@ final class GameViewController: UIViewController {
     private let controls = TouchControlsView(frame: .zero)
     private let handheld = HandheldView(frame: .zero)
     private let pauseButton = UIButton(type: .custom)
+    private let fastButton = UIButton(type: .custom)
     private let loadingLabel = UILabel()
     private var pauseMenu: UIViewController?
     private let previewPicture = UIView()
@@ -58,10 +59,22 @@ final class GameViewController: UIViewController {
     private var finished = false
     private var running = false
 
+    /// The dojo run that just ended by itself; nil when it was quit. For the screen that follows.
+    static var dojoResult: DojoResult?
+    private var dojoSteps = 0.0 // seconds of game time
+    private var dojoHits = 0
+    private var fastTouched = false
+    private var settings = ControlsSettings.load()
+    private let hurtHaptic = UIImpactFeedbackGenerator(style: .heavy)
+    private let hitHaptic = UIImpactFeedbackGenerator(style: .medium)
+    private var lastHaptic: CFTimeInterval = 0
+
     private static let buttonSize: CGFloat = 44
     private static let lastAreaKey = "controls.lastArea"
-    /// The wall behind games without areas of their own: the grey one.
-    private static let fixedArea = 6
+    private static let lastChapterKey = "controls.lastChapter"
+    /// The wall behind DELTARUNE before its first chapter: the grey one. Chapter 1 is 8, see HandheldView.
+    private static let greyArea = 6
+    private var chapter = min(max(UserDefaults.standard.integer(forKey: lastChapterKey), 0), 5)
     private var area = min(max(UserDefaults.standard.integer(forKey: lastAreaKey), 1), 7) // kept through menus and the intro
 
     init(game: Game, editOnly: Bool, dojo: DojoRun?, preview: Preview?, onExit: @escaping (String?) -> Void) {
@@ -110,6 +123,15 @@ final class GameViewController: UIViewController {
         pauseButton.addAction(UIAction { [weak self] _ in self?.showMenu() }, for: .touchUpInside)
         view.addSubview(pauseButton)
 
+        fastButton.accessibilityLabel = "Fast-forward, hold"
+        fastButton.contentHorizontalAlignment = .fill
+        fastButton.contentVerticalAlignment = .fill
+        fastButton.imageView?.layer.magnificationFilter = .nearest
+        fastButton.addAction(UIAction { [weak self] _ in self?.fastTouched = true }, for: .touchDown)
+        fastButton.addAction(UIAction { [weak self] _ in self?.fastTouched = false },
+                             for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        view.addSubview(fastButton)
+
         subscribe()
         #if DEBUG
         if preview != nil {
@@ -150,7 +172,7 @@ final class GameViewController: UIViewController {
         controls.suppressed = textEntry && keyboard > 100 // not for a hardware keyboard's small bar
         if keyboard > 0 { safe.size.height = max(0, min(safe.maxY, view.bounds.maxY - keyboard) - safe.minY) }
         // Room for the default touch controls: beside the picture in landscape, below it in portrait.
-        let settings = ControlsSettings.load()
+        settings = ControlsSettings.load()
         let isPad = traitCollection.userInterfaceIdiom == .pad
         var sideInset = size + 4
         var bottomReserve: CGFloat = 0
@@ -168,7 +190,7 @@ final class GameViewController: UIViewController {
             ? Self.handheldPicture(safe: safe, scale: displayScale, integer: integer, isPad: isPad, size: CGFloat(settings.size))
             : Self.pictureRect(safe: safe, scale: displayScale, integer: integer, portrait: portrait,
                                sideInset: sideInset, bottomReserve: bottomReserve, border: border)
-        let look = !game.hasUndertaleFeatures ? Self.fixedArea
+        let look = !game.hasUndertaleFeatures ? (chapter > 0 ? 7 + chapter : Self.greyArea)
             : settings.portraitLook > 0 ? settings.portraitLook : area
         handheld.isHidden = !isHandheld
         handheld.frame = view.bounds
@@ -191,11 +213,20 @@ final class GameViewController: UIViewController {
                                 width: spot.diameter, height: spot.diameter)
             // As large as the C button beside it is drawn.
             pauseButton.frame = Art.image(Art.button("pause", pressed: false)).map { Art.sharp($0, in: circle) } ?? circle
+            let fast = TouchLayout.fast(menu: layout.menu, in: safe)
+            fastButton.alpha = 1
+            fastButton.frame = CGRect(x: fast.center.x - fast.diameter / 2, y: fast.center.y - fast.diameter / 2,
+                                      width: fast.diameter, height: fast.diameter)
         } else {
             pauseButton.alpha = CGFloat(max(0.4, settings.opacity)) // the art is opaque
             pauseButton.frame = CGRect(x: portrait ? safe.maxX - size - 4 : safe.minX + 2,
                                        y: safe.minY + 2, width: size, height: size)
+            fastButton.alpha = pauseButton.alpha
+            fastButton.frame = pauseButton.frame.offsetBy(dx: portrait ? -size - 8 : 0, dy: portrait ? 0 : size + 8)
         }
+        fastButton.setImage(Art.fast(area: isHandheld ? look : 0), for: .normal)
+        fastButton.isHidden = !settings.fastButton || controls.isHidden || editOnly || editingLayout
+        if fastButton.isHidden { fastTouched = false }
         loadingLabel.sizeToFit()
         loadingLabel.center = gameView.center
         applyExtras()
@@ -204,6 +235,7 @@ final class GameViewController: UIViewController {
     private func applyExtras() {
         guard !editOnly, preview == nil, !finished else { return }
         GL.makeCurrent()
+        bs_set_calm(UserDefaults.standard.bool(forKey: AppSettings.calm))
         guard game.hasUndertaleFeatures else {
             // The engine keeps these between games, so switch them off.
             bs_set_extras(BSExtras())
@@ -381,6 +413,7 @@ final class GameViewController: UIViewController {
         } else {
             displayLink?.invalidate()
             displayLink = nil
+            fastTouched = false
             setTextEntry(false)
             InputHub.shared.releaseAll()
             if bs_is_running() {
@@ -407,8 +440,11 @@ final class GameViewController: UIViewController {
         }
         let step = 1.0 / Double(hz)
         let slack = 0.002 // Absorbs display link jitter so 30 Hz steps do not alternate 1 and 3 refreshes.
+        let fast = fastTouched || ControllerManager.shared.fastForward
+        let speed = (fast ? Double(settings.fastSpeed) : 1) * (dojo?.slow == true ? 0.5 : 1)
+        let mostSteps = fast ? 2 * settings.fastSpeed : 2
         if let lastTimestamp {
-            accumulator += max(0, link.timestamp - lastTimestamp)
+            accumulator += max(0, link.timestamp - lastTimestamp) * speed
         } else {
             accumulator = step
         }
@@ -416,18 +452,23 @@ final class GameViewController: UIViewController {
 
         var steps = 0
         var present = false
-        while accumulator >= step - slack && steps < 2 {
+        while accumulator >= step - slack && steps < mostSteps {
             accumulator -= step
             steps += 1
             bs_begin_frame()
             for character in textInput.take() { bs_text(character) }
             InputHub.shared.flush()
             let result = bs_step_and_draw(gameView.pixelWidth, gameView.pixelHeight, Float(step))
+            feel(bs_take_events())
             if result == BS_FRAME_EXIT {
+                keepDojoResult()
                 leave(error: Self.engineError) // nil after an ordinary exit
                 return
             }
             present = result == BS_FRAME_PRESENT
+            if dojo != nil, !bs_dojo_waiting() { dojoSteps += step }
+            // The rest can wait: a slow device must still show pictures while it hurries.
+            if steps > 1, CACurrentMediaTime() - link.timestamp > 0.03 { accumulator = min(accumulator, step); break }
         }
         if accumulator >= step - slack { accumulator = 0 } // Too far behind: drop, never spiral.
         if present {
@@ -440,6 +481,34 @@ final class GameViewController: UIViewController {
             area = now
             UserDefaults.standard.set(now, forKey: Self.lastAreaKey) // also lays out again
         }
+        let nowChapter = Int(bs_chapter())
+        if nowChapter != 0, nowChapter != chapter || !madeWall {
+            madeWall = true
+            chapter = nowChapter
+            Art.makeWall(area: 7 + chapter)
+            UserDefaults.standard.set(chapter, forKey: Self.lastChapterKey)
+            view.setNeedsLayout()
+        }
+    }
+
+    /// The wall of the chapter was looked for in this session.
+    private var madeWall = false
+
+    private func feel(_ events: UInt32) {
+        if events & UInt32(BS_EVENT_HURT) != 0 { dojoHits += 1 }
+        guard events != 0, settings.hitHaptics, CACurrentMediaTime() - lastHaptic > 0.12 else { return }
+        lastHaptic = CACurrentMediaTime()
+        if events & UInt32(BS_EVENT_HURT) != 0 {
+            hurtHaptic.impactOccurred()
+        } else {
+            hitHaptic.impactOccurred()
+        }
+    }
+
+    private func keepDojoResult() {
+        guard let dojo else { return }
+        let won = game == .deltarune ? bs_dr_dojo_won() : bs_dojo_won()
+        Self.dojoResult = DojoResult(won: Int(won), of: dojo.battles.count, seconds: dojoSteps, hits: dojoHits)
     }
 
     private static var engineError: String? {
@@ -463,6 +532,10 @@ final class GameViewController: UIViewController {
         }
         applyExtras()
         AppSettings.applyVolumes()
+        Self.dojoResult = nil
+        dojoSteps = 0
+        dojoHits = 0
+        bs_set_practice(Int32(dojo?.practice.rawValue ?? 0))
         // DELTARUNE is many times larger. Undertale's extras draw into its pages, so they stay loaded.
         let large = game == .deltarune
         bs_set_mapped_loading(large)
@@ -475,11 +548,11 @@ final class GameViewController: UIViewController {
                 scratch = folder
                 started = game == .deltarune
                     ? bs_dr_dojo_start(GameLibrary.dataWin(for: game).path, folder.path, gameView.framebuffer,
-                                       dojo.rush, Int32(dojo.rush.count), dojo.heal)
-                    : dojo.battle == DojoRun.mewMew
+                                       dojo.battles, Int32(dojo.battles.count), dojo.heal)
+                    : dojo.battles == [DojoRun.mewMew]
                     ? bs_mewmew_start(GameLibrary.dataWin.path, folder.path, gameView.framebuffer, dojo.level)
                     : bs_dojo_start(GameLibrary.dataWin.path, folder.path, gameView.framebuffer,
-                                    dojo.battle, dojo.level)
+                                    dojo.battles, Int32(dojo.battles.count), dojo.level, dojo.heal)
             } else {
                 try SaveStore.prepare(game)
                 started = bs_start(GameLibrary.dataWin(for: game).path, game.savesFolder.path, gameView.framebuffer)
@@ -585,6 +658,7 @@ final class GameViewController: UIViewController {
         controls.isEditing = true
         removePauseMenu() // It must not take controller input while hidden.
         pauseButton.isHidden = true
+        fastButton.isHidden = true
         loadingLabel.isHidden = true
         updateRunState()
     }

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 enum AppSettings {
     static let masterVolume = "masterVolume"
     static let integerScale = "integerScale"
+    static let calm = "calm"
     static let playInSilentMode = "playInSilentMode"
     static let musicVolume = "musicVolume"
     static let effectsVolume = "effectsVolume"
@@ -34,6 +35,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.musicVolume) private var music = 1.0
     @AppStorage(AppSettings.effectsVolume) private var effects = 1.0
     @AppStorage(AppSettings.integerScale) private var integerScale = false
+    @AppStorage(AppSettings.calm) private var calm = false
     @AppStorage(AppSettings.playInSilentMode) private var playInSilentMode = false
     @AppStorage(MenuMusic.enabled) private var menuMusic = true
     @AppStorage(MenuMusic.soundsEnabled) private var menuSounds = true
@@ -86,8 +88,9 @@ struct SettingsView: View {
                 PixelToggle(title: "Menu sounds", isOn: $menuSounds)
                 PixelToggle(title: "Sound in silent mode", isOn: $playInSilentMode)
             }
-            PixelBox(header: "Picture", footer: "Sharper, evenly sized pixels, sometimes with a smaller picture.") {
-                PixelToggle(title: "Integer scaling", isOn: $integerScale)
+            PixelBox(header: "Picture", footer: "Reduce flashing lowers sudden changes of brightness. It cannot promise to catch every one.") {
+                PixelToggle(title: "Integer scaling", note: "Sharper, evenly sized pixels, sometimes with a smaller picture.", isOn: $integerScale)
+                PixelToggle(title: "Reduce flashing", note: "Softer flashes and less screen shake.", isOn: $calm)
             }
             if game == .undertale { gameBox }
             PixelButton(title: "About and licences") { page = .about }

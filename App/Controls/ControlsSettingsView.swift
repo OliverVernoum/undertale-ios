@@ -21,11 +21,16 @@ struct ControlsSettingsView: View {
                             options: ControlsSettings.portraitLooks)
                 PixelSlider(title: "Opacity (not in the portrait look)", value: $settings.opacity, range: ControlsSettings.opacityRange)
                 PixelSlider(title: "Size", value: $settings.size, range: ControlsSettings.sizeRange)
-                PixelToggle(title: "Haptic feedback", isOn: $settings.haptics)
+                PixelToggle(title: "Buzz when I press", isOn: $settings.haptics)
+                PixelToggle(title: "Buzz on hits", note: "Taken and landed.", isOn: $settings.hitHaptics)
                 PixelButton(title: "Edit layout") {
                     NotificationCenter.default.post(name: TouchControlsView.layoutDidRequestEdit, object: nil)
                 }
                 PixelButton(title: "Reset layout") { confirmingReset = true }
+            }
+            PixelBox(header: "Fast-forward", footer: "Hold the >> button, R1 or R2 on a controller, or Tab on a keyboard. Music keeps its own speed.") {
+                PixelToggle(title: "Show the button", isOn: $settings.fastButton)
+                PixelPicker(title: "Speed", selection: $settings.fastSpeed, options: (2...4).map { (value: $0, name: "\($0)x") })
             }
             PixelBox(header: "Controller",
                      footer: "Right stick moves the red half in Mad Mew Mew's fight. The options button pauses.") {

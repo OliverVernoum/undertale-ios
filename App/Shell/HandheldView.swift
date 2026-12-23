@@ -2,7 +2,7 @@ import UIKit
 
 /// Behind the picture and the controls in portrait: a wall from the area the player is in, and a frame.
 final class HandheldView: UIView {
-    /// A BSTitle, 1...7.
+    /// A BSTitle, 1...7, or 7 + a chapter of DELTARUNE.
     var area = 1 { didSet { if area != oldValue { setNeedsDisplay() } } }
     /// The game picture, in this view's coordinates.
     var picture = CGRect.zero { didSet { if picture != oldValue { setNeedsDisplay() } } }
@@ -10,7 +10,9 @@ final class HandheldView: UIView {
     // The same as "line" in tools/game_art.py, which colours the buttons.
     private static let lines: [(CGFloat, CGFloat, CGFloat)] = [
         (150, 92, 156), (104, 130, 178), (88, 98, 190), (188, 84, 46), (58, 132, 206), (146, 146, 150), (74, 136, 124),
+        (142, 142, 196), (52, 148, 216), (206, 62, 74), (92, 116, 230), (186, 86, 196), // chapters 1...5
     ]
+    static func line(_ area: Int) -> (CGFloat, CGFloat, CGFloat) { lines[min(max(area, 1), lines.count) - 1] }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -22,7 +24,7 @@ final class HandheldView: UIView {
 
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
-        let line = Self.lines[min(max(area, 1), Self.lines.count) - 1]
+        let line = Self.line(area)
         let colour = UIColor(red: line.0 / 255, green: line.1 / 255, blue: line.2 / 255, alpha: 1)
         colour.setFill()
         UIRectFill(bounds)

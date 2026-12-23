@@ -73,9 +73,10 @@ jobs:
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
             perl -e 'alarm 60; exec @ARGV' xcrun simctl launch --console-pty "$device" "$id" -videotest YES | tee out/video.log || true
-            for screen in home extras settings controls controls-settings dojo mods about pause chooser deltarune-home deltarune-dojo; do shot $screen -screen $screen; done
+            for screen in home extras settings controls controls-settings dojo mods about saves pause chooser deltarune-home deltarune-dojo deltarune-saves; do shot $screen -screen $screen; done
             shot normal -screen controls -normalRules YES
             shot off -screen controls -look 8
+            for chapter in 1 2 3 4 5; do shot chapter$chapter -screen deltarune-controls -controls.lastChapter $chapter; done
             shot hotland -screen controls -look 4
             shot stick -screen controls -stick 1
             shot wide -screen controls -landscape YES

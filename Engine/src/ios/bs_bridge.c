@@ -27,6 +27,7 @@
 #include "extras_pack.h"
 #include "extras_dr_dojo.h"
 #include "extras_look.h"
+#include "extras_assist.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -200,6 +201,7 @@ static bool startGame(const char* dataWinPath, const char* savesPath, uint32_t h
     applyExtras();
     if (gExtrasOn) ExtrasPack_start(dataWin, dataWinPath);
 
+    Assist_start();
     resetGLState();
     VMContext* vm = VM_create(dataWin);
     Renderer* renderer = GLRenderer_create();
@@ -367,6 +369,7 @@ static void stopGame(void) {
     if (runner == nullptr) return;
     gRunner = nullptr;
     gAudioDevice = nullptr;
+    Assist_stop();
     ExtrasMewmew_stop(runner);
     ExtrasConsole_stop();
     VisualExtras_stop();
@@ -425,12 +428,33 @@ void bs_begin_frame(void) {
     RunnerMouse_beginFrame(gRunner->mouse);
 }
 
+bool bs_dojo_waiting(void) {
+    return (gExtrasOn && VisualExtras_dojoWaiting()) || DrDojo_waiting();
+}
+
+static bool dojoRuns(void) {
+    return DrDojo_active() || (gExtrasOn && (VisualExtras_dojoRuns() || ExtrasMewmew_practising()));
+}
+
+int32_t bs_dojo_won(void) {
+    return VisualExtras_dojoWon() + ExtrasMewmew_practiceWon();
+}
+
+int32_t bs_chapter(void) {
+    return gRunner == nullptr || gExtrasOn ? 0 : Assist_chapter(gRunner);
+}
+
+bool bs_save_chapter_wall(const char* pngPath) {
+    return bs_chapter() != 0 && gMappedLoading && Assist_saveWall(gRunner, pngPath);
+}
+
 BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSeconds) {
     Runner* runner = gRunner;
     if (runner == nullptr || runner->shouldExit) return BS_FRAME_EXIT;
 
     if (0.0f > deltaSeconds) deltaSeconds = 0.0f;
     runner->deltaTime = deltaSeconds * 1000000;
+    Assist_beforeStep(runner);
     if (!gExtrasOn) {
         Runner_step(runner);
     } else {
@@ -443,6 +467,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
         if (ExtrasMewmew_wantsExit()) return BS_FRAME_EXIT;
         VisualExtras_beginFrame(runner);
     }
+    Assist_afterStep(runner, dojoRuns(), bs_dojo_waiting());
     // Capped so that a lag spike does not finish an audio fade at once
     runner->audioSystem->vtable->update(runner->audioSystem, deltaSeconds > 0.1f ? 0.1f : deltaSeconds);
 
@@ -487,7 +512,8 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     if (runner->pendingWorkingDirectory != nullptr) return changeGame();
     if (gTextureBudget != 0) unloadPages(gTextureBudget, PAGE_IDLE_FRAMES);
     // Like the original runner, a frame that queued a room change is not presented
-    bool present = runner->pendingRoom == -1 && !(gExtrasOn && VisualExtras_dojoWaiting()) && !DrDojo_waiting();
+    bool present = runner->pendingRoom == -1 && !bs_dojo_waiting();
+    if (present) Assist_soften(gHostFramebuffer, widthPx, heightPx);
     bool roomChange = runner->pendingRoom >= 0;
     Runner_handlePendingRoomChange(runner);
     if (roomChange) DrDojo_roomChanged(runner);

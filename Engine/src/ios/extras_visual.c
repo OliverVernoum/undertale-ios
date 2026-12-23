@@ -817,104 +817,127 @@ void VisualExtras_endInstance(MAYBE_UNUSED Runner* runner) {
 
 // ===[ Battle Dojo ]===
 
-typedef struct { const char* name; int32_t area; bool boss; int32_t group; const char* room; } DojoEntry;
+typedef struct { const char* name; int32_t area; BSDojoKind kind; int32_t group; const char* room; } DojoEntry;
+#define REGULAR BS_DOJO_REGULAR
+#define MINI BS_DOJO_MINI
+#define MAIN BS_DOJO_MAIN
+#define SECRET BS_DOJO_SECRET
+#define GENOCIDE BS_DOJO_GENOCIDE
 static const DojoEntry DOJO[] = {
-    { "Froggit", BS_TITLE_RUINS, false, 4, "room_ruins5" },
-    { "Whimsun", BS_TITLE_RUINS, false, 5, "room_ruins5" },
-    { "Moldsmal", BS_TITLE_RUINS, false, 7, "room_ruins5" },
-    { "Froggit + Whimsun", BS_TITLE_RUINS, false, 6, "room_ruins8" },
-    { "Moldsmal x3", BS_TITLE_RUINS, false, 8, "room_ruins8" },
-    { "Loox", BS_TITLE_RUINS, false, 13, "room_ruins12" },
-    { "Vegetoid", BS_TITLE_RUINS, false, 18, "room_ruins12" },
-    { "Migosp + Vegetoid", BS_TITLE_RUINS, false, 12, "room_ruins12" },
-    { "Loox + Vegetoid + Migosp", BS_TITLE_RUINS, false, 15, "room_ruins12" },
-    { "Dummy", BS_TITLE_RUINS, false, 2, "room_ruins3" },
-    { "Napstablook", BS_TITLE_RUINS, true, 20, "room_ruins9" },
-    { "Toriel", BS_TITLE_RUINS, true, 22, "room_basement4" },
+    { "Froggit", BS_TITLE_RUINS, REGULAR, 4, "room_ruins5" },
+    { "Whimsun", BS_TITLE_RUINS, REGULAR, 5, "room_ruins5" },
+    { "Moldsmal", BS_TITLE_RUINS, REGULAR, 7, "room_ruins5" },
+    { "Froggit + Whimsun", BS_TITLE_RUINS, REGULAR, 6, "room_ruins8" },
+    { "Moldsmal x3", BS_TITLE_RUINS, REGULAR, 8, "room_ruins8" },
+    { "Loox", BS_TITLE_RUINS, REGULAR, 13, "room_ruins12" },
+    { "Vegetoid", BS_TITLE_RUINS, REGULAR, 18, "room_ruins12" },
+    { "Migosp + Vegetoid", BS_TITLE_RUINS, REGULAR, 12, "room_ruins12" },
+    { "Loox + Vegetoid + Migosp", BS_TITLE_RUINS, REGULAR, 15, "room_ruins12" },
+    { "Dummy", BS_TITLE_RUINS, REGULAR, 2, "room_ruins3" },
+    { "Napstablook", BS_TITLE_RUINS, MINI, 20, "room_ruins9" },
+    { "Toriel", BS_TITLE_RUINS, MAIN, 22, "room_basement4" },
 
-    { "Snowdrake + Chilldrake", BS_TITLE_SNOWDIN, false, 30, "room_tundra4" },
-    { "Icecap", BS_TITLE_SNOWDIN, false, 32, "room_tundra4" },
-    { "Jerry", BS_TITLE_SNOWDIN, false, 34, "room_tundra4" },
-    { "Icecap + Jerry", BS_TITLE_SNOWDIN, false, 35, "room_tundra4" },
-    { "Icecap + Jerry + Chilldrake", BS_TITLE_SNOWDIN, false, 36, "room_tundra4" },
-    { "Gyftrot", BS_TITLE_SNOWDIN, false, 28, "room_tundra_iceexit" },
-    { "Lesser Dog", BS_TITLE_SNOWDIN, false, 24, "room_tundra_lesserdog" },
-    { "Doggo", BS_TITLE_SNOWDIN, true, 23, "room_tundra5" },
-    { "Dogamy and Dogaressa", BS_TITLE_SNOWDIN, true, 25, "room_tundra_xoxosmall" },
-    { "Greater Dog", BS_TITLE_SNOWDIN, true, 26, "room_tundra_poffzone" },
-    { "Glyde", BS_TITLE_SNOWDIN, true, 135, "room_tundra_dangerbridge" },
-    { "Papyrus", BS_TITLE_SNOWDIN, true, 27, "room_fogroom" },
+    { "Snowdrake + Chilldrake", BS_TITLE_SNOWDIN, REGULAR, 30, "room_tundra4" },
+    { "Icecap", BS_TITLE_SNOWDIN, REGULAR, 32, "room_tundra4" },
+    { "Jerry", BS_TITLE_SNOWDIN, REGULAR, 34, "room_tundra4" },
+    { "Icecap + Jerry", BS_TITLE_SNOWDIN, REGULAR, 35, "room_tundra4" },
+    { "Icecap + Jerry + Chilldrake", BS_TITLE_SNOWDIN, REGULAR, 36, "room_tundra4" },
+    { "Gyftrot", BS_TITLE_SNOWDIN, REGULAR, 28, "room_tundra_iceexit" },
+    { "Lesser Dog", BS_TITLE_SNOWDIN, REGULAR, 24, "room_tundra_lesserdog" },
+    { "Doggo", BS_TITLE_SNOWDIN, MINI, 23, "room_tundra5" },
+    { "Dogamy and Dogaressa", BS_TITLE_SNOWDIN, MINI, 25, "room_tundra_xoxosmall" },
+    { "Greater Dog", BS_TITLE_SNOWDIN, MINI, 26, "room_tundra_poffzone" },
+    { "Glyde", BS_TITLE_SNOWDIN, SECRET, 135, "room_tundra_dangerbridge" },
+    { "Papyrus", BS_TITLE_SNOWDIN, MAIN, 27, "room_fogroom" },
 
-    { "Aaron", BS_TITLE_WATERFALL, false, 40, "room_water12" },
-    { "Temmie", BS_TITLE_WATERFALL, false, 41, "room_water16" },
-    { "Woshua", BS_TITLE_WATERFALL, false, 43, "room_water12" },
-    { "Moldsmal + Moldbygg", BS_TITLE_WATERFALL, false, 42, "room_water12" },
-    { "Woshua + Aaron", BS_TITLE_WATERFALL, false, 54, "room_water12" },
-    { "Woshua + Moldbygg", BS_TITLE_WATERFALL, false, 55, "room_water12" },
-    { "Shyren", BS_TITLE_WATERFALL, true, 44, "room_water15" },
-    { "Mad Dummy", BS_TITLE_WATERFALL, true, 45, "room_water_trashzone2" },
-    { "Undyne", BS_TITLE_WATERFALL, true, 47, "room_water_undynefinal" },
-    { "Undyne the Undying", BS_TITLE_WATERFALL, true, 92, "room_water_undynefinal" },
+    { "Aaron", BS_TITLE_WATERFALL, REGULAR, 40, "room_water12" },
+    { "Temmie", BS_TITLE_WATERFALL, REGULAR, 41, "room_water16" },
+    { "Woshua", BS_TITLE_WATERFALL, REGULAR, 43, "room_water12" },
+    { "Moldsmal + Moldbygg", BS_TITLE_WATERFALL, REGULAR, 42, "room_water12" },
+    { "Woshua + Aaron", BS_TITLE_WATERFALL, REGULAR, 54, "room_water12" },
+    { "Woshua + Moldbygg", BS_TITLE_WATERFALL, REGULAR, 55, "room_water12" },
+    { "Shyren", BS_TITLE_WATERFALL, MINI, 44, "room_water15" },
+    { "Mad Dummy", BS_TITLE_WATERFALL, MINI, 45, "room_water_trashzone2" },
+    { "Undyne", BS_TITLE_WATERFALL, MAIN, 47, "room_water_undynefinal" },
+    { "Undyne the Undying", BS_TITLE_WATERFALL, GENOCIDE, 92, "room_water_undynefinal" },
 
-    { "Vulkin", BS_TITLE_HOTLAND, false, 51, "room_fire6" },
-    { "Tsunderplane", BS_TITLE_HOTLAND, false, 50, "room_fire6" },
-    { "Pyrope", BS_TITLE_HOTLAND, false, 52, "room_fire6" },
-    { "Tsunderplane + Vulkin", BS_TITLE_HOTLAND, false, 77, "room_fire6" },
-    { "Pyrope x2", BS_TITLE_HOTLAND, false, 78, "room_fire6" },
-    { "Vulkin x2", BS_TITLE_HOTLAND, false, 79, "room_fire6" },
-    { "Royal Guards 01 and 02", BS_TITLE_HOTLAND, true, 49, "room_fire_boysnightout" },
-    { "Muffet", BS_TITLE_HOTLAND, true, 56, "room_fire_spider" },
-    { "Mettaton (quiz)", BS_TITLE_HOTLAND, true, 48, "room_fire_lab1" },
-    { "Mettaton (box form)", BS_TITLE_HOTLAND, true, 80, "room_fire_lab1" },
-    { "So Sorry", BS_TITLE_HOTLAND, true, 140, "room_fire_sorry" },
+    { "Vulkin", BS_TITLE_HOTLAND, REGULAR, 51, "room_fire6" },
+    { "Tsunderplane", BS_TITLE_HOTLAND, REGULAR, 50, "room_fire6" },
+    { "Pyrope", BS_TITLE_HOTLAND, REGULAR, 52, "room_fire6" },
+    { "Tsunderplane + Vulkin", BS_TITLE_HOTLAND, REGULAR, 77, "room_fire6" },
+    { "Pyrope x2", BS_TITLE_HOTLAND, REGULAR, 78, "room_fire6" },
+    { "Vulkin x2", BS_TITLE_HOTLAND, REGULAR, 79, "room_fire6" },
+    { "Royal Guards 01 and 02", BS_TITLE_HOTLAND, MINI, 49, "room_fire_boysnightout" },
+    { "Muffet", BS_TITLE_HOTLAND, MINI, 56, "room_fire_spider" },
+    { "Mettaton (quiz)", BS_TITLE_HOTLAND, MINI, 48, "room_fire_lab1" },
+    { "Mettaton (box form)", BS_TITLE_HOTLAND, MINI, 80, "room_fire_lab1" },
+    { "So Sorry", BS_TITLE_HOTLAND, SECRET, 140, "room_fire_sorry" },
 
-    { "Final Froggit", BS_TITLE_CORE, false, 61, "room_fire_core2" },
-    { "Whimsalot", BS_TITLE_CORE, false, 63, "room_fire_core2" },
-    { "Astigmatism", BS_TITLE_CORE, false, 62, "room_fire_core2" },
-    { "Madjick", BS_TITLE_CORE, false, 59, "room_fire_core2" },
-    { "Knight Knight", BS_TITLE_CORE, false, 60, "room_fire_core2" },
-    { "Final Froggit + Astigmatism + Whimsalot", BS_TITLE_CORE, false, 67, "room_fire_core2" },
-    { "Knight Knight + Madjick", BS_TITLE_CORE, true, 68, "room_fire_core2" },
-    { "Royal Guards 03 and 04", BS_TITLE_CORE, true, 76, "room_fire_core2" },
-    { "Mettaton EX", BS_TITLE_CORE, true, 81, "room_fire_core_metttest" },
-    { "Mettaton NEO", BS_TITLE_CORE, true, 94, "room_fire_core_metttest" },
+    { "Final Froggit", BS_TITLE_CORE, REGULAR, 61, "room_fire_core2" },
+    { "Whimsalot", BS_TITLE_CORE, REGULAR, 63, "room_fire_core2" },
+    { "Astigmatism", BS_TITLE_CORE, REGULAR, 62, "room_fire_core2" },
+    { "Madjick", BS_TITLE_CORE, REGULAR, 59, "room_fire_core2" },
+    { "Knight Knight", BS_TITLE_CORE, REGULAR, 60, "room_fire_core2" },
+    { "Final Froggit + Astigmatism + Whimsalot", BS_TITLE_CORE, REGULAR, 67, "room_fire_core2" },
+    { "Knight Knight + Madjick", BS_TITLE_CORE, MINI, 68, "room_fire_core2" },
+    { "Royal Guards 03 and 04", BS_TITLE_CORE, MINI, 76, "room_fire_core2" },
+    { "Mettaton EX", BS_TITLE_CORE, MAIN, 81, "room_fire_core_metttest" },
+    { "Mettaton NEO", BS_TITLE_CORE, GENOCIDE, 94, "room_fire_core_metttest" },
 
-    { "Migospel", BS_TITLE_RUINS, false, 121, "room_ruins12" },
-    { "Parsnik", BS_TITLE_RUINS, false, 122, "room_ruins12" },
-    { "Moldessa x2", BS_TITLE_RUINS, false, 123, "room_ruins12" },
-    { "Astigmatism + Migospel + Moldessa", BS_TITLE_RUINS, false, 133, "room_ruins12" },
+    { "Migospel", BS_TITLE_RUINS, REGULAR, 121, "room_ruins12" },
+    { "Parsnik", BS_TITLE_RUINS, REGULAR, 122, "room_ruins12" },
+    { "Moldessa x2", BS_TITLE_RUINS, REGULAR, 123, "room_ruins12" },
+    { "Astigmatism + Migospel + Moldessa", BS_TITLE_RUINS, REGULAR, 133, "room_ruins12" },
 
-    { "Memoryhead x3", BS_TITLE_TRUE_LAB, true, 85, "room_truelab_operatingroom" },
-    { "Lemon Bread", BS_TITLE_TRUE_LAB, true, 82, "room_truelab_shower" },
-    { "Reaper Bird", BS_TITLE_TRUE_LAB, true, 83, "room_truelab_fan" },
-    { "Endogeny", BS_TITLE_TRUE_LAB, true, 86, "room_truelab_fan" },
+    { "Memoryhead x3", BS_TITLE_TRUE_LAB, MINI, 85, "room_truelab_operatingroom" },
+    { "Lemon Bread", BS_TITLE_TRUE_LAB, MINI, 82, "room_truelab_shower" },
+    { "Reaper Bird", BS_TITLE_TRUE_LAB, MINI, 83, "room_truelab_fan" },
+    { "Endogeny", BS_TITLE_TRUE_LAB, MINI, 86, "room_truelab_fan" },
 
-    { "Asgore", BS_TITLE_NEW_HOME, true, 101, "room_castle_barrier" },
-    { "Sans", BS_TITLE_NEW_HOME, true, 95, "room_sanscorridor" },
-    { "Asriel Dreemurr", BS_TITLE_NEW_HOME, true, 255, "room_castle_barrier" },
+    { "Asgore", BS_TITLE_NEW_HOME, MAIN, 101, "room_castle_barrier" },
+    { "Sans", BS_TITLE_NEW_HOME, GENOCIDE, 95, "room_sanscorridor" },
+    { "Asriel Dreemurr", BS_TITLE_NEW_HOME, MAIN, 255, "room_castle_barrier" },
 };
 #define DOJO_COUNT ((int32_t) (sizeof(DOJO) / sizeof(*DOJO)))
 
-static struct { int32_t index, level; bool begun, inBattle; } gDojo = { -1 };
+static struct {
+    int32_t* battles;
+    int32_t count, won, level;
+    bool heal, begun, inBattle, active;
+    bool carried; // hp and items are from the fight before
+    double hp, items[8];
+} gDojo;
 
 int32_t bs_dojo_count(void) { return DOJO_COUNT; }
 
 BSDojoBattle bs_dojo_battle(int32_t index) {
     static const char* const areas[BS_TITLE_COUNT] = { "", "Ruins", "Snowdin", "Waterfall", "Hotland", "CORE", "New Home", "True Lab" };
-    if (0 > index || index >= DOJO_COUNT) return (BSDojoBattle) { "", "", false };
-    return (BSDojoBattle) { DOJO[index].name, areas[DOJO[index].area], DOJO[index].boss };
+    if (0 > index || index >= DOJO_COUNT) return (BSDojoBattle) { "", "", BS_DOJO_REGULAR };
+    return (BSDojoBattle) { DOJO[index].name, areas[DOJO[index].area], DOJO[index].kind };
 }
 
-bool bs_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, int32_t index, int32_t level) {
-    if (0 > index || index >= DOJO_COUNT || bs_is_running()) return false;
-    gDojo.index = index;
+static void dojoStop(void) {
+    free(gDojo.battles);
+    gDojo.battles = nullptr;
+    gDojo.active = false; // won stays readable
+}
+
+bool bs_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, const int32_t* battles, int32_t count, int32_t level, bool healBetween) {
+    if (bs_is_running() || battles == nullptr || count < 1 || count > DOJO_COUNT) return false;
+    repeat(count, i) if (0 > battles[i] || battles[i] >= DOJO_COUNT) return false;
+    dojoStop();
+    memset(&gDojo, 0, sizeof(gDojo));
+    gDojo.battles = safeMalloc((size_t) count * sizeof(*battles));
+    memcpy(gDojo.battles, battles, (size_t) count * sizeof(*battles));
+    gDojo.count = count;
     gDojo.level = level < 1 ? 1 : level > 20 ? 20 : level;
-    gDojo.begun = gDojo.inBattle = false;
+    gDojo.heal = healBetween;
+    gDojo.active = true;
     if (bs_start(dataWinPath, scratchPath, hostFramebuffer)) {
         if (gExtrasOn) return true;
         bs_stop();
     }
-    gDojo.index = -1;
+    dojoStop();
     return false;
 }
 
@@ -930,7 +953,7 @@ static void dojoBegin(Runner* runner) {
         [BS_TITLE_TRUE_LAB] = { 51, 15, 50, 15, { 61, 61, 43, 43, 58, 58, 62, 36 } },
     };
     static const int32_t xpForLevel[21] = { 0, 0, 10, 30, 70, 120, 200, 300, 500, 800, 1200, 1700, 2500, 3500, 5000, 7000, 10000, 15000, 25000, 50000, 99999 };
-    const DojoEntry* entry = &DOJO[gDojo.index];
+    const DojoEntry* entry = &DOJO[gDojo.battles[gDojo.won]];
     int32_t lv = gDojo.level, script = assetId("SCR_GAMESTART"), battleRoom = assetId("room_battle"), currentRoom = assetId(entry->room);
     Instance* time = firstInstance("obj_time");
     if (0 > script || 0 > battleRoom || 0 > currentRoom || time == nullptr) {
@@ -945,31 +968,45 @@ static void dojoBegin(Runner* runner) {
     setGlobal("lv", -1, RValue_makeReal(lv));
     setGlobal("xp", -1, RValue_makeReal(xpForLevel[lv]));
     setGlobal("maxhp", -1, RValue_makeReal(lv == 20 ? 99 : 16 + 4 * lv));
-    setGlobal("hp", -1, RValue_makeReal(lv == 20 ? 99 : 16 + 4 * lv));
+    bool carry = gDojo.carried && !gDojo.heal;
+    setGlobal("hp", -1, RValue_makeReal(carry ? gDojo.hp : lv == 20 ? 99 : 16 + 4 * lv));
     setGlobal("at", -1, RValue_makeReal(lv == 20 ? 30 : 8 + 2 * lv));
     setGlobal("df", -1, RValue_makeReal(lv == 20 ? 30 : 9 + (lv + 3) / 4));
     setGlobal("weapon", -1, RValue_makeReal(kits[entry->area].weapon));
     setGlobal("armor", -1, RValue_makeReal(kits[entry->area].armor));
     setGlobal("adef", -1, RValue_makeReal(kits[entry->area].defense));
     setGlobal("wstrength", -1, RValue_makeReal(kits[entry->area].strength + (kits[entry->area].armor == 48 ? 5 : 0))); // the hat adds 5 AT
-    repeat(8, i) setGlobal("item", i, RValue_makeReal(kits[entry->area].items[i]));
+    repeat(8, i) setGlobal("item", i, RValue_makeReal(carry ? gDojo.items[i] : kits[entry->area].items[i]));
     setGlobal("currentroom", -1, RValue_makeReal(currentRoom));
     setGlobal("battlegroup", -1, RValue_makeReal(entry->group));
     runner->pendingRoom = battleRoom;
     gDojo.begun = true;
+    gDojo.inBattle = false;
 }
 
 bool VisualExtras_dojoFinished(Runner* runner) {
-    if (0 > gDojo.index || runner->shouldExit) return false;
+    if (!gDojo.active || runner->shouldExit) return false;
     if (!gDojo.begun) {
         // obj_time has set the language and the texts up by the time it leaves room_start
         if (inRoom("room_introstory")) dojoBegin(runner);
         return false;
     }
     if (inRoom("room_battle")) gDojo.inBattle = true;
-    return gDojo.inBattle && runner->pendingRoom != -1; // back to the overworld, or to the game over room
+    if (!gDojo.inBattle || runner->pendingRoom == -1) return false;
+    // Back to the overworld, unless it is the game over room or the player ran
+    Instance* controller = firstInstance("obj_battlecontroller");
+    if (runner->pendingRoom == assetId("room_gameover") || (controller != nullptr && selfReal(controller, "runaway", 0) == 1)) return true;
+    gDojo.hp = globalReal("hp", -1);
+    repeat(8, i) gDojo.items[i] = globalReal("item", (int32_t) i);
+    gDojo.carried = true;
+    if (++gDojo.won == gDojo.count) return true;
+    runner->audioSystem->vtable->stopAll(runner->audioSystem);
+    dojoBegin(runner);
+    return false;
 }
-bool VisualExtras_dojoWaiting(void) { return gDojo.index >= 0 && !gDojo.inBattle; }
+bool VisualExtras_dojoRuns(void) { return gDojo.active; }
+int32_t VisualExtras_dojoWon(void) { return gDojo.won; }
+bool VisualExtras_dojoWaiting(void) { return gDojo.active && !gDojo.inBattle; }
 
 int32_t bs_area(void) {
     if (gRun == nullptr || gRun->currentRoom == nullptr) return AREA_NONE;
@@ -1009,6 +1046,7 @@ void VisualExtras_beginFrame(Runner* runner) {
 
 void VisualExtras_start(Runner* runner, const char* savesPath) {
     gRun = runner;
+    if (!gDojo.active) gDojo.won = 0;
     gSavesPath = safeStrdup(savesPath);
     gTick = 0;
     mapGlobals();
@@ -1044,5 +1082,5 @@ void VisualExtras_stop(void) {
     gLastDust = 0;
     gTitleArea = AREA_NONE;
     gOnTitle = false;
-    gDojo.index = -1;
+    dojoStop();
 }

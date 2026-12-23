@@ -7,7 +7,8 @@
 //   EXTRAS=frame:border:consoleContent,...  TEXT=frame:words (backspace is <)
 //   POKE=frame:name=value,...  name is a global, object.variable, flag.N, or room with a room name as value
 //   PEEK=frame:name,...        prints it after that frame
-//   env: VISUAL="title,colours,backdrops,damage" (numbers), DOJO=index:level (starts that battle in saves/)
+//   env: VISUAL="title,colours,backdrops,damage" (numbers), DOJO=index+index+...:level (fights those in saves/, HEAL=1)  PRACTICE=1|2 (see BSPractice)  CALM=1
+//   EVENTS=1 (prints hits)  WALL=file.png (saves the chapter's wall at the last frame)  BRIGHT=1 (prints sudden changes of brightness)
 //   harness music file.ogg data.win  plays menu music and blips for a moment
 //   harness dojo           lists the battles
 //   harness titles saves/  prints the unlocked title screens
@@ -269,6 +270,17 @@ static void drBefore(int frame) { // between bs_begin_frame and the step
     if (getenv("WEAK") && gDrSince > 0 && gDrSince % atoi(getenv("WEAK")) == 0) for (int i = 0; i < 3; i++) if (drGlobal("monsterhp", i) > 1) drSetGlobal("monsterhp", i, 1);
 }
 
+// Undertale's dojo: the same bot
+static void utBefore(int frame) {
+    if (!getenv("BOT")) return;
+    if (frame % 6 == 0) bs_key('Z', false);
+    else bs_key('Z', frame % 6 >= 3);
+    if (bs_dojo_waiting() || !drExists("obj_battlecontroller")) return;
+    bool lose = getenv("LOSE") && bs_dojo_won() == atoi(getenv("LOSE"));
+    if (lose || !getenv("PRACTICE")) drSetGlobal("hp", -1, lose ? 1 : drGlobal("maxhp", -1));
+    if (getenv("WEAK") && frame % atoi(getenv("WEAK")) == 0) for (int i = 0; i < 3; i++) if (drGlobal("monsterhp", i) > 1) drSetGlobal("monsterhp", i, 1);
+}
+
 static void drAfter(int frame, const char* dir, GLuint fbo, int w, int h) {
     static int won, turns, phase;
     if (bs_dr_dojo_won() != won) {
@@ -455,7 +467,7 @@ static int changeTests(const char* game, const char* scratch, int rounds) {
     }
     bs_stop();
     snprintf(path, sizeof(path), "%s/chapter2_windows/data.win", root); // the dojo is Undertale's
-    assert(!bs_dojo_start(path, saves, fbo, 0, 1) && !bs_mewmew_start(path, saves, fbo, 1) && !bs_is_running());
+    assert(!bs_dojo_start(path, saves, fbo, (int32_t[]) { 0 }, 1, 1, true) && !bs_mewmew_start(path, saves, fbo, 1) && !bs_is_running());
     puts("change tests passed");
     return 0;
 }
@@ -474,7 +486,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 2 && strcmp(argv[1], "dojo") == 0) {
-        for (int i = 0; i < bs_dojo_count(); i++) printf("%d|%s|%s|%d\n", i, bs_dojo_battle(i).name, bs_dojo_battle(i).area, bs_dojo_battle(i).boss);
+        for (int i = 0; i < bs_dojo_count(); i++) printf("%d|%s|%s|%d\n", i, bs_dojo_battle(i).name, bs_dojo_battle(i).area, bs_dojo_battle(i).kind);
         return 0;
     }
     if (argc == 2 && strcmp(argv[1], "drdojo") == 0) {
@@ -517,14 +529,19 @@ int main(int argc, char** argv) {
     if (getenv("VOLUME")) bs_set_master_volume((float) atof(getenv("VOLUME")));
     volumes(-1);
 
-    int title = 0, coloured = 0, backdrops = 0, damaged = 0, dojo = -1, level = 1;
+    int title = 0, coloured = 0, backdrops = 0, damaged = 0, dojo[256], dojoCount = 0, level = 1;
     int coloursAt = getenv("COLOURS_AT") ? atoi(getenv("COLOURS_AT")) : -1;
     if (getenv("VISUAL")) sscanf(getenv("VISUAL"), "%d,%d,%d,%d", &title, &coloured, &backdrops, &damaged);
     BSExtras extras = { .title = title, .coloredSprites = coloured, .battleBackgrounds = backdrops, .damagedSprites = damaged, .madMewMew = true };
     bs_set_extras(extras);
     if (getenv("FUN")) bs_set_fun_value(atoi(getenv("FUN")));
     if (getenv("DRDOJO")) parseBattles(getenv("DRDOJO"));
-    if (getenv("DOJO")) sscanf(getenv("DOJO"), "%d:%d", &dojo, &level);
+    if (getenv("DOJO")) {
+        for (const char* p = getenv("DOJO"); p; p = strpbrk(p, "+") ? strpbrk(p, "+") + 1 : NULL) dojo[dojoCount++] = atoi(p);
+        if (strchr(getenv("DOJO"), ':')) level = atoi(strchr(getenv("DOJO"), ':') + 1);
+    }
+    if (getenv("PRACTICE")) bs_set_practice(atoi(getenv("PRACTICE")));
+    if (getenv("CALM")) bs_set_calm(true);
 
     initGL();
     GLuint fbo = makeFramebuffer(w, h);
@@ -532,7 +549,7 @@ int main(int argc, char** argv) {
     int glErrors = 0;
     for (int cycle = 0; cycle < cycles; cycle++) {
         double t0 = now();
-        assert((gDrCount > 0 ? bs_dr_dojo_start(argv[2], argv[3], fbo, gDrList, gDrCount, getenv("HEAL") != NULL) : dojo >= 0 ? bs_dojo_start(argv[2], argv[3], fbo, dojo, level) : bs_start(argv[2], argv[3], fbo)) && bs_is_running());
+        assert((gDrCount > 0 ? bs_dr_dojo_start(argv[2], argv[3], fbo, gDrList, gDrCount, getenv("HEAL") != NULL) : dojoCount > 0 ? bs_dojo_start(argv[2], argv[3], fbo, dojo, dojoCount, level, getenv("HEAL") != NULL) : bs_start(argv[2], argv[3], fbo)) && bs_is_running());
         assert(!bs_start(argv[2], argv[3], fbo)); // second start is refused, the first keeps running
         printf("cycle %d: start %.2fs, %d Hz\n", cycle, now() - t0, bs_target_hz());
         double worst = 0, total = 0;
@@ -563,6 +580,8 @@ int main(int argc, char** argv) {
             if (gGame) pokes(getenv("POKE"), frame);
             if (frame == coloursAt) { extras.coloredSprites = !extras.coloredSprites; bs_set_extras(extras); }
             if (gDrCount > 0 && gGame) drBefore(frame);
+            if (dojoCount > 0 && gGame) utBefore(frame);
+            int wonBefore = bs_dojo_won();
             BSFrameResult result = bs_step_and_draw(w, h, 1.0f / 30);
             if (gDrCount > 0) drAfter(frame, argv[4], fbo, w, h);
             double spent = now() - t0;
@@ -570,6 +589,22 @@ int main(int argc, char** argv) {
             if (spent > worst) worst = spent;
             for (GLenum e; (e = glGetError()) != GL_NO_ERROR;) if (glErrors++ < 10) printf("GL error 0x%x at frame %d\n", e, frame);
             peeks(getenv("PEEK"), frame);
+            if (bs_dojo_won() != wonBefore) printf("frame %d: won %d of %d\n", frame, bs_dojo_won(), dojoCount);
+            uint32_t events = bs_take_events();
+            if (getenv("EVENTS") && events) printf("frame %d: %s%s\n", frame, events & BS_EVENT_HURT ? "hurt " : "", events & BS_EVENT_HIT ? "hit" : "");
+            if (getenv("BRIGHT") && result == BS_FRAME_PRESENT) {
+                static double before = 0;
+                unsigned char* pixels = malloc((size_t) w * h * 4);
+                double sum = 0;
+                glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+                glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+                for (int i = 0; i < w * h * 4; i += 4) sum += pixels[i] * .3 + pixels[i + 1] * .6 + pixels[i + 2] * .1;
+                sum /= (double) w * h * 255;
+                if (sum - before > 0.1) printf("frame %d: flash %.2f -> %.2f\n", frame, before, sum);
+                before = sum;
+                free(pixels);
+            }
+            if (getenv("WALL") && frame == frames - 1) printf("chapter %d, wall %d\n", bs_chapter(), bs_save_chapter_wall(getenv("WALL")));
             if (getenv("AREA") && frame == frames - 1) printf("area %d\n", bs_area());
             if (listed(argv[8], frame)) saveShot(argv[4], cycle, frame, fbo, w, h);
             if (listed(getenv("WARN"), frame)) bs_memory_warning();

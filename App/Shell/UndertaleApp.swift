@@ -18,7 +18,7 @@ final class AppModel: ObservableObject {
     enum Screen: Equatable {
         case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun)
         // Only reached by the DEBUG launch argument, for screenshots.
-        case page(SettingsView.Page), preview(pause: Bool)
+        case page(SettingsView.Page), preview(pause: Bool), saves
     }
 
     @Published var screen = Screen.home
@@ -26,7 +26,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var game = Game.undertale
     @Published var showSettings = false
     var editAfterSettings = false
-    /// How a DELTARUNE rush went.
+    /// How a dojo run went.
     @Published var dojoResult: String?
     let library = GameLibrary.shared
 
@@ -61,7 +61,7 @@ final class AppModel: ObservableObject {
 
 #if DEBUG
 extension AppModel {
-    /// `-screen home|chooser|deltarune-home|deltarune-dojo|extras|settings|controls|controls-settings|dojo|mods|about|pause` opens that screen without a game.
+    /// `-screen home|chooser|deltarune-home|deltarune-dojo|deltarune-saves|deltarune-controls|extras|settings|controls|controls-settings|dojo|mods|about|saves|pause` opens that screen without a game.
     func applyLaunchScreen() {
         // Always written, so one screenshot's style does not carry over to the next.
         if UserDefaults.standard.string(forKey: "screen") != nil {
@@ -81,9 +81,16 @@ extension AppModel {
         case "settings": screen = .page(.main)
         case "mods": screen = .page(.mods)
         case "about": screen = .page(.about)
+        case "saves": screen = .saves
         case "controls-settings": screen = .page(.controls)
         case "controls": screen = .preview(pause: false)
         case "pause": screen = .preview(pause: true)
+        case "deltarune-saves":
+            game = .deltarune
+            screen = .saves
+        case "deltarune-controls":
+            game = .deltarune
+            screen = .preview(pause: false)
         case "deltarune-dojo":
             UserDefaults.standard.set(true, forKey: "deltarune.dojo.spoilersAccepted")
             game = .deltarune
@@ -117,12 +124,8 @@ struct RootView: View {
             case .deltaruneHome:
                 DeltaruneHomeView(model: model, library: library)
             case .dojo:
-                if model.game == .deltarune {
-                    DeltaruneDojoView(result: $model.dojoResult, start: { model.screen = .dojoBattle($0) },
-                                      close: { model.screen = .deltaruneHome })
-                } else {
-                    DojoView(start: { model.screen = .dojoBattle($0) }, close: { model.screen = .home })
-                }
+                DojoView(game: model.game, result: $model.dojoResult, start: { model.screen = .dojoBattle($0) },
+                         close: { model.screen = model.homeScreen })
             case .playing:
                 game()
             case .editingLayout:
@@ -131,6 +134,8 @@ struct RootView: View {
                 game(dojo: run)
             case .page(let page):
                 SettingsView(page: page) { model.screen = model.homeScreen }
+            case .saves:
+                SavesView(game: model.game)
             case .preview(let pause):
                 game(preview: pause ? .pause : .controls)
             }
@@ -180,10 +185,10 @@ struct RootView: View {
                       preview: GameViewController.Preview? = nil) -> some View {
         GameScreen(game: model.game, editOnly: editOnly, dojo: dojo, preview: preview) { errorMessage in
             // A finished or quit practice battle goes back to the list.
-            if let dojo, !dojo.rush.isEmpty, errorMessage == nil {
-                let won = Int(bs_dr_dojo_won()), all = dojo.rush.count
-                model.dojoResult = won == all ? "You won\(all == 1 ? "" : " all \(all) fights")!"
-                    : all == 1 ? nil : "You won \(won) of \(all) fights."
+            if let dojo, errorMessage == nil {
+                model.dojoResult = GameViewController.dojoResult.flatMap {
+                    DojoRecords.finish($0, title: dojo.title, practice: dojo.isPractice)
+                }
             }
             model.screen = dojo != nil && errorMessage == nil ? .dojo : model.homeScreen
             library.message = errorMessage

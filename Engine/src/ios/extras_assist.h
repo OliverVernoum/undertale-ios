@@ -1,0 +1,18 @@
+// Help and feedback in every game: practice mode, softer flashes and shaking, hits as events, the walls of the DELTARUNE portrait look.
+#ifndef BS_EXTRAS_ASSIST_H
+#define BS_EXTRAS_ASSIST_H
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef struct Runner Runner;
+
+void Assist_start(void);                  // for each game that starts, a chapter too
+void Assist_stop(void);                   // the GL context is current
+void Assist_event(uint32_t event);         // for fights of our own
+int32_t Assist_practice(void);
+void Assist_beforeStep(Runner* runner);
+void Assist_afterStep(Runner* runner, bool dojo, bool waiting); // waiting: on the way to a dojo battle, HP is being set up
+void Assist_soften(uint32_t framebuffer, int32_t width, int32_t height); // over the finished picture, when it will be shown
+bool Assist_saveWall(Runner* runner, const char* path); // mapped loading only
+int32_t Assist_chapter(const Runner* runner); // 1...5, 0 = not in a chapter of DELTARUNE
+#endif

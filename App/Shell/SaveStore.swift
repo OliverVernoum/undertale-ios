@@ -92,7 +92,9 @@ enum SaveStore {
 struct SavesView: View {
     var game = Game.undertale
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var files: [URL] = []
+    @State private var summaries: [SaveSummary] = []
     @State private var backups: [URL] = []
     @State private var picking = false
     @State private var busy = false
@@ -116,7 +118,25 @@ struct SavesView: View {
                     .simultaneousGesture(TapGesture().onEnded { MenuMusic.shared.blip(BS_MENU_SELECT) })
                 }
             }
-            PixelBox(header: "Current saves") {
+            if !summaries.isEmpty {
+                PixelBox(header: "Where you are") {
+                    ForEach(summaries, id: \.title) { save in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(save.title): \(save.name)").font(Theme.font(.body)).foregroundStyle(Color(Theme.yellow))
+                            Text(save.detail).font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            if game == .deltarune {
+                PixelBox(header: "Steam Cloud", footer: "Opens Steam's own page in your browser. Sign in there, find DELTARUNE, download the files called filech… and dr.ini, then import them above. Steam does not let this app send saves back.") {
+                    PixelButton(title: "Get saves from Steam") {
+                        if let page = URL(string: "https://store.steampowered.com/account/remotestorage") { openURL(page) }
+                    }
+                }
+            }
+            PixelBox(header: "Save files") {
                 if files.isEmpty { Text("None yet").font(Theme.font(.body)).foregroundStyle(Color(Theme.grey)) }
                 ForEach(files, id: \.self) { Text($0.lastPathComponent).font(Theme.font(.body)) }
             }
@@ -169,6 +189,7 @@ struct SavesView: View {
 
     private func reload() {
         files = SaveStore.saveFiles(game)
+        summaries = SaveSummary.all(of: game, in: game.savesFolder)
         backups = SaveStore.backups(game)
     }
 

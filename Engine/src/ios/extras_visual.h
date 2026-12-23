@@ -10,5 +10,7 @@ void VisualExtras_drawBackdrop(Runner* runner); // before everything else in Run
 void VisualExtras_beginInstance(Runner* runner, Instance* inst);
 void VisualExtras_endInstance(Runner* runner);
 bool VisualExtras_dojoFinished(Runner* runner); // end of a step, before the pending room change is handled
+bool VisualExtras_dojoRuns(void);
+int32_t VisualExtras_dojoWon(void);
 bool VisualExtras_dojoWaiting(void);           // the battle has not been reached yet: do not show the frame
 #endif

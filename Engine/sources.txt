@@ -49,6 +49,7 @@ src/ios/extras_visual.c
 src/ios/extras_pack.c
 src/ios/extras_dr_dojo.c
 src/ios/extras_look.c
+src/ios/extras_assist.c
 src/ios/ma_audio_ios.m
 src/physics/physics.c
 src/physics/physics_box2d_timer.c
