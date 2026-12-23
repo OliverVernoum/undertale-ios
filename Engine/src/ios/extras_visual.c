@@ -910,7 +910,10 @@ bool bs_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t ho
     gDojo.index = index;
     gDojo.level = level < 1 ? 1 : level > 20 ? 20 : level;
     gDojo.begun = gDojo.inBattle = false;
-    if (bs_start(dataWinPath, scratchPath, hostFramebuffer)) return true;
+    if (bs_start(dataWinPath, scratchPath, hostFramebuffer)) {
+        if (gExtrasOn) return true;
+        bs_stop();
+    }
     gDojo.index = -1;
     return false;
 }

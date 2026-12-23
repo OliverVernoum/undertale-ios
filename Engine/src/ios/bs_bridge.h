@@ -119,6 +119,31 @@ void bs_menu_audio_stop(void);
 // While set, the game saves it like its own, and one-time events can happen again.
 void bs_set_fun_value(int32_t fun);
 
+// ===[ v4: games in several parts (DELTARUNE), memory. Every v2 and v3 extra works in Undertale 1.08 only and is idle in any other game. ]===
+
+// A game can start another data.win of its folder (game_change). bs_step_and_draw does that by itself, at the end of the step that asked for it:
+// it takes as long as bs_start, returns BS_FRAME_SKIP_PRESENT, and the app carries on as before. Saves folder, framebuffer, volumes and settings
+// stay. Every key starts released: one still held counts again from its next bs_key(..., true).
+// The target must be inside the folder of the data.win given to bs_start. Otherwise, or if it is missing or unusable, the result is
+// BS_FRAME_EXIT and bs_last_error says why.
+
+// One sentence for the user on why bs_start returned false or a change of game ended in BS_FRAME_EXIT. "" after an ordinary exit.
+// It stays until the next bs_start, also across bs_stop.
+const char* bs_last_error(void);
+
+// From the next start on (a change of game too): data.win is mapped instead of read into memory. Off by default.
+// The file must not be changed or replaced while the game runs.
+void bs_set_mapped_loading(bool on);
+
+// While the texture pages of the game take more than this many bytes, pages not drawn for two seconds are unloaded; they load again on use.
+// 0 = unlimited, the default. Pages in use are never unloaded, so the total can stay above it. Surfaces do not count.
+// Works with mapped loading only (without it there is nothing to load a page from again) and never in Undertale. Any time.
+void bs_set_texture_budget(uint64_t bytes);
+
+// On a system memory warning: unloads every page the last frame did not draw, under the same two conditions.
+// It makes GL calls, so not while the app is in the background.
+void bs_memory_warning(void);
+
 #ifdef __cplusplus
 }
 #endif

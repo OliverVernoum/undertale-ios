@@ -3357,12 +3357,11 @@ DataWin* DataWin_parse(const char* filePath, DataWinParserOptions options) {
     dw->lazyLoadRooms = options.lazyLoadRooms;
     dw->lazyLoadTextures = options.lazyLoadTextures;
     dw->lazyLoadAudio = options.lazyLoadAudio;
+    dw->fileSize = (size_t) fileSize; // DataWin_free also needs it, to unmap the file
     if (options.lazyLoadRooms || options.lazyLoadTextures || options.lazyLoadAudio) {
         dw->lazyLoadFile = file;
-        dw->fileSize = (size_t) fileSize;
     } else {
         dw->lazyLoadFile = nullptr;
-        dw->fileSize = 0;
         fclose(file);
     }
 

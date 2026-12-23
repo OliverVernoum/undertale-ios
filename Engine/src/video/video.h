@@ -41,5 +41,6 @@ struct VideoDecoder {
 VideoDecoder* VideoDecoder_createBackend(void);
 
 void Video_executePendingAsyncEvents(Runner* runner);
+void Video_shutdown(Runner* runner); // before the runner's audio and file systems go: the video state outlives a runner
 
 #endif /* _BS_VIDEO_H_ */

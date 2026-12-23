@@ -945,7 +945,9 @@ static void maGroupLoad(AudioSystem* audio, int32_t groupIndex) {
         options.lazyLoadAudio = audio->dw->lazyLoadAudio;
         if (audio->dw->mappedFile)
             options.loadType = DATAWINLOADTYPE_MAP_FILE;
-        DataWin *audioGroup = DataWin_parse(((MaAudioSystem*)audio)->fileSystem->vtable->resolvePath(((MaAudioSystem*)audio)->fileSystem, buf), options);
+        char* resolved = fileSystem->vtable->resolvePath(fileSystem, buf);
+        DataWin *audioGroup = DataWin_parse(resolved, options);
+        free(resolved);
         arrput(audio->audioGroups, audioGroup);
         free(buf);
     } else {

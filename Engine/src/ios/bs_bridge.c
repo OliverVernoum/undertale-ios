@@ -1,6 +1,7 @@
 #include "bs_bridge.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <GLES3/gl3.h>
@@ -16,6 +17,8 @@
 #include "gl/gl_renderer.h"
 #include "utils.h"
 #include "log.h"
+#include "stb_ds.h"
+#include "video.h"
 #include "extras.h"
 #include "extras_mewmew.h"
 #include "extras_console.h"
@@ -38,13 +41,37 @@ static float gMasterVolume = 1.0f;
 static GLuint gHostFramebuffer = 0;
 static int32_t gWindowW = 0;
 static int32_t gWindowH = 0;
+bool gExtrasOn;
 BSExtras gExtras;
 int32_t gFunValue;
+static BSExtras gWantedExtras; // what the app asked for; in force only for Undertale
+static int32_t gWantedFun = 0;
+
+static char gError[256];
+static char* gRootFolder = nullptr; // real path of the folder of the first data.win: game_change never leaves it
+static char* gSavesPath = nullptr;
+static bool gMappedLoading = false;
+static uint64_t gTextureBudget = 0;
+#define PAGE_IDLE_FRAMES 60 // about two seconds, so that pages used in turn are not decoded again and again
 
 void platformLog(const logType type, const char* format, va_list va) {
     static const char* const prefixes[] = { "", "Warning: ", "Error: ", "Debug: " };
     fputs(prefixes[type], stderr);
     vfprintf(stderr, format, va);
+}
+
+// For the app to show, see bs_last_error
+static bool fail(const char* format, ...) {
+    va_list va;
+    va_start(va, format);
+    vsnprintf(gError, sizeof(gError), format, va);
+    va_end(va);
+    logError("%s\n", gError);
+    return false;
+}
+
+const char* bs_last_error(void) {
+    return gError;
 }
 
 // ===[ data.win probe ]===
@@ -117,20 +144,22 @@ static bool getWindowSize(int32_t* outW, int32_t* outH) {
     return true;
 }
 
-bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFramebuffer) {
-    if (gRunner != nullptr) {
-        logWarn("bs_start called while a runner is already alive; ignoring\n");
-        return false;
-    }
-    if (savesPath == nullptr || bs_probe(dataWinPath, nullptr, 0) == 0) {
-        logError("Not a usable data.win: %s\n", dataWinPath != nullptr ? dataWinPath : "(null)");
-        return false;
-    }
-    bs_menu_audio_stop();
-    if (mkdir(savesPath, 0777) != 0 && errno != EEXIST) {
-        logError("Could not create saves dir %s: %s\n", savesPath, strerror(errno));
-        return false;
-    }
+static void applyExtras(void) {
+    gExtras = gExtrasOn ? gWantedExtras : (BSExtras) { 0 };
+    gFunValue = gExtrasOn ? gWantedFun : 0;
+}
+
+// The renderer takes a new context's state for granted, but a game may have left its own behind
+static void resetGLState(void) {
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDepthMask(GL_TRUE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glBlendEquation(GL_FUNC_ADD);
+}
+
+static bool startGame(const char* dataWinPath, const char* savesPath, uint32_t hostFramebuffer, char** gameArgs, int32_t gameArgCount) {
 
     DataWin* dataWin = DataWin_parse(
         dataWinPath,
@@ -160,12 +189,15 @@ bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFrame
             .parseTxtr = true,
             .parseAudo = true,
             .skipLoadingPreciseMasksForNonPreciseSprites = true,
-            .loadType = DATAWINLOADTYPE_LOAD_IN_MEMORY_AHEAD_OF_TIME,
+            .loadType = gMappedLoading ? DATAWINLOADTYPE_MAP_FILE : DATAWINLOADTYPE_LOAD_IN_MEMORY_AHEAD_OF_TIME,
         }
     );
-    if (dataWin == nullptr) return false;
-    ExtrasPack_start(dataWin, dataWinPath);
+    if (dataWin == nullptr) return fail("The game's data.win could not be read.");
+    gExtrasOn = dataWin->gen8.wadVersion == 16 && dataWin->gen8.name != nullptr && strcmp(dataWin->gen8.name, "UNDERTALE") == 0;
+    applyExtras();
+    if (gExtrasOn) ExtrasPack_start(dataWin, dataWinPath);
 
+    resetGLState();
     VMContext* vm = VM_create(dataWin);
     Renderer* renderer = GLRenderer_create();
     gHostFramebuffer = hostFramebuffer;
@@ -189,18 +221,106 @@ bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFrame
     Runner* runner = Runner_create(dataWin, vm, renderer, (FileSystem*) overlayFs, audioSystem, 0);
     runner->osType = OS_WINDOWS; // Undertale picks its touch/console code paths from os_type; we want the PC ones
     runner->getWindowSize = getWindowSize;
-    char* gameArgs[] = { "butterscotch" };
-    Runner_setGameArgs(runner, gameArgs, 1);
+    Runner_setGameArgs(runner, gameArgs, gameArgCount);
 
     gAudioDevice = maAudio != nullptr ? &maAudio->device : nullptr;
     bs_set_master_volume(gMasterVolume);
 
-    ExtrasConsole_start(runner);
-    VisualExtras_start(runner, savesPath);
+    if (gExtrasOn) {
+        ExtrasConsole_start(runner);
+        VisualExtras_start(runner, savesPath);
+    }
     Runner_initFirstRoom(runner);
     gRunner = runner;
-    ExtrasMewmew_start(runner, dataWinPath, savesPath);
+    if (gExtrasOn) ExtrasMewmew_start(runner, dataWinPath, savesPath);
     return true;
+}
+
+bool bs_start(const char* dataWinPath, const char* savesPath, uint32_t hostFramebuffer) {
+    if (gRunner != nullptr) {
+        logWarn("bs_start called while a runner is already alive; ignoring\n");
+        return false;
+    }
+    gError[0] = '\0';
+    if (savesPath == nullptr || bs_probe(dataWinPath, nullptr, 0) == 0) return fail("The game's data.win is missing or not usable.");
+    bs_menu_audio_stop();
+    if (mkdir(savesPath, 0777) != 0 && errno != EEXIST) return fail("Could not create the saves folder: %s", strerror(errno));
+
+    char* folder = safeStrdup(dataWinPath);
+    bsGetDirname(folder);
+    free(gRootFolder);
+    gRootFolder = realpath(folder, nullptr);
+    free(folder);
+    free(gSavesPath);
+    gSavesPath = safeStrdup(savesPath);
+    char* gameArgs[] = { "butterscotch" };
+    return startGame(dataWinPath, savesPath, hostFramebuffer, gameArgs, 1);
+}
+
+// ===[ game_change ]===
+
+// The data.win that "folder" + "file" mean, seen from the running game's folder. Null, with bs_last_error set, if it is not a usable one.
+static char* resolveGameChange(const Runner* runner, const char* folder, const char* file) {
+    char path[PATH_MAX];
+    char* real = nullptr;
+    if ((size_t) snprintf(path, sizeof(path), "%s/%s/%s", ((OverlayFileSystem*) runner->fileSystem)->bundlePath, folder, file) < sizeof(path)) {
+        for (char* c = path; *c != '\0'; c++) if (*c == '\\') *c = '/';
+        char* slash = strrchr(path, '/');
+        *slash = '\0';
+        // The folder's real path decides, not the file's: only the user can put a link there, never the game
+        real = realpath(path, nullptr);
+        size_t rootLength = gRootFolder != nullptr ? strlen(gRootFolder) : 0;
+        if (real != nullptr && (rootLength == 0 || strncmp(real, gRootFolder, rootLength) != 0 || (real[rootLength] != '/' && real[rootLength] != '\0'))) {
+            free(real);
+            fail("The game asked for a file outside its own folder: %s/%s", folder, file);
+            return nullptr;
+        }
+        if (real != nullptr) {
+            size_t size = strlen(real) + strlen(slash + 1) + 2;
+            char* target = safeMalloc(size);
+            snprintf(target, size, "%s/%s", real, slash + 1);
+            free(real);
+            if (bs_probe(target, nullptr, 0) != 0) return target;
+            free(target);
+        }
+    }
+    fail("A part of the game is missing or not usable. Try importing the whole game folder again. (%s/%s)", folder, file);
+    return nullptr;
+}
+
+// Replaces the running game with the one it asked for. Keys start released, the app's volumes and extras stay.
+static BSFrameResult changeGame(void) {
+    Runner* runner = gRunner;
+    char* folder = runner->pendingWorkingDirectory;
+    char* parameters = runner->pendingLaunchParameters;
+    runner->pendingWorkingDirectory = nullptr;
+    runner->pendingLaunchParameters = nullptr;
+    logInfo("game_change(\"%s\", \"%s\")\n", folder, parameters);
+
+    char** gameArgs = nullptr;
+    const char* file = nullptr;
+    char* rest = nullptr;
+    arrput(gameArgs, "butterscotch");
+    for (char* word = strtok_r(parameters, " \t\r\n", &rest); word != nullptr; word = strtok_r(nullptr, " \t\r\n", &rest)) {
+        if (file == nullptr && strcmp(arrlast(gameArgs), "-game") == 0) file = word;
+        arrput(gameArgs, word);
+    }
+
+    bool started = false;
+    char* target = nullptr;
+    if (file != nullptr) target = resolveGameChange(runner, folder, file);
+    else fail("The game asked for another game without naming it.");
+    if (target != nullptr) {
+        bs_stop();
+        started = startGame(target, gSavesPath, gHostFramebuffer, gameArgs, (int32_t) arrlen(gameArgs));
+    } else {
+        runner->shouldExit = true;
+    }
+    free(target);
+    arrfree(gameArgs);
+    free(folder);
+    free(parameters);
+    return started ? BS_FRAME_SKIP_PRESENT : BS_FRAME_EXIT;
 }
 
 bool bs_mewmew_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, int32_t level) {
@@ -219,6 +339,7 @@ void bs_stop(void) {
     ExtrasConsole_stop();
     VisualExtras_stop();
 
+    Video_shutdown(runner);
     // Audio first: its mixer thread reads sound data owned by the data.win
     runner->audioSystem->vtable->destroy(runner->audioSystem);
     runner->audioSystem = nullptr;
@@ -232,6 +353,8 @@ void bs_stop(void) {
     VM_free(vm);
     ExtrasPack_stop();
     DataWin_free(dataWin);
+    gExtrasOn = false;
+    applyExtras();
 }
 
 bool bs_is_running(void) {
@@ -241,6 +364,25 @@ bool bs_is_running(void) {
 int32_t bs_target_hz(void) {
     if (gRunner == nullptr || gRunner->currentRoom == nullptr || gRunner->currentRoom->speed == 0) return 30;
     return (int32_t) gRunner->currentRoom->speed;
+}
+
+// ===[ Memory ]===
+
+void bs_set_mapped_loading(bool on) {
+    gMappedLoading = on;
+}
+
+void bs_set_texture_budget(uint64_t bytes) {
+    gTextureBudget = bytes;
+}
+
+// Never in Undertale: the extras draw into its pages (clearSurround in extras_visual.c), and a page loaded again would not have that
+static void unloadPages(uint64_t budget, uint32_t idleFrames) {
+    if (gRunner != nullptr && !gExtrasOn) GLRenderer_unloadPages((GLRenderer*) gRunner->renderer, budget, idleFrames);
+}
+
+void bs_memory_warning(void) {
+    unloadPages(0, 0);
 }
 
 // ===[ Frame ]===
@@ -254,21 +396,21 @@ void bs_begin_frame(void) {
 BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSeconds) {
     Runner* runner = gRunner;
     if (runner == nullptr || runner->shouldExit) return BS_FRAME_EXIT;
-    if (runner->pendingWorkingDirectory != nullptr) {
-        logError("game_change is not supported\n");
-        return BS_FRAME_EXIT;
-    }
 
     if (0.0f > deltaSeconds) deltaSeconds = 0.0f;
     runner->deltaTime = deltaSeconds * 1000000;
-    if (!ExtrasMewmew_step(runner)) {
-        ExtrasConsole_beforeStep(runner);
-        ExtrasPack_beginStep();
+    if (!gExtrasOn) {
         Runner_step(runner);
-        ExtrasConsole_afterStep(runner);
+    } else {
+        if (!ExtrasMewmew_step(runner)) {
+            ExtrasConsole_beforeStep(runner);
+            ExtrasPack_beginStep();
+            Runner_step(runner);
+            ExtrasConsole_afterStep(runner);
+        }
+        if (ExtrasMewmew_wantsExit()) return BS_FRAME_EXIT;
+        VisualExtras_beginFrame(runner);
     }
-    if (ExtrasMewmew_wantsExit()) return BS_FRAME_EXIT;
-    VisualExtras_beginFrame(runner);
     // Capped so that a lag spike does not finish an audio fade at once
     runner->audioSystem->vtable->update(runner->audioSystem, deltaSeconds > 0.1f ? 0.1f : deltaSeconds);
 
@@ -288,7 +430,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     int32_t gameW = runner->applicationWidth;
     int32_t gameH = runner->applicationHeight;
 
-    bool border = ExtrasConsole_borderOn();
+    bool border = gExtrasOn && ExtrasConsole_borderOn();
     bool gameAutoDraw = runner->appSurfaceAutoDraw;
     if (border) runner->appSurfaceAutoDraw = false; // obj_time draws it, inside the border
 
@@ -298,19 +440,21 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
 
     Runner_drawPre(runner, widthPx, heightPx);
     Runner_beginFrame(runner, gameW, gameH, widthPx, heightPx, widthPx, heightPx);
-    if (!ExtrasMewmew_draw(runner, gameW, gameH)) Runner_drawViews(runner, gameW, gameH, false);
+    if (!gExtrasOn || !ExtrasMewmew_draw(runner, gameW, gameH)) Runner_drawViews(runner, gameW, gameH, false);
     runner->renderer->vtable->endFrameInit(runner->renderer);
     if (border) ExtrasConsole_beginPostDraw(runner);
     Runner_drawPost(runner, widthPx, heightPx);
     if (border) ExtrasConsole_endPostDraw(runner);
-    ExtrasBorders_endFrame(runner);
+    if (gExtrasOn) ExtrasBorders_endFrame(runner);
     runner->renderer->vtable->endFrameEnd(runner->renderer);
     Runner_drawGUI(runner, widthPx, heightPx, gameW, gameH);
     if (border) runner->appSurfaceAutoDraw = gameAutoDraw;
 
-    if (VisualExtras_dojoFinished(runner)) return BS_FRAME_EXIT;
+    if (gExtrasOn && VisualExtras_dojoFinished(runner)) return BS_FRAME_EXIT;
+    if (runner->pendingWorkingDirectory != nullptr) return changeGame();
+    if (gTextureBudget != 0) unloadPages(gTextureBudget, PAGE_IDLE_FRAMES);
     // Like the original runner, a frame that queued a room change is not presented
-    bool present = runner->pendingRoom == -1 && !VisualExtras_dojoWaiting();
+    bool present = runner->pendingRoom == -1 && !(gExtrasOn && VisualExtras_dojoWaiting());
     Runner_handlePendingRoomChange(runner);
     return present ? BS_FRAME_PRESENT : BS_FRAME_SKIP_PRESENT;
 }
@@ -338,15 +482,17 @@ void bs_text(uint32_t codepoint) {
 }
 
 bool bs_wants_text(void) {
-    return gRunner != nullptr && ExtrasConsole_wantsText(gRunner);
+    return gRunner != nullptr && gExtrasOn && ExtrasConsole_wantsText(gRunner);
 }
 
 void bs_set_extras(BSExtras extras) {
-    gExtras = extras;
+    gWantedExtras = extras;
+    applyExtras();
 }
 
 void bs_set_fun_value(int32_t fun) {
-    gFunValue = fun >= 1 && fun <= 100 ? fun : 0;
+    gWantedFun = fun >= 1 && fun <= 100 ? fun : 0;
+    applyExtras();
 }
 
 // ===[ Audio ]===

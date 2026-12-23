@@ -82,9 +82,15 @@ typedef struct GLModernRenderer {
     GLShaderUniform* uAlphaTestRef;
     GLShaderUniform* uAlphaTestEnabled;
     GLShaderUniform* uTexture;
+
+    uint32_t* pageLastUse; // frameCount at the last use, by data.win texture page
+    uint32_t frameCount;
 } GLModernRenderer;
 
 bool GLRenderer_ensureTextureLoaded(GLRenderer* gl, uint32_t pageId);
+// Between frames: while the texture pages take more than budget bytes, unloads those not used for more than idleFrames frames, oldest first.
+// Only pages that ensureTextureLoaded can load again: a data.win that is memory-mapped, or external files.
+void GLRenderer_unloadPages(GLRenderer* gl, uint64_t budget, uint32_t idleFrames);
 Renderer* GLRenderer_create(void);
 
 #ifdef BS_EXTRAS

@@ -23469,6 +23469,11 @@ static void video_cleanup(Runner* runner) {
     pendingVideoEventCount = 0;
 }
 
+void Video_shutdown(Runner* runner) {
+    video_cleanup(runner);
+    videoVolume = 1.0;
+}
+
 static void video_process(Runner* runner) {
     //Renderer* rend = runner->renderer;
     if (!videoRunnin) return;

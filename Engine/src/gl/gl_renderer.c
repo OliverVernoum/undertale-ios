@@ -909,6 +909,7 @@ static void glInit(Renderer* renderer, DataWin* dataWin) {
 
     modernGl->batchCount = 0;
     modernGl->currentTextureId = 0;
+    modernGl->pageLastUse = (uint32_t *)safeCalloc(gl->originalTexturePageCount + 1, sizeof(uint32_t));
 
     logInfo("GL: Renderer initialized (%u texture pages)\n", gl->textureCount);
 }
@@ -1062,6 +1063,7 @@ static void glDestroy(Renderer* renderer) {
     }
     free(modernGl->surfaceDepth);
     free(modernGl->primitiveVertices);
+    free(modernGl->pageLastUse);
     GLCommon_destroy(renderer);
 }
 
@@ -1103,6 +1105,7 @@ static void glBeginFrame(Renderer* renderer, int32_t gameW, int32_t gameH, int32
 
     modernGl->batchCount = 0;
     modernGl->currentTextureId = 0;
+    modernGl->frameCount++;
     
     GLCommon_beginFrame(gl, gameW, gameH, windowW, windowH);
     GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
@@ -1249,6 +1252,8 @@ bool GLRenderer_ensureTextureLoaded(GLRenderer* gl, uint32_t pageId) {
 #ifdef BS_EXTRAS
     if (ExtrasPack_borderPage(gl, pageId)) return gl->textureWidths[pageId] != 0;
 #endif
+    GLModernRenderer* modernGl = (GLModernRenderer*) gl;
+    if (gl->originalTexturePageCount > pageId) modernGl->pageLastUse[pageId] = modernGl->frameCount;
     if (gl->textureLoaded[pageId]) return (gl->textureWidths[pageId] != 0);
 
     gl->textureLoaded[pageId] = true;
@@ -1309,6 +1314,52 @@ bool GLRenderer_ensureTextureLoaded(GLRenderer* gl, uint32_t pageId) {
 
     logInfo("GL: Loaded TXTR page %u (%dx%d)\n", pageId, gl->textureWidths[pageId], gl->textureHeights[pageId]);
     return true;
+}
+
+static bool isTextureBound(GLuint texture) {
+    GLint active;
+    bool bound = false;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    repeat(MAX_TEXTURE_STAGES + 1, i) {
+        GLint current;
+        glActiveTexture(GL_TEXTURE0 + i);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &current);
+        if ((GLuint) current == texture) bound = true;
+    }
+    glActiveTexture((GLenum) active);
+    return bound;
+}
+
+void GLRenderer_unloadPages(GLRenderer* gl, uint64_t budget, uint32_t idleFrames) {
+    GLModernRenderer* modernGl = (GLModernRenderer*) gl;
+    #define PAGE_BYTES(i) ((uint64_t) gl->textureWidths[i] * (uint64_t) gl->textureHeights[i] * 4)
+    uint64_t total = 0;
+    repeat(gl->textureCount, i) if (gl->glTextures[i] != 0) total += PAGE_BYTES(i);
+    while (total > budget) {
+        int32_t oldest = -1;
+        uint32_t oldestAge = idleFrames;
+        repeat(gl->originalTexturePageCount, i) {
+            const Texture* txtr = &gl->base.dataWin->txtr.textures[i];
+            uint32_t age = modernGl->frameCount - modernGl->pageLastUse[i];
+            if (gl->textureWidths[i] == 0 || oldestAge >= age || (!txtr->mapped && txtr->externalPath == nullptr)) continue;
+            oldest = (int32_t) i;
+            oldestAge = age;
+        }
+        if (0 > oldest) return;
+        if (isTextureBound(gl->glTextures[oldest])) { // a shader's texture stage keeps its texture until the game sets another
+            modernGl->pageLastUse[oldest] = modernGl->frameCount;
+            continue;
+        }
+        flushBatch(gl);
+        if (modernGl->currentTextureId == gl->glTextures[oldest]) modernGl->currentTextureId = 0; // the name can come back for another page
+        total -= PAGE_BYTES(oldest);
+        glDeleteTextures(1, &gl->glTextures[oldest]);
+        glGenTextures(1, &gl->glTextures[oldest]);
+        gl->textureWidths[oldest] = gl->textureHeights[oldest] = 0;
+        gl->textureLoaded[oldest] = false;
+        logInfo("GL: Unloaded TXTR page %d\n", oldest);
+    }
+    #undef PAGE_BYTES
 }
 
 // Resolves a TPAG index to a loaded GL texture. Returns false if drawing should be skipped.

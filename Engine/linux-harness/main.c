@@ -14,6 +14,10 @@
 //   harness border mod.win            prints how many border pictures it has
 //   FUN=1...100 (the fun value)
 //   COLOURS_AT=frame (switches the colours over at that frame)
+//   MAPPED=1 (mapped loading)  BUDGET=bytes (texture budget)  WARN=frame,... (a memory warning after that frame)
+//   harness other data.win copy.win   writes a copy with another internal name: the same game, but not Undertale to the engine
+//   harness change folder/ scratch/ [rounds]   game_change back and forth between copies of the game made of symlinks in scratch/ (emptied by
+//                                      you), then the requests that must be refused. folder/ is the one with data.win.
 #include "bs_bridge.h"
 
 #undef NDEBUG
@@ -23,6 +27,10 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <dirent.h>
+#include <limits.h>
+#include <malloc.h>
+#include <sys/stat.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h>
@@ -30,6 +38,9 @@
 
 #include "runner.h"
 #include "instance.h"
+#include "extras.h"
+#include "overlay_file_system.h"
+#include "gl/gl_renderer.h"
 #include "stb_ds.h"
 
 // The linker sends the engine's Runner_step here (--wrap), which is how the tests get at the running game.
@@ -197,6 +208,167 @@ static void volumes(int frame) {
     }
 }
 
+static GLuint makeFramebuffer(int w, int h) {
+    GLuint fbo[8], color;
+    glGenFramebuffers(8, fbo); // a high id, so that a hard-coded 0 or 1 shows
+    glGenRenderbuffers(1, &color);
+    glBindRenderbuffer(GL_RENDERBUFFER, color);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, w, h);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo[7]);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+    assert(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+    return fbo[7];
+}
+
+// ===[ game_change ]===
+
+static void writeOther(const char* from, const char* to) {
+    FILE* f = fopen(from, "rb");
+    assert(f && fseek(f, 0, SEEK_END) == 0);
+    size_t size = (size_t) ftell(f);
+    unsigned char* data = malloc(size);
+    rewind(f);
+    assert(fread(data, 1, size, f) == size);
+    fclose(f);
+    uint32_t name;
+    memcpy(&name, data + 56, 4);
+    assert(memcmp(data + name, "UNDERTALE", 9) == 0);
+    data[name + 8] = 'X';
+    writeFile(to, data, size);
+    free(data);
+}
+
+static void linkGame(const char* from, const char* to) {
+    assert(mkdir(to, 0777) == 0);
+    DIR* dir = opendir(from);
+    assert(dir);
+    for (struct dirent* entry; (entry = readdir(dir));) {
+        char target[PATH_MAX], path[2048];
+        if (entry->d_name[0] == '.') continue;
+        snprintf(path, sizeof(path), "%s/%s", from, entry->d_name);
+        assert(realpath(path, target));
+        snprintf(path, sizeof(path), "%s/%s", to, entry->d_name);
+        assert(symlink(target, path) == 0);
+    }
+    closedir(dir);
+}
+
+static double residentMB(void) {
+    long pages = 0, resident = 0;
+    FILE* f = fopen("/proc/self/statm", "r");
+    assert(f && fscanf(f, "%ld %ld", &pages, &resident) == 2);
+    fclose(f);
+    return (double) resident * (double) sysconf(_SC_PAGESIZE) / 1e6;
+}
+
+static void playFrames(int count, bool held) {
+    for (int i = 0; i < count; i++) {
+        bs_begin_frame();
+        if (held) bs_key('X', true);
+        assert(bs_step_and_draw(640, 480, 1.0f / 30) != BS_FRAME_EXIT && glGetError() == GL_NO_ERROR);
+    }
+}
+
+// As if the game had called game_change in this step
+static BSFrameResult change(const char* folder, const char* parameters) {
+    gGame->pendingWorkingDirectory = strdup(folder);
+    gGame->pendingLaunchParameters = strdup(parameters);
+    bs_begin_frame();
+    BSFrameResult result = bs_step_and_draw(640, 480, 1.0f / 30);
+    assert(glGetError() == GL_NO_ERROR);
+    return result;
+}
+
+static int changeTests(const char* game, const char* scratch, int rounds) {
+    char root[1024], path[1200], saves[1200];
+    assert(mkdir(scratch, 0777) == 0 || access(scratch, W_OK) == 0);
+    snprintf(root, sizeof(root), "%s/root", scratch);
+    linkGame(game, root);
+    snprintf(path, sizeof(path), "%s/chapter1_windows", root); linkGame(game, path);
+    snprintf(path, sizeof(path), "%s/chapter2_windows", root); linkGame(game, path);
+    snprintf(path, sizeof(path), "%s/chapter2_windows/data.win", root);
+    char from[1200], data[1200];
+    snprintf(from, sizeof(from), "%s/data.win", game);
+    assert(unlink(path) == 0);
+    writeOther(from, path); // a game that is not Undertale: its extras must go off and come back
+    snprintf(path, sizeof(path), "%s/root2", scratch); linkGame(game, path); // starts with the root's name, but is outside
+    snprintf(path, sizeof(path), "%s/broken", root); assert(mkdir(path, 0777) == 0);
+    snprintf(path, sizeof(path), "%s/broken/data.win", root); writeFile(path, "FORM", 4);
+    snprintf(saves, sizeof(saves), "%s/saves", scratch);
+    snprintf(data, sizeof(data), "%s/data.win", root);
+
+    GLuint fbo = makeFramebuffer(640, 480);
+    bs_set_extras((BSExtras) { .border = BS_BORDER_SIMPLE, .title = BS_TITLE_RUINS, .consoleContent = true, .coloredSprites = true, .madMewMew = true });
+    bs_set_fun_value(66);
+    bs_set_master_volume(0.5f);
+    assert(bs_start(data, saves, fbo) && bs_last_error()[0] == 0);
+    playFrames(30, true);
+    static const struct { const char* folder; const char* parameters; const char* arrives; bool undertale; } steps[] = {
+        { "/chapter1_windows", "-game data.win", "chapter1_windows/", true },
+        { "/../chapter2_windows", "-game data.win -switch_1 0", "chapter2_windows/", false },
+        { "\\..\\", " -launcher\t-game  data.win ", "root/", true },
+        { "", "-game chapter2_windows\\data.win", "chapter2_windows/", false },
+        { "../", "-game data.win", "root/", true },
+    };
+    double early = 0;
+    for (int i = 0; i < rounds; i++) {
+        for (size_t s = 0; s < sizeof(steps) / sizeof(*steps); s++) {
+            char number[32];
+            snprintf(number, sizeof(number), "%d", i * 10 + (int) s);
+            assert(gGame->fileSystem->vtable->writeFileText(gGame->fileSystem, "shared.ini", number));
+            assert(change(steps[s].folder, steps[s].parameters) == BS_FRAME_SKIP_PRESENT && bs_is_running() && bs_last_error()[0] == 0);
+            playFrames(1, false);
+            assert(!gGame->keyboard->keyDown['X'] && !gGame->keyboard->keyPressed['X'] && !gGame->keyboard->keyReleased['X']);
+            const char* bundle = ((OverlayFileSystem*) gGame->fileSystem)->bundlePath;
+            assert(strlen(bundle) > strlen(steps[s].arrives) && strcmp(bundle + strlen(bundle) - strlen(steps[s].arrives), steps[s].arrives) == 0);
+            char* text = gGame->fileSystem->vtable->readFileText(gGame->fileSystem, "shared.ini");
+            assert(text && strcmp(text, number) == 0); // the same saves folder
+            free(text);
+            assert(gExtrasOn == steps[s].undertale && gExtras.coloredSprites == gExtrasOn && gFunValue == (gExtrasOn ? 66 : 0));
+            assert(((GLModernRenderer*) gGame->renderer)->hostFramebuffer == fbo);
+            if (s == 1) assert(arrlen(gGame->gameArgs) == 5 && strcmp(gGame->gameArgs[3], "-switch_1") == 0 && strcmp(gGame->gameArgs[4], "0") == 0);
+            playFrames(40, true);
+        }
+        printf("round %d: %.0f MB resident\n", i, residentMB());
+        if (i != 1 && i != rounds - 1) continue;
+        bs_stop(); // what is left without a game must be the same after 2 rounds and after all
+        glFinish();
+        struct mallinfo2 heap = mallinfo2(); // all 0 under ASan, which finds leaks by itself
+        double left = (double) (heap.uordblks + heap.hblkhd) / 1e6;
+        printf("round %d: %.2f MB allocated after a stop\n", i, left);
+        if (i == 1) early = left;
+        else assert(left < early + 0.1 * rounds); // Mesa's software driver itself keeps about 12 KB per start; the engine must add nothing
+        assert(bs_start(data, saves, fbo));
+        playFrames(2, false);
+    }
+
+    char tooLong[6000];
+    memset(tooLong, 'a', sizeof(tooLong));
+    tooLong[sizeof(tooLong) - 1] = 0;
+    const struct { const char* folder; const char* parameters; const char* says; } refused[] = {
+        { "/..", "-game data.win", "outside" }, { "/../root2", "-game data.win", "outside" }, { "\\..\\root2\\", "-game data.win", "outside" },
+        { "/chapter1_windows", "-game ../../root2/data.win", "outside" }, { "../../../../../../../../../../etc", "-game passwd", "outside" },
+        { "/chapter9_windows", "-game data.win", "missing" }, { "/chapter1_windows", "-game nothing.win", "missing" }, { "/", "-game chapter1_windows", "missing" },
+        { "/", "-game ..", "missing" }, { "/broken", "-game data.win", "missing" }, { tooLong, "-game data.win", "missing" },
+        { "/chapter1_windows", "", "without naming" }, { "/chapter1_windows", "data.win -game", "without naming" },
+    };
+    for (size_t i = 0; i < sizeof(refused) / sizeof(*refused); i++) {
+        assert(change(refused[i].folder, refused[i].parameters) == BS_FRAME_EXIT && bs_is_running());
+        printf("refused: %.160s\n", bs_last_error());
+        assert(strstr(bs_last_error(), refused[i].says));
+        assert(bs_step_and_draw(640, 480, 0) == BS_FRAME_EXIT);
+        bs_stop();
+        assert(bs_last_error()[0] != 0 && !bs_is_running());
+        assert(bs_start(data, saves, fbo) && bs_last_error()[0] == 0);
+        playFrames(2, false);
+    }
+    bs_stop();
+    snprintf(path, sizeof(path), "%s/chapter2_windows/data.win", root); // the dojo is Undertale's
+    assert(!bs_dojo_start(path, saves, fbo, 0, 1) && !bs_mewmew_start(path, saves, fbo, 1) && !bs_is_running());
+    puts("change tests passed");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc == 4 && strcmp(argv[1], "probe") == 0) return probeTests(argv[2], argv[3]);
@@ -222,6 +394,10 @@ int main(int argc, char** argv) {
         printf("%d sprites, %.2fs\n", count, now() - t0);
         return 0;
     }
+    if (argc == 4 && strcmp(argv[1], "other") == 0) { writeOther(argv[2], argv[3]); return 0; }
+    bs_set_mapped_loading(getenv("MAPPED") != NULL);
+    if (getenv("BUDGET")) bs_set_texture_budget(strtoull(getenv("BUDGET"), NULL, 10));
+    if (argc >= 4 && strcmp(argv[1], "change") == 0) { initGL(); return changeTests(argv[2], argv[3], argc > 4 ? atoi(argv[4]) : 20); }
     int w, h;
     if (argc < 9 || strcmp(argv[1], "run") != 0 || sscanf(argv[5], "%dx%d", &w, &h) != 2) {
         fprintf(stderr, "bad arguments, see main.c\n");
@@ -243,20 +419,13 @@ int main(int argc, char** argv) {
     if (getenv("DOJO")) sscanf(getenv("DOJO"), "%d:%d", &dojo, &level);
 
     initGL();
-    GLuint fbo[8], color;
-    glGenFramebuffers(8, fbo); // a high id, so that a hard-coded 0 or 1 shows
-    glGenRenderbuffers(1, &color);
-    glBindRenderbuffer(GL_RENDERBUFFER, color);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, w, h);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo[7]);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
-    assert(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+    GLuint fbo = makeFramebuffer(w, h);
 
     int glErrors = 0;
     for (int cycle = 0; cycle < cycles; cycle++) {
         double t0 = now();
-        assert((dojo >= 0 ? bs_dojo_start(argv[2], argv[3], fbo[7], dojo, level) : bs_start(argv[2], argv[3], fbo[7])) && bs_is_running());
-        assert(!bs_start(argv[2], argv[3], fbo[7])); // second start is refused, the first keeps running
+        assert((dojo >= 0 ? bs_dojo_start(argv[2], argv[3], fbo, dojo, level) : bs_start(argv[2], argv[3], fbo)) && bs_is_running());
+        assert(!bs_start(argv[2], argv[3], fbo)); // second start is refused, the first keeps running
         printf("cycle %d: start %.2fs, %d Hz\n", cycle, now() - t0, bs_target_hz());
         double worst = 0, total = 0;
         for (int frame = 0; frame < frames; frame++) {
@@ -286,8 +455,9 @@ int main(int argc, char** argv) {
             for (GLenum e; (e = glGetError()) != GL_NO_ERROR;) if (glErrors++ < 10) printf("GL error 0x%x at frame %d\n", e, frame);
             peeks(getenv("PEEK"), frame);
             if (getenv("AREA") && frame == frames - 1) printf("area %d\n", bs_area());
-            if (listed(argv[8], frame)) saveShot(argv[4], cycle, frame, fbo[7], w, h);
-            if (result == BS_FRAME_EXIT) { printf("game exited at frame %d\n", frame); break; }
+            if (listed(argv[8], frame)) saveShot(argv[4], cycle, frame, fbo, w, h);
+            if (listed(getenv("WARN"), frame)) bs_memory_warning();
+            if (result == BS_FRAME_EXIT) { printf("game exited at frame %d %s\n", frame, bs_last_error()); break; }
             if (realtime && spent < 1.0 / 30) usleep((useconds_t) ((1.0 / 30 - spent) * 1e6));
         }
         printf("cycle %d: avg %.1f ms, worst %.1f ms\n", cycle, total * 1000 / frames, worst * 1000);

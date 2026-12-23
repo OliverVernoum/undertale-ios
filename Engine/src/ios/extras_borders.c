@@ -1,5 +1,6 @@
 #ifdef BS_EXTRAS
 #include "extras_borders.h"
+#include "extras.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -563,6 +564,7 @@ bool ExtrasBorders_has(Runner* runner, int32_t backgroundIndex) {
 // THE place where a border background without a picture gets one, called for every background whose size the game asks for.
 // Order: data.win's own picture, then a border pack (goes at the top of this function, and in ExtrasBorders_has), then ours.
 void ExtrasBorders_want(Runner* runner, int32_t backgroundIndex) {
+    if (!gExtrasOn) return; // called for every game, and gPictures is only set up for Undertale
     repeat(STYLES, i) {
         if (0 > backgroundIndex || gPictures[i].background != backgroundIndex) continue;
         gPictures[i].wanted = true;
