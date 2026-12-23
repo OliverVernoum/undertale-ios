@@ -213,7 +213,7 @@ static const Entry ENTRIES[] = {
     { { "Zapper (the challenge)", 3, REGULAR }, 135, "KSR", "room_ch3_gameshowroom", .music = "board_4_challenge.ogg", .special = 1 },
     { { "Lanino & Elnina (the rematch)", 3, MINI }, 141, "KSR", "room_ch3_gameshowroom", .special = 0 },
     { { "Tenna", 3, MAIN }, 121, "KSR", "room_dw_snow_zone_battle", .music = "tenna_battle.ogg", .special = 1, .set = "-obj_battleback" },
-    { { "Roaring Knight", 3, MAIN }, 115, "KSR", "room_dw_snow_zone", .music = "knight.ogg", .special = 1, .set = "-obj_battleback" },
+    { { "Roaring Knight", 3, MAIN }, 115, "KSR", "room_dw_snow_zone", .x = 2560, .y = 240, .music = "knight.ogg", .special = 1, .set = "-obj_battleback" },
 
     // Chapter 4
     { { "Guei x2", 4, REGULAR }, 150, "KSR", "room_dw_church_intro_guei" },
