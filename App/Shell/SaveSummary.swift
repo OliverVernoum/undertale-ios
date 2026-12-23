@@ -43,7 +43,7 @@ struct SaveSummary: Equatable {
     }
 
     private static func split(_ text: String) -> [Substring] {
-        text.split(separator: "\n", omittingEmptySubsequences: false).map { $0.hasSuffix("\r") ? $0.dropLast() : $0 }
+        text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) // Windows' "\r\n" is one Character
     }
 
     /// Numbers come as "20", "20.00" or with a space behind them.

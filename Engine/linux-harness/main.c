@@ -266,7 +266,7 @@ static void drBefore(int frame) { // between bs_begin_frame and the step
     if (gDrSince < 0) return;
     int loseAt = getenv("LOSE") ? atoi(getenv("LOSE")) : -1;
     bool lose = bs_dr_dojo_won() < gDrCount && gDrList[bs_dr_dojo_won()] == loseAt;
-    for (int i = 1; i <= 4; i++) if (gDrSince > 30) drSetGlobal("hp", i, lose ? 1 : drGlobal("maxhp", i));
+    for (int i = 1; i <= 4; i++) if (gDrSince > 30 && (lose || !getenv("PRACTICE"))) drSetGlobal("hp", i, lose ? 1 : drGlobal("maxhp", i));
     if (getenv("WEAK") && gDrSince > 0 && gDrSince % atoi(getenv("WEAK")) == 0) for (int i = 0; i < 3; i++) if (drGlobal("monsterhp", i) > 1) drSetGlobal("monsterhp", i, 1);
 }
 
@@ -592,6 +592,7 @@ int main(int argc, char** argv) {
             if (bs_dojo_won() != wonBefore) printf("frame %d: won %d of %d\n", frame, bs_dojo_won(), dojoCount);
             uint32_t events = bs_take_events();
             if (getenv("EVENTS") && events) printf("frame %d: %s%s\n", frame, events & BS_EVENT_HURT ? "hurt " : "", events & BS_EVENT_HIT ? "hit" : "");
+            if (getenv("EVENTS") && gDrCount && gGame && frame % 300 == 0) printf("frame %d: party HP %g %g %g\n", frame, drGlobal("hp", 1), drGlobal("hp", 2), drGlobal("hp", 3));
             if (getenv("BRIGHT") && result == BS_FRAME_PRESENT) {
                 static double before = 0;
                 unsigned char* pixels = malloc((size_t) w * h * 4);

@@ -53,7 +53,7 @@ jobs:
             > out/sim.log 2>&1 || { grep -E 'error:' out/sim.log; tail -30 out/sim.log; exit 1; }
           sim=$(xcrun simctl list devices available | grep -m1 'iPhone 16 (' | grep -oE '[0-9A-F-]{36}')
           xcodebuild test -project Undertale.xcodeproj -scheme UndertaleTests -destination "id=$sim" CODE_SIGNING_ALLOWED=NO > out/test.log 2>&1 \
-            && grep -E 'Executed' out/test.log | tail -1 || { grep -E 'error|failed' out/test.log | head -30; echo 'TESTS FAILED'; }
+            && grep -E 'Executed' out/test.log | tail -1 || { grep -E 'error|failed' out/test.log | head -30; echo 'TESTS FAILED' | tee tests-failed; }
           app=$(find dd/Build/Products -name '*.app' -maxdepth 2 | head -1)
           id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           # Stand-ins, so the menus look as they do with a game and mods built in.
@@ -91,3 +91,4 @@ jobs:
           cd out && git init -q -b shots && git add -A
           git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Screens of $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" shots
+          [ ! -e ../tests-failed ]
