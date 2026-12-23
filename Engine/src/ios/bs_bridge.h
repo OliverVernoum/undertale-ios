@@ -157,6 +157,11 @@ typedef struct {
 int32_t bs_dr_battle_count(void);
 const BSDrBattle* bs_dr_battle(int32_t index); // null outside the list; the strings live forever
 
+// Instead of bs_start: makes the app's look from the player's own Undertale, into outFolder (game_*.png and game_main.ttf). Silent, and without the
+// extras. Not a game to play: call bs_look_step until it is 100, or -1 if it cannot be made; then bs_stop. framebuffer is at least 640x480.
+bool bs_look_start(const char* dataWinPath, const char* scratchPath, uint32_t framebuffer, const char* outFolder);
+int32_t bs_look_step(void); // one frame of the game, as fast as the caller likes
+
 // Instead of bs_start: fights battles[0...count-1] one after the other, changing chapter by itself where needed. 1 <= count <= the whole list.
 // dataWinPath is the main data.win. scratchPath is an empty folder of its own, never the saves folder.
 // healBetween: the party starts every fight with full HP; otherwise HP and items carry over inside a rush.

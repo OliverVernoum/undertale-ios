@@ -10,16 +10,19 @@ enum Theme {
     static let red = UIColor(red: 0.94, green: 0.1, blue: 0.22, alpha: 1)
     static let grey = UIColor(white: 0.75, alpha: 1) // secondary text, readable on black
 
-    /// The game's own dialogue font and the logo-style lettering, made from the user's files by tools/game_fonts.py.
-    private static let gameFont = register("GameMain", "game_main.ttf")
+    /// The game's own dialogue font and the logo-style lettering, made from the user's files by tools/game_fonts.py or LookMaker.
+    private static var gameFont = register("GameMain", "game_main.ttf")
     private static let titleFont = register("GameTitle", "game_title.ttf")
     private static let ownFont = "PixelType"
 
     private static func register(_ name: String, _ file: String) -> String? {
-        let url = GameLibrary.bundledFolder.appendingPathComponent(file)
+        guard let url = Art.file(file) else { return nil }
         CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         return UIFont(name: name, size: 12) == nil ? nil : name
     }
+
+    /// After LookMaker.
+    static func reload() { gameFont = register("GameMain", "game_main.ttf") }
 
     static func font(_ style: Font.TextStyle) -> Font {
         // Whole device pixels per font pixel: the game's font has 16 to the em, the other two 12.
@@ -30,7 +33,7 @@ enum Theme {
         let game = gameFont != nil
         let size: CGFloat
         switch style {
-        case .largeTitle: size = dense ? 40 : 42
+        case .largeTitle: size = game ? 48 : (dense ? 40 : 42)
         case .title, .title2: size = game ? 32 : (dense ? 28 : 30)
         case .footnote, .caption, .caption2: size = game ? 16 : (dense ? 16 : 18)
         default: size = game ? (dense ? 64.0 / 3 : 24) : (dense ? 20 : 24)
@@ -59,15 +62,23 @@ enum Theme {
     }
 }
 
-/// Pictures made from the user's game by tools/game_art.py (Bundled/game_*.png), else our own in the asset catalog
+/// Pictures made from the user's game (by tools/game_art.py in Bundled/, by LookMaker on the device), else our own in the asset catalog
 /// (App/Assets). Everything is drawn in code when an image is missing.
 enum Art {
-    static let fromGame = game("dpad") != nil
+    static var fromGame: Bool { game("dpad") != nil }
+    static let isBundled = FileManager.default.fileExists(atPath: GameLibrary.bundledFolder.appendingPathComponent("game_dpad.png").path)
     private static var cache: [String: UIImage?] = [:]
+
+    static func file(_ name: String) -> URL? {
+        let url = (isBundled ? GameLibrary.bundledFolder : LookMaker.folder).appendingPathComponent(name)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    static func reload() { cache = [:] }
 
     private static func game(_ name: String) -> UIImage? {
         if let known = cache[name] { return known }
-        let image = UIImage(contentsOfFile: GameLibrary.bundledFolder.appendingPathComponent("game_\(name).png").path)
+        let image = file("game_\(name).png").flatMap { UIImage(contentsOfFile: $0.path) }
         cache[name] = image
         return image
     }

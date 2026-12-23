@@ -1,6 +1,7 @@
 // Runs a data.win through the bs_* API with a surfaceless GLES3 context: there is no FBO 0 to draw to, as on iOS.
 //   harness run   data.win saves/ out/ WxH frames "frame:vk:hold,..." "shotframe,..." [suspendframe [cycles]]
 //   harness probe data.win scratch/
+//   harness look  data.win scratch/ out/   makes the app's look, see bs_look_start
 // Environment, lists separated by commas: VOLUME=0...1  REALTIME=1  WHILE_SUSPENDED=shell command
 //   VOLUMES=frame:music:effects,...  frame -1 is before the first start
 //   EXTRAS=frame:border:consoleContent,...  TEXT=frame:words (backspace is <)
@@ -480,6 +481,17 @@ int main(int argc, char** argv) {
         static const char* const kinds[] = { "main", "mini", "secret", "regular" };
         for (int i = 0; i < bs_dr_battle_count(); i++) printf("%d|%d|%s|%s\n", i, bs_dr_battle(i)->chapter, kinds[bs_dr_battle(i)->kind], bs_dr_battle(i)->name);
         return 0;
+    }
+    if (argc == 5 && strcmp(argv[1], "look") == 0) {
+        bs_set_extras((BSExtras) { .coloredSprites = true, .battleBackgrounds = true, .madMewMew = true }); // must not show
+        initGL();
+        double t0 = now();
+        int percent = 0, steps = 0;
+        if (!bs_look_start(argv[2], argv[3], makeFramebuffer(640, 480), argv[4])) { puts("no look"); return 1; }
+        while (percent >= 0 && percent < 100) { percent = bs_look_step(); steps++; }
+        bs_stop();
+        printf("look %d after %d steps, %.1f s, GL error %x\n", percent, steps, now() - t0, glGetError());
+        return percent != 100;
     }
     if (argc == 3 && strcmp(argv[1], "titles") == 0) { printf("%#x\n", bs_unlocked_titles(argv[2])); return 0; }
     if (argc == 3 && strcmp(argv[1], "border") == 0) { printf("%d pictures\n", bs_probe_border_mod(argv[2])); return 0; }

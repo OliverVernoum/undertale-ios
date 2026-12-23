@@ -100,6 +100,12 @@ extension AppModel {
 struct RootView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: GameLibrary
+    @ObservedObject private var looks = LookMaker.shared
+
+    init(model: AppModel, library: GameLibrary) {
+        self.model = model
+        self.library = library
+    }
 
     var body: some View {
         Group {
@@ -129,7 +135,15 @@ struct RootView: View {
                 game(preview: pause ? .pause : .controls)
             }
         }
-        .onAppear { updateMusic(model.screen) }
+        .id(looks.look)
+        .overlay {
+            if let progress = looks.progress { LookProgress(progress: progress) }
+        }
+        .onAppear {
+            updateMusic(model.screen)
+            looks.makeIfNeeded()
+        }
+        .onChange(of: library.isImporting) { looks.makeIfNeeded() }
         .onChange(of: model.screen) { _, screen in updateMusic(screen) }
         // A newly imported or removed game changes which song file there is.
         .onChange(of: library.hasImported) { MenuMusic.shared.update() }

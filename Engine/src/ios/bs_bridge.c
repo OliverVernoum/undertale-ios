@@ -26,6 +26,7 @@
 #include "extras_visual.h"
 #include "extras_pack.h"
 #include "extras_dr_dojo.h"
+#include "extras_look.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -145,9 +146,10 @@ static bool getWindowSize(int32_t* outW, int32_t* outH) {
     return true;
 }
 
+static bool gLooking = false; // between bs_look_start and bs_stop
 static void applyExtras(void) {
-    gExtras = gExtrasOn ? gWantedExtras : (BSExtras) { 0 };
-    gFunValue = gExtrasOn ? gWantedFun : 0;
+    gExtras = gExtrasOn && !gLooking ? gWantedExtras : (BSExtras) { 0 };
+    gFunValue = gExtrasOn && !gLooking ? gWantedFun : 0;
 }
 
 // The renderer takes a new context's state for granted, but a game may have left its own behind
@@ -336,6 +338,28 @@ bool bs_mewmew_start(const char* dataWinPath, const char* scratchPath, uint32_t 
 void bs_stop(void) {
     stopGame();
     DrDojo_stop();
+    Look_stop();
+    gLooking = false;
+}
+
+bool bs_look_start(const char* dataWinPath, const char* scratchPath, uint32_t framebuffer, const char* outFolder) {
+    if (gRunner != nullptr) return false;
+    gLooking = true;
+    if (bs_start(dataWinPath, scratchPath, framebuffer) && gExtrasOn) {
+        bs_set_master_volume(gMasterVolume);
+        if (Look_start(gRunner, dataWinPath, outFolder)) return true;
+    }
+    bs_stop();
+    return false;
+}
+
+int32_t bs_look_step(void) {
+    if (gRunner == nullptr || !gLooking) return -1;
+    bs_begin_frame();
+    Look_beforeFrame(gRunner);
+    if (bs_step_and_draw(640, 480, 1.0f / 30) == BS_FRAME_EXIT) return -1;
+    int32_t percent = Look_afterFrame(gHostFramebuffer);
+    return Look_failed() ? -1 : percent;
 }
 
 static void stopGame(void) {
@@ -534,5 +558,5 @@ void bs_set_effects_volume(float volume) {
 // On the device, not through setMasterGain: the game owns that one (audio_master_gain) and would overwrite it.
 void bs_set_master_volume(float volume) {
     gMasterVolume = clampVolume(volume);
-    if (gAudioDevice != nullptr) ma_device_set_master_volume(gAudioDevice, gMasterVolume);
+    if (gAudioDevice != nullptr) ma_device_set_master_volume(gAudioDevice, gLooking ? 0.0f : gMasterVolume);
 }
