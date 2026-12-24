@@ -16,7 +16,7 @@ open() { for n in 1 2 3 4 5 6 7 8 9; do key DPAD_UP; done; for n in $(seq 1 $1);
 i=2
 for page in awards wardrobe extras settings saves; do open $i; shot $page; key BACK; sleep 1; i=$((i + 1)); done
 # Z goes down and to the left, the D-pad grows, and both are still there after a restart
-edit() { open 6; key DPAD_CENTER; shot $1; }
+edit() { open 5; key DPAD_CENTER; shot $1; }
 edit edit
 adb shell input swipe 933 1497 560 1900 900; shot edit-moved
 adb shell input tap 250 1500; for n in 1 2 3; do adb shell input tap 370 290; done; shot edit-larger
