@@ -39,6 +39,7 @@ adb shell pidof $id || echo "NOT RUNNING"
 adb logcat -d > out/logcat.txt; grep -E "FATAL|AndroidRuntime|Butterscotch|DEBUG  " out/logcat.txt | head -60
 adb shell settings put system user_rotation 0; adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez photo true  --ez report true; sleep 5; shot photo
 key DPAD_DOWN DPAD_CENTER; shot photo-saved; adb shell ls /sdcard/Pictures/UNDERTALE | tee out/photos.log
+adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez hosts true; sleep 1; adb exec-out screencap -p > out/hosts.png; sleep 5; shot hosts-typed; key DPAD_CENTER; sleep 4; shot hosts-next
 # A small update without games: they are still there
 adb shell settings put system user_rotation 0
 adb install -r update.apk; adb shell am start -W -n $id/.MainActivity; sleep 5; shot updated

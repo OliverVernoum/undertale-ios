@@ -106,21 +106,39 @@ final class Page extends FrameLayout {
         return view;
     }
 
-    /** What the game says at the start; it hides a phone. */
-    Page typed(String text, Runnable action) {
-        row(text, null, null, false, false, action);
-        TextView view = (TextView) ((LinearLayout) ((FrameLayout) box.getChildAt(box.getChildCount() - 1)).getChildAt(0)).getChildAt(0);
-        android.text.SpannableString letters = new android.text.SpannableString(text);
-        android.text.style.ForegroundColorSpan none = new android.text.style.ForegroundColorSpan(0);
-        view.post(new Runnable() { // the hidden rest keeps the box from growing
-            private int shown;
-            @Override public void run() {
-                letters.removeSpan(none);
-                if (shown < text.length()) letters.setSpan(none, shown++, text.length(), 0);
-                view.setText(letters);
-                if (shown < text.length() && view.isAttachedToWindow() || shown == text.length()) { if (shown == text.length()) shown++; view.postDelayed(this, 45); }
-            }
+    /** Letters that come one by one, with a picture or null. `tapped` gets what is there and gives the next, null = leave it. */
+    Page typed(Bitmap picture, String text, java.util.function.UnaryOperator<String> tapped) {
+        TextView[] view = new TextView[1];
+        String[] now = { text };
+        Runnable type = () -> {
+            String line = now[0];
+            android.text.SpannableString letters = new android.text.SpannableString(line);
+            android.text.style.ForegroundColorSpan none = new android.text.style.ForegroundColorSpan(0);
+            view[0].post(new Runnable() { // the hidden rest keeps the box from growing
+                private int shown;
+                @Override public void run() {
+                    if (line != now[0]) return; // another one began
+                    letters.removeSpan(none);
+                    if (shown < line.length()) letters.setSpan(none, shown, line.length(), 0);
+                    view[0].setText(letters);
+                    if (shown++ < line.length() && (shown == 1 || view[0].isAttachedToWindow())) view[0].postDelayed(this, 45);
+                }
+            });
+        };
+        row(text, null, null, false, false, () -> {
+            String next = tapped.apply(now[0]);
+            if (next == null) return;
+            now[0] = next;
+            type.run();
         });
+        FrameLayout row = (FrameLayout) box.getChildAt(box.getChildCount() - 1);
+        view[0] = (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(0);
+        if (picture != null) {
+            ((LayoutParams) row.getChildAt(0).getLayoutParams()).leftMargin = px(60);
+            row.setMinimumHeight(px(66));
+            row.addView(new Pixels(picture, false), new LayoutParams(px(48), px(48), Gravity.CENTER_VERTICAL | Gravity.LEFT));
+        }
+        type.run();
         return this;
     }
 

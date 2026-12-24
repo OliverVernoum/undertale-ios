@@ -803,27 +803,78 @@ extension View {
 
 /// Our own lines, typed out one letter at a time in a dialogue box.
 struct Typewriter: View {
-    @State private var line = Surprises.line(on: Date(), luck: Int.random(in: 1...100))
+    let line: String
+
+    var body: some View { Typing(line: line).id(line) } // another line starts anew
+}
+
+private struct Typing: View {
+    let line: String
     @State private var shown = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    // Explicit: the memberwise initializer would be private because of the properties above.
+    init(line: String) { self.line = line }
+
     var body: some View {
-        PixelBox {
-            // The hidden full line keeps the box from growing while it types.
-            Text(line).hidden().overlay(alignment: .topLeading) {
-                Text(String(line.prefix(shown)))
-            }
+        // The hidden full line keeps the box from growing while it types.
+        Text(line).hidden().overlay(alignment: .topLeading) { Text(String(line.prefix(shown))) }
             .font(Theme.font(.body))
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(line)
-        .task {
-            if reduceMotion { shown = line.count }
-            while shown < line.count {
-                try? await Task.sleep(nanoseconds: 45_000_000)
-                if Task.isCancelled { return }
-                shown += 1
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(line)
+            .task {
+                if reduceMotion { shown = line.count }
+                while shown < line.count {
+                    try? await Task.sleep(nanoseconds: 45_000_000)
+                    if Task.isCancelled { return }
+                    shown += 1
+                }
             }
+    }
+}
+
+/// Somebody from the player's games at the top of a page, with a word for whoever taps them. From App/Assets/hosts.json.
+struct Host: View {
+    struct Guest: Decodable {
+        let picture: String
+        let lines: [String]
+        /// After a choice on the page.
+        var react: [String]?
+    }
+
+    private static let all: [String: Guest] = Bundle.main.url(forResource: "hosts", withExtension: "json")
+        .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: Guest].self, from: $0) } ?? [:]
+
+    private let guest: Guest?
+    /// What the player chose: a change makes them react.
+    private let choice: String
+    @State private var line: String
+    @ObservedObject private var pictures = Pictures.shared
+
+    init(_ page: String, choice: String = "") {
+        guest = Self.all[page]
+        self.choice = choice
+        _line = State(initialValue: Self.all[page]?.lines.randomElement() ?? "")
+    }
+
+    var body: some View {
+        if let guest, let picture = Pictures.image(guest.picture) {
+            MenuItem(activate: { next(guest.lines) }) { _ in
+                PixelBox {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(uiImage: picture).interpolation(.none).resizable().scaledToFit().frame(width: 48, height: 48).accessibilityHidden(true)
+                        Typewriter(line: line)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { next(guest.lines) }
+            }
+            .onChange(of: choice) { next(guest.react ?? guest.lines) }
         }
+    }
+
+    private func next(_ lines: [String]) {
+        line = lines.filter { $0 != line }.randomElement() ?? line
     }
 }

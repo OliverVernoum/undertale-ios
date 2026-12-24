@@ -45,9 +45,33 @@ final class Menus {
         if (!dr) page.button("Mods and extras", "icon_extras", null, () -> main.open(this::extras));
         page.button("Settings", "icon_settings", null, () -> main.open(this::settings));
         page.button("Saves", "icon_saves", null, () -> main.open(this::saves));
-        page.box(null).typed(Surprises.line(store.lines), () -> { number = ""; heard = "* (A dialling tone.)"; main.open(this::phone); });
-        if (new Random().nextInt(4) == 0 || store.on("test.dog")) page.dog(() -> main.found("ut_dog"));
+        page.box(null).typed(null, store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines), line -> {
+            if (line.equals(Surprises.RING)) {
+                number = "";
+                heard = "* (A dialling tone.)";
+                main.open(this::phone);
+                return null;
+            }
+            String other = Surprises.line(store.lines);
+            while (other.equals(line)) other = store.lines.optString(new Random().nextInt(store.lines.length()));
+            return other;
+        });
+        if (new Random().nextInt(30) == 0 || store.on("test.dog")) page.dog(() -> main.found("ut_dog"));
         return page.end("Games");
+    }
+
+    /** Somebody from the player's games at the top of a page, with a word for whoever taps them. */
+    private Page host(Page page, String name, boolean react) {
+        JSONObject host = store.hosts.optJSONObject(name);
+        android.graphics.Bitmap picture = main.pictures.get(host.optString("picture"));
+        if (picture == null) return page;
+        org.json.JSONArray lines = host.optJSONArray("lines"), first = react && host.has("react") ? host.optJSONArray("react") : lines;
+        Random random = new Random();
+        return page.box(null).typed(picture, first.optString(random.nextInt(first.length())), line -> {
+            String next;
+            do next = lines.optString(random.nextInt(lines.length())); while (next.equals(line));
+            return next;
+        });
     }
 
     private String number = "", heard = "";
@@ -156,7 +180,7 @@ final class Menus {
         List<Battle> all = battles(dr);
         LinkedHashMap<String, int[]> rushes = rushes(all, dr);
         TreeSet<Integer> picked = picks.computeIfAbsent(dr, k -> new TreeSet<>());
-        Page page = page("BATTLE DOJO", "forge");
+        Page page = host(page("BATTLE DOJO", "forge"), dr ? "dojo.deltarune" : "dojo", false);
         List<Battle> bosses = new ArrayList<>();
         for (Battle b : all) if (b.kind != 0 && b.id != MEW) bosses.add(b);
         int today = Store.today();
@@ -255,7 +279,7 @@ final class Menus {
             list.add(award);
             if (store.earned(award.optString("id")) != 0) have++;
         }
-        Page page = page("ACHIEVEMENTS", dr ? "forge" : "ruins").box(null).text(have + " of " + list.size(), Art.YELLOW)
+        Page page = host(page("ACHIEVEMENTS", dr ? "forge" : "ruins"), dr ? "awards.deltarune" : "awards", false).box(null).text(have + " of " + list.size(), Art.YELLOW)
             .toggle("Tell me while I play", null, "awards.popUps", true, null);
         page.note("They count in the story and in the dojo. Assist and practice do not count for fights without a hit. Loading an old save also counts what it has done.").box(null);
         for (JSONObject award : list) {
@@ -267,6 +291,8 @@ final class Menus {
         return page.end("Back");
     }
 
+    private boolean chose;
+
     Page wardrobe() {
         String[][] kinds = { { "icon", "App icon" }, { "soul", "Soul colour" }, { "backdrop", "Backdrop" }, { "song", "Menu song" }, { "darkSong", "Song in DELTARUNE's menus" }, { "sounds", "Menu sounds" } };
         int have = 0;
@@ -274,7 +300,8 @@ final class Menus {
             JSONObject item = store.wardrobe.optJSONObject(i);
             if (item.isNull("award") || store.earned(item.optString("award")) != 0) have++;
         }
-        Page page = page("WARDROBE", "marsh").box(null).text(have + " of " + store.wardrobe.length(), Art.YELLOW);
+        Page page = host(page("WARDROBE", "marsh"), "wardrobe", chose).box(null).text(have + " of " + store.wardrobe.length(), Art.YELLOW);
+        chose = false;
         page.note("Achievements unlock more. The soul's colour shows in the menus and in the Battle Dojo. In a fight, souls that change the rules keep their own colours.");
         for (String[] kind : kinds) {
             boolean icons = kind[0].equals("icon");
@@ -288,6 +315,7 @@ final class Menus {
                 page.line(open ? picture(kind[0], item, award) : null, !open ? "icon_lock" : kind[0].endsWith("ong") ? "icon_note" : kind[0].equals("sounds") ? "icon_sound" : "icon_extras", open ? item.optString("name") : "???", open ? null : hint(award), chosen ? "*" : null, chosen, () -> {
                     if (!open) return;
                     store.set("wardrobe." + kind[0], item.optString("id"));
+                    chose = true;
                     main.settingsChanged();
                     main.refresh();
                     if (icons) main.pictures.putIcon();
@@ -380,7 +408,7 @@ final class Menus {
     }
 
     Page settings() {
-        Page page = page("SETTINGS", "snow").box(null);
+        Page page = host(page("SETTINGS", "snow"), "settings", false).box(null);
         page.button("Controls", null, () -> main.open(this::controls));
         if (main.touch) page.toggle("Joystick", "Instead of the D-pad.", () -> store.movement() != 0, on -> store.set("controls.style", on ? 1 : 0), null);
         if (!main.deltarune && store.has(false)) page.button("Mod files", "icon_mods", null, () -> {
@@ -457,7 +485,7 @@ final class Menus {
     Page saves() {
         Saves saves = store.saves(main.deltarune);
         List<java.io.File> files = saves.list();
-        Page page = page("SAVES", "ruins").box(null);
+        Page page = host(page("SAVES", "ruins"), main.deltarune ? "saves.deltarune" : "saves", false).box(null);
         page.button("Import PC saves", null, main::pickImport);
         if (!files.isEmpty()) page.button("Export saves", "All as one zip", main::pickExport);
         page.note("Pick the save files, or a zip of them (on Windows: %LOCALAPPDATA%\\" + (main.deltarune ? "DELTARUNE" : "UNDERTALE")

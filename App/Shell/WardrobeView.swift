@@ -18,6 +18,7 @@ struct WardrobeView: View {
     var body: some View {
         let have = Cosmetic.all.filter { $0.isUnlocked(by: center.unlocked) }.count
         PixelScreen(title: "WARDROBE", back: back, scene: .marsh) {
+            Host("wardrobe", choice: [icon, soul, backdrop, song, darkSong, sounds].joined(separator: " "))
             PixelBox(footer: "Achievements unlock more. The soul's colour shows in the menus and in the Battle Dojo. In a fight, souls that change the rules keep their own colours.") {
                 Text("\(have) of \(Cosmetic.all.count)").font(Theme.font(.title2)).foregroundStyle(Color(Theme.yellow))
             }

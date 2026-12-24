@@ -18,14 +18,15 @@ struct HomeButtons: View {
     }
 }
 
-/// Under the buttons: a line, which hides a phone, and now and then a dog.
+/// Under the buttons: a line, which very seldom hides a phone, and very seldom a dog.
 struct HomeCorner: View {
     @ObservedObject var model: AppModel
-    @State private var hasDog = Int.random(in: 1...4) == 1 || UserDefaults.standard.bool(forKey: "dog")
+    @State private var line = Surprises.line(on: Date(), luck: Int.random(in: 1...100))
+    @State private var hasDog = Int.random(in: 1...30) == 1 || UserDefaults.standard.bool(forKey: "dog")
 
     var body: some View {
-        MenuItem(activate: { model.screen = .phone }) { _ in
-            Typewriter().onTapGesture { model.screen = .phone }
+        MenuItem(activate: tapped) { _ in
+            PixelBox { Typewriter(line: line) }.contentShape(Rectangle()).onTapGesture(perform: tapped)
         }
         .onAppear {
             Pictures.shared.makeIfNeeded()
@@ -33,6 +34,12 @@ struct HomeCorner: View {
             AppIcon.offerOnce()
         }
         if hasDog, Art.image("dog1") != nil { SleepingDog { hasDog = false } }
+    }
+
+    private func tapped() {
+        if line == Surprises.ring { return model.screen = .phone }
+        let other = Surprises.line(on: Date(), luck: Int.random(in: 1...100))
+        line = other != line ? other : Surprises.lines.filter { $0 != line }.randomElement() ?? line
     }
 }
 

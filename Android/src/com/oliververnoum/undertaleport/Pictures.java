@@ -20,6 +20,9 @@ final class Pictures {
         return known;
     }
 
+    /** For the photographs in the emulator, which has no game. */
+    void pretend() { for (String name : new String[] { "ut_temarmor", "ut_ruins" }) cache.put(name, main.art.heart(0, false)); }
+
     void makeIfNeeded() {
         if (working || main.inGame || main.isBusy()) return;
         TreeMap<String, TreeSet<String>> wanted = new TreeMap<>(); // by chapter, 0 = UNDERTALE

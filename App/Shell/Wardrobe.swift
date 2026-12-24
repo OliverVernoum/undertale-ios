@@ -142,9 +142,13 @@ enum Surprises {
         "* (This box feels as if it had buttons.)",
     ]
 
+    /// Behind this line, twice in a hundred, is the phone.
+    static let ring = "* (Ring...)\n* (It comes from inside this box.)"
+
     /// What the box on the start screen says. `luck` is 1...100, as the games' own hidden number.
     static func line(on date: Date, luck: Int, in calendar: Calendar = .current) -> String {
         let now = calendar.dateComponents([.month, .day, .hour], from: date)
+        if luck == 33 || luck == 34 { return ring }
         if luck == 66 { return "* ..." }
         if luck == 61 { return "* (Someone was just here.)" }
         switch (now.month, now.day) {

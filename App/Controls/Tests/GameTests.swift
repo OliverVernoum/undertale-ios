@@ -260,6 +260,7 @@ final class GameTests: XCTestCase {
         XCTAssertTrue(Surprises.line(on: try date(12, 25), luck: 5, in: calendar).contains("snowing"))
         XCTAssertTrue(Surprises.line(on: try date(6, 2, 3), luck: 5, in: calendar).contains("late"))
         XCTAssertEqual(Surprises.line(on: try date(6, 2), luck: 66, in: calendar), "* ...")
+        XCTAssertEqual(Surprises.line(on: try date(12, 25), luck: 34, in: calendar), Surprises.ring)
         XCTAssertTrue(Surprises.lines.contains(Surprises.line(on: try date(6, 2), luck: 100, in: calendar)))
     }
 

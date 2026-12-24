@@ -5,9 +5,12 @@ import java.util.*;
 
 /** Surprises in Wardrobe.swift: what the box on the start screen says, and snow. */
 final class Surprises {
+    static final String RING = "* (Ring...)\n* (It comes from inside this box.)";
+
     static String line(org.json.JSONArray lines) {
         Calendar now = Calendar.getInstance();
         int luck = 1 + new Random().nextInt(100);
+        if (luck == 33 || luck == 34) return RING;
         if (luck == 66) return "* ...";
         if (luck == 61) return "* (Someone was just here.)";
         switch ((now.get(Calendar.MONTH) + 1) * 100 + now.get(Calendar.DAY_OF_MONTH)) {

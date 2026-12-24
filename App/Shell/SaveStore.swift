@@ -103,6 +103,7 @@ struct SavesView: View {
 
     var body: some View {
         PixelScreen(title: "SAVES", backTitle: "Done", back: { if !busy { dismiss() } }, scene: .ruins) {
+            Host(game == .undertale ? "saves" : "saves.deltarune")
             PixelBox(footer: "Pick the save files, or the folder holding them (on Windows: %LOCALAPPDATA%\\\(game.name)). Files with the same name are replaced, after your current saves are backed up.") {
                 PixelButton(title: "Import PC saves") { picking = true }
                 if !files.isEmpty {

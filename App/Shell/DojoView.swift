@@ -106,6 +106,7 @@ struct DojoView: View {
     var body: some View {
         PixelScreen(title: "BATTLE DOJO", backTitle: "Home", back: close, scene: .forge) {
             if accepted {
+                Host(game == .undertale ? "dojo" : "dojo.deltarune")
                 challengeBox
                 startBox
                 rulesBox

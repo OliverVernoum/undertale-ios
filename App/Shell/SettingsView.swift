@@ -87,6 +87,7 @@ struct SettingsView: View {
 
     private var main: some View {
         PixelScreen(title: "SETTINGS", backTitle: "Done", back: done, scene: .snow) {
+            Host("settings")
             PixelBox {
                 PixelButton(title: "Controls") { page = .controls }
                 PixelToggle(title: "Joystick", note: "Instead of the D-pad.", isOn: Binding(

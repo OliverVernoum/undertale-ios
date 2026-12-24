@@ -60,6 +60,7 @@ struct AwardsView: View {
         let awards = center.all.filter { $0.game == game }
         let count = awards.filter { center.unlocked[$0.id] != nil }.count
         return PixelScreen(title: "ACHIEVEMENTS", back: back, scene: game == .undertale ? .ruins : .forge) {
+            Host(game == .undertale ? "awards" : "awards.deltarune")
             PixelBox(footer: "They count in the story and in the dojo. Assist and practice do not count for fights without a hit. Loading an old save also counts what it has done.") {
                 Text("\(count) of \(awards.count)").font(Theme.font(.title2)).foregroundStyle(Color(Theme.yellow))
                 PixelToggle(title: "Tell me while I play", isOn: $popUps)
@@ -84,8 +85,8 @@ struct AwardsView: View {
 /// Slides over the top of the game for a moment, one after the other. Touches go through.
 @MainActor
 final class AwardToast: UIView {
-    private let heading = UILabel(), title = UILabel()
-    private var waiting: [(String, String)] = []
+    private let heading = UILabel(), title = UILabel(), picture = UIImageView()
+    private var waiting: [(String, String, UIImage?)] = []
     /// Called for each as it appears.
     var appeared: () -> Void = {}
 
@@ -102,6 +103,9 @@ final class AwardToast: UIView {
         title.textColor = .white
         title.adjustsFontSizeToFitWidth = true
         title.minimumScaleFactor = 0.6
+        picture.contentMode = .scaleAspectFit
+        picture.layer.magnificationFilter = .nearest
+        addSubview(picture)
         for label in [heading, title] {
             label.textAlignment = .center
             addSubview(label)
@@ -114,18 +118,20 @@ final class AwardToast: UIView {
     func show(_ awards: [Award]) {
         guard !awards.isEmpty else { return }
         // An old save can bring many at once.
-        waiting += awards.count > 3 ? [("Achievements", "\(awards.count) new ones, see the menu")] : awards.map { ("Achievement", $0.title) }
+        waiting += awards.count > 3 ? [("Achievements", "\(awards.count) new ones, see the menu", nil)] : awards.map { ("Achievement", $0.title, Pictures.image($0.id)) }
         if alpha == 0 { showNext() }
     }
 
     private func showNext() {
         guard !waiting.isEmpty, let host = superview else { return }
-        (heading.text, title.text) = waiting.removeFirst()
+        (heading.text, title.text, picture.image) = waiting.removeFirst()
+        let side: CGFloat = picture.image == nil ? 0 : 48
         let safe = host.safeAreaLayoutGuide.layoutFrame
-        let width = min(max(heading.intrinsicContentSize.width, title.intrinsicContentSize.width) + 32, safe.width - 24)
+        let width = min(max(heading.intrinsicContentSize.width, title.intrinsicContentSize.width) + 32 + side, safe.width - 24)
         frame = CGRect(x: safe.midX - width / 2, y: safe.minY + 8, width: width, height: 64)
-        heading.frame = CGRect(x: 12, y: 8, width: width - 24, height: 20)
-        title.frame = CGRect(x: 12, y: 30, width: width - 24, height: 26)
+        picture.frame = CGRect(x: 10, y: 10, width: 44, height: 44)
+        heading.frame = CGRect(x: 12 + side, y: 8, width: width - 24 - side, height: 20)
+        title.frame = CGRect(x: 12 + side, y: 30, width: width - 24 - side, height: 26)
         appeared()
         UIAccessibility.post(notification: .announcement, argument: "\(heading.text ?? ""): \(title.text ?? "")")
         UIView.animate(withDuration: 0.2) { self.alpha = 1 } completion: { _ in

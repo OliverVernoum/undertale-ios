@@ -119,6 +119,11 @@ public final class MainActivity extends Activity {
         // Only in the build for the emulator, see tools/try.sh
         File clip = new File(store.folder(false), "test-small.mp4");
         if (clip.isFile()) { store.set("test.dog", true); store.set("icon.asked", true); }
+        if (clip.isFile() && getIntent().hasExtra("hosts")) {
+            pictures.pretend();
+            toast(Collections.singletonList("A Soft Landing"));
+            open(pages::wardrobe);
+        }
         if (clip.isFile() && getIntent().hasExtra("report")) try { android.util.Log.i("ReportTest", report().length() + " letters"); } catch (IOException e) { android.util.Log.e("ReportTest", "failed", e); }
         if (clip.isFile() && getIntent().hasExtra("photo")) {
             android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(640, 480, android.graphics.Bitmap.Config.ARGB_8888);
@@ -409,6 +414,12 @@ public final class MainActivity extends Activity {
     void toast(List<String> titles) {
         toast.setText(titles.size() > 3 ? "Achievements\n" + titles.size() + " new ones, see the menu" : "Achievement\n" + String.join("\n", titles));
         int side = (int) (14 * getResources().getDisplayMetrics().density);
+        android.graphics.Bitmap picture = null;
+        for (int i = 0; titles.size() == 1 && i < store.awards.length(); i++) if (store.awards.optJSONObject(i).optString("title").equals(titles.get(0))) picture = pictures.get(store.awards.optJSONObject(i).optString("id"));
+        android.graphics.drawable.BitmapDrawable beside = picture == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), picture);
+        if (beside != null) { beside.setFilterBitmap(false); beside.setBounds(0, 0, 3 * side, 3 * side); }
+        toast.setCompoundDrawables(beside, null, null, null);
+        toast.setCompoundDrawablePadding(side);
         toast.setPadding(side, side, side, side);
         toast.setBackground(new Page(this, "", null, true).new Frame(Art.WHITE, 0xFF000000));
         toast.animate().cancel();

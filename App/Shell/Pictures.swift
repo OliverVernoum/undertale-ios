@@ -15,6 +15,9 @@ final class Pictures: ObservableObject {
 
     static func image(_ name: String) -> UIImage? {
         if let known = cache[name] { return known }
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "hosts") { return Art.image(Art.heart) } // for the photographs, which have no game
+        #endif
         for folder in [folder, GameLibrary.bundledFolder.appendingPathComponent("icons")] {
             guard let image = UIImage(contentsOfFile: folder.appendingPathComponent(name + ".png").path) else { continue }
             cache[name] = image

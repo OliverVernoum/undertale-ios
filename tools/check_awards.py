@@ -25,4 +25,8 @@ for a in awards:
             for n in value.split('|'): assert n in known[a['game']][name == 'object'], (n, a)
 if path == root / 'App/Assets/awards.json':
     for award in re.findall(r'\.init\(\.\w+, "\w+", "[^"]*", "[^"]*", "(\w+)"\)', (root / 'App/Shell/Wardrobe.swift').read_text()): assert award in ids, award
+    cosmetics = (root / 'App/Shell/Wardrobe.swift').read_text()
+    for name, host in json.loads((root / 'App/Assets/hosts.json').read_text()).items():
+        assert host['picture'] in ids or f'.init(.icon, "{host["picture"][5:]}"' in cosmetics, name
+        assert all(len(set(host[k])) > 1 for k in ('lines', 'react') if k in host), name
 print(len(awards), 'achievements are fine', '(with the games)' if known else '')
