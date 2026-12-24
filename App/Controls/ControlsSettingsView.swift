@@ -21,6 +21,8 @@ struct ControlsSettingsView: View {
                             options: ControlsSettings.portraitLooks)
                 PixelSlider(title: "Opacity (not in the portrait look)", value: $settings.opacity, range: ControlsSettings.opacityRange)
                 PixelSlider(title: "Size", value: $settings.size, range: ControlsSettings.sizeRange)
+                PixelToggle(title: "Tap the game's menus", note: "Tap a choice to pick it, beside it to go back. Elsewhere a tap is Z. A swipe moves one step.",
+                            isOn: $settings.touchMenus)
                 PixelToggle(title: "Buzz when I press", isOn: $settings.haptics)
                 PixelToggle(title: "Buzz on hits", note: "Taken and landed.", isOn: $settings.hitHaptics)
                 PixelButton(title: "Edit layout") {

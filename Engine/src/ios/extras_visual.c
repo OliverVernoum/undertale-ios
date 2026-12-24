@@ -657,6 +657,34 @@ static void clearSurround(int32_t tpagIndex) {
     free(stack); free(outside); free(pixels);
 }
 
+// The colour mod paints Asgore's face the gold of his hair, although it lies in shadow in the original. Darkens it: his face below the
+// fringe nearly black, his beard a deep gold. Every picture with this head has it at a known place.
+static void shadeAsgore(int32_t tpagIndex) {
+    static const struct { const char* sprite; int32_t x, y; } heads[] = { { "spr_asgoreb_head1", 0, 0 }, { "spr_asgore_brandish", 69, 3 }, { "spr_asgore_bface", 0, 9 } };
+    if (gTpagCleared[tpagIndex]) return;
+    const TexturePageItem* tpag = &gRun->dataWin->tpag.items[tpagIndex];
+    const char* name = gRun->dataWin->sprt.sprites[gTpagSprite[tpagIndex]].name;
+    int32_t found = -1;
+    repeat(3, i) if (strcmp(name, heads[i].sprite) == 0) found = (int32_t) i;
+    if (0 > found || (found == 2 && 5 > tpag->targetY)) return; // his other faces look up, into the light
+    gTpagCleared[tpagIndex] = true;
+    uint8_t* pixels = readPixels(tpag);
+    if (pixels == nullptr) return;
+    repeat((int32_t) (tpag->sourceWidth * tpag->sourceHeight), i) {
+        uint8_t* p = pixels + i * 4;
+        int32_t x = (int32_t) i % tpag->sourceWidth + tpag->targetX - heads[found].x, y = (int32_t) i / tpag->sourceWidth + tpag->targetY - heads[found].y;
+        float side = fabsf((float) x - 23), fringe = side > 8 ? 26.9f + (side - 8) * 0.6f : 28.5f - side * side / 40;
+        if (side > 23 || y > 44 || fringe >= (float) y || p[3] < 128 || p[0] != 228 || p[1] != 186 || p[2] != 0) continue;
+        memcpy(p, y < 36 ? (uint8_t[]) { 38, 30, 20 } : (uint8_t[]) { 140, 112, 0 }, 3);
+    }
+    GLint previous;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
+    glBindTexture(GL_TEXTURE_2D, ((GLRenderer*) gRun->renderer)->glTextures[tpag->texturePageId]);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, tpag->sourceX, tpag->sourceY, tpag->sourceWidth, tpag->sourceHeight, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    glBindTexture(GL_TEXTURE_2D, (GLuint) previous);
+    free(pixels);
+}
+
 static uint32_t paletteAt(const Palette* p, float percent) {
     float t = p->to > p->from ? (percent - p->from) / (float) (p->to - p->from) : (percent >= p->from ? 1.0f : 0.0f);
     return mixColor(bgr(p->top, 1), bgr(p->bottom, 1), t < 0 ? 0 : t > 1 ? 1 : t);
@@ -712,7 +740,10 @@ static bool drawStyled(Part p) {
     const Palette* palette = nullptr;
     bool covered = gTpagSprite[p.tpag] >= 0 && ExtrasPack_covers(gTpagSprite[p.tpag]); // has a replacement picture: no tint, but wear
     if (gBackdrop && !gTpagCleared[p.tpag] && (gNow.dust || findPalette(gNow.object, p.tpag) != nullptr)) clearSurround(p.tpag);
-    if (covered) shput(gPackObjects, (char*) gNow.object, true);
+    if (covered) {
+        shput(gPackObjects, (char*) gNow.object, true);
+        shadeAsgore(p.tpag);
+    }
     if (gExtras.coloredSprites && !covered && 0 > shgeti(gPackObjects, (char*) gNow.object) && isLineArt(p.tpag)) {
         if (gNow.dust) {
             int16_t known = gTpagPalette[p.tpag] != 0 ? gTpagPalette[p.tpag] : gLastDust;
@@ -807,6 +838,7 @@ void VisualExtras_beginInstance(Runner* runner, Instance* inst) {
     }
     if (!inRoom("room_battle")) return;
     repeat(3, i) repeat(5, n) if (gWear[i].stage > 0 && gWear[i].ids[n] == inst->instanceId) { gNow.stage = gWear[i].stage; gNow.slot = i; }
+    if (strcmp(gNow.object, "obj_npc_marker") == 0) gNow.stage = gWear[0].stage; // Undyne's limbs, in a fight she has alone
     gNow.dust = startsWith(gNow.object, "obj_vaporized") || startsWith(gNow.object, "obj_whtpxlgrav") || strcmp(gNow.object, "obj_spared") == 0;
     gNow.on = gNow.stage > 0 || gExtras.coloredSprites || gBackdrop;
 }

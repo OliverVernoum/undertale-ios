@@ -8,7 +8,7 @@ section = $(shell awk '/^\[/{s=$$0} !/^\[/&&NF&&s=="$(1)"' $(E)/sources.txt)
 SRCS := $(patsubst src/ios/video_ios.m,src/video/null_video.c,$(patsubst src/ios/ma_audio_ios.m,src/audio/miniaudio/ma_audio_system.c,$(call section,)))
 CFLAGS := -std=gnu17 -g -O2 -ffp-contract=off -Wall -Wno-unused-function -MMD
 CFLAGS += $(if $(SAN),-fsanitize=address -fsanitize=undefined -fno-omit-frame-pointer)
-CPPFLAGS := $(addprefix -I$(E)/,$(filter-out include-ios,$(call section,[include]))) $(addprefix -D,$(call section,[defines]))
+CPPFLAGS := $(addprefix -I$(E)/,$(filter-out include-ios,$(call section,[include]))) $(addprefix -D,$(call section,[defines])) -DBS_TOUCH_LOG
 LDLIBS := -Wl,--wrap=Runner_step -lEGL -lGLESv2 -lm -lpthread -ldl
 OBJS := $(addprefix $(OUT)/,$(addsuffix .o,$(SRCS))) $(OUT)/main.o
 

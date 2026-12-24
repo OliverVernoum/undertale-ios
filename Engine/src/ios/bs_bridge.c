@@ -25,6 +25,7 @@
 #include "extras_borders.h"
 #include "extras_visual.h"
 #include "extras_pack.h"
+#include "extras_touch.h"
 #include "extras_dr_dojo.h"
 #include "extras_look.h"
 #include "extras_assist.h"
@@ -238,6 +239,7 @@ static bool startGame(const char* dataWinPath, const char* savesPath, uint32_t h
     Runner_initFirstRoom(runner);
     gRunner = runner;
     if (gExtrasOn) ExtrasMewmew_start(runner, dataWinPath, savesPath);
+    Touch_start(runner);
     return true;
 }
 
@@ -369,6 +371,7 @@ static void stopGame(void) {
     if (runner == nullptr) return;
     gRunner = nullptr;
     gAudioDevice = nullptr;
+    Touch_stop();
     Assist_stop();
     ExtrasMewmew_stop(runner);
     ExtrasConsole_stop();
@@ -455,6 +458,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     if (0.0f > deltaSeconds) deltaSeconds = 0.0f;
     runner->deltaTime = deltaSeconds * 1000000;
     Assist_beforeStep(runner);
+    Touch_beforeStep();
     if (!gExtrasOn) {
         Runner_step(runner);
     } else {
@@ -495,6 +499,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
+    Touch_beginFrame();
     Runner_drawPre(runner, widthPx, heightPx);
     Runner_beginFrame(runner, gameW, gameH, widthPx, heightPx, widthPx, heightPx);
     if (!gExtrasOn || !ExtrasMewmew_draw(runner, gameW, gameH)) Runner_drawViews(runner, gameW, gameH, false);

@@ -64,6 +64,7 @@ final class GameViewController: UIViewController {
     private var dojoSteps = 0.0 // seconds of game time
     private var dojoHits = 0
     private var fastTouched = false
+    private var menuTouch: (UITouch, CGPoint)?
     private var lastSoundSpeed: Int32 = 0
     private var settings = ControlsSettings.load()
     private let hurtHaptic = UIImpactFeedbackGenerator(style: .heavy)
@@ -250,6 +251,35 @@ final class GameViewController: UIViewController {
         bs_set_extras(Extras.current(portrait: safe.height > safe.width))
         bs_set_mewmew_skin(Extras.currentSkin)
         bs_set_fun_value(Int32(UserDefaults.standard.integer(forKey: Extras.fun)))
+    }
+
+    // MARK: Taps on the game's picture. The controls take theirs before this sees them.
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard settings.touchMenus, menuTouch == nil, let touch = touches.first,
+              controls.pictureFrame.contains(touch.location(in: view)) else { return }
+        // Without a menu there is nothing to aim at, and the bar of FIGHT needs the very moment.
+        if !bs_menu_open() { tapGame(at: touch.location(in: view)) }
+        else { menuTouch = (touch, touch.location(in: view)) }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let (touch, start) = menuTouch, touches.contains(touch) else { return }
+        menuTouch = nil
+        let end = touch.location(in: view), dx = end.x - start.x, dy = end.y - start.y
+        if max(abs(dx), abs(dy)) < 24 { tapGame(at: start) }
+        else if abs(dx) > abs(dy) { bs_swipe(dx > 0 ? 39 : 37) }
+        else { bs_swipe(dy > 0 ? 40 : 38) }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if let menuTouch, touches.contains(menuTouch.0) { self.menuTouch = nil }
+    }
+
+    private func tapGame(at point: CGPoint) {
+        let picture = controls.pictureFrame
+        guard picture.width > 0, picture.height > 0 else { return }
+        bs_tap(Float((point.x - picture.minX) / picture.width), Float((point.y - picture.minY) / picture.height))
     }
 
     /// Exact 4:3 (16:9 with a border), so the engine's own letterboxing has nothing to do. Portrait: at the

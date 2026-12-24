@@ -273,6 +273,10 @@ static void drBefore(int frame) { // between bs_begin_frame and the step
 
 // Undertale's dojo: the same bot
 static void utBefore(int frame) {
+    for (const char* p = getenv("HP"); p; p = next(p)) { // frame:percent left to every enemy
+        int f, percent;
+        if (sscanf(p, "%d:%d", &f, &percent) == 2 && f == frame) for (int i = 0; i < 3; i++) if (drGlobal("monstermaxhp", i) > 0) drSetGlobal("monsterhp", i, drGlobal("monstermaxhp", i) * percent / 100);
+    }
     if (!getenv("BOT")) return;
     if (frame % 6 == 0) bs_key('Z', false);
     else bs_key('Z', frame % 6 >= 3);
@@ -568,6 +572,11 @@ int main(int argc, char** argv) {
                 assert(sscanf(p, "%d:%d:%d", &f, &vk, &hold) == 3);
                 if (f == frame) bs_key(vk, true);
                 if (f + hold == frame) bs_key(vk, false);
+            }
+            for (const char* p = getenv("TAP"); p; p = next(p)) { // frame:x:y in 640x480, or frame:arrow
+                float x, y; int f, n = sscanf(p, "%d:%f:%f", &f, &x, &y);
+                if (f == frame && n == 3) bs_tap(x / 640, y / 480);
+                if (f == frame && n == 2) bs_swipe((int) x);
             }
             if (frame == suspendAt) { bs_release_all_keys(); bs_audio_suspend(); if (getenv("WHILE_SUSPENDED")) assert(system(getenv("WHILE_SUSPENDED")) == 0); sleep(1); bs_audio_resume(); }
             for (const char* p = getenv("EXTRAS"); p; p = next(p)) {

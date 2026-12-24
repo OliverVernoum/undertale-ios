@@ -30,6 +30,12 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
 // GameMaker virtual key codes: Enter 13, Shift 16, Control 17, Escape 27, Left 37, Up 38, Right 39, Down 40, Z 90, X 88, C 67.
 void bs_key(int32_t vk, bool down);
 void bs_release_all_keys(void);
+// Touch: a tap on the picture, in parts of the game's own 0...1 (a border left out). In a menu it chooses what was tapped, by the game's own
+// keys over the next few frames; elsewhere it is Z. A swipe is one press of an arrow key. Ignored while an earlier one is still at work.
+void bs_tap(float x, float y);
+void bs_swipe(int32_t arrow);
+// False: a tap would be Z whatever it hits, and can be sent as soon as the finger is down (the bar of FIGHT wants that).
+bool bs_menu_open(void);
 
 void bs_audio_suspend(void);
 void bs_audio_resume(void);

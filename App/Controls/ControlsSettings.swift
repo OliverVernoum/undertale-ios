@@ -12,6 +12,8 @@ struct ControlsSettings: Codable, Equatable {
     var fastButton = true
     var fastSpeed = 3
     var fastMusic = true
+    /// Taps and swipes on the game's picture.
+    var touchMenus = true
     var style = Style.dpad
     /// The handheld look in portrait: 0 follows the area, 1... = that area (a BSTitle), -1 = off.
     var portraitLook = 0
@@ -44,6 +46,7 @@ struct ControlsSettings: Codable, Equatable {
         fastButton = (try? c.decode(Bool.self, forKey: .fastButton)) ?? true
         fastSpeed = ((try? c.decode(Int.self, forKey: .fastSpeed)) ?? 3).clamped(to: 2...4)
         fastMusic = (try? c.decode(Bool.self, forKey: .fastMusic)) ?? true
+        touchMenus = (try? c.decode(Bool.self, forKey: .touchMenus)) ?? true
         style = (try? c.decode(Style.self, forKey: .style)) ?? .dpad
         portraitLook = ((try? c.decode(Int.self, forKey: .portraitLook)) ?? 0).clamped(to: -1...7)
     }
