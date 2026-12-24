@@ -173,6 +173,7 @@ static RValue* findVar(char* name) {
     return value && dot && strcmp(name, "flag") == 0 ? GMLArray_slot(value->array, atoi(dot + 1)) : value;
 }
 
+static RValue* drValue(const char* name, int index);
 static void pokes(const char* list, int frame) {
     for (const char* p = list; p; p = next(p)) {
         int f;
@@ -182,6 +183,13 @@ static void pokes(const char* list, int frame) {
         if (strcmp(name, "room") == 0) {
             for (uint32_t i = 0; i < gGame->dataWin->room.count; i++) if (strcmp(gGame->dataWin->room.rooms[i].name, value) == 0) gGame->pendingRoom = (int32_t) i;
             assert(gGame->pendingRoom >= 0);
+            continue;
+        }
+        if (strchr(name, '[')) { // a cell of a global array: item[0]
+            int cell = atoi(strchr(name, '[') + 1);
+            *strchr(name, '[') = 0;
+            RValue* slot = drValue(name, cell);
+            if (slot) *slot = RValue_makeReal(atof(value));
             continue;
         }
         if (strcmp(name, "hide") == 0) { // an object, for pictures of an empty room

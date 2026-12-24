@@ -21,7 +21,7 @@ The app looks for a new version when it starts, and in Settings. It hands it to 
 Saves are in Files, On My iPhone, in the app's folder. Copy your PC saves there to continue on the phone.
 
 ## Extras
-Touch controls with a D-pad or a joystick, controller and keyboard support, a portrait layout, save backups, and a Battle Dojo for single fights and boss rushes in both games. Mods are not included; some can be imported.
+Tap the games' own menus, or use touch controls with a D-pad or a joystick, controller and keyboard support, a portrait layout, save backups, and a Battle Dojo for single fights and boss rushes in both games. Mods are not included; some can be imported. Optional: assist settings (less damage, longer mercy, skipping text), battle damage on Undertale's enemies, and stripes that tell blue and orange attacks apart.
 
 ## Build it yourself
 Open `Undertale.xcodeproj` in Xcode 16 or newer, choose your team under Signing & Capabilities, and press Cmd+R. `bash tools/build_ipa.sh` makes an unsigned `.ipa`.

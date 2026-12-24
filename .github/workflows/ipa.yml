@@ -39,7 +39,7 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ipa
   screens:
     runs-on: macos-15-intel # the others are often all taken
-    timeout-minutes: 50
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - name: Build for the Simulator and photograph every menu
@@ -67,7 +67,7 @@ jobs:
             shot() { # name, launch arguments
               name=$1; shift
               xcrun simctl launch --terminate-running-process "$device" "$id" "$@"
-              sleep 8
+              sleep 16 # slow machines
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
             perl -e 'alarm 60; exec @ARGV' xcrun simctl launch --console-pty "$device" "$id" -videotest YES | tee out/video.log || true
