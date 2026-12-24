@@ -899,6 +899,8 @@ struct Host: View {
         var stand: [String]?
         var scenery: [String]?
 
+        var pictures: [String] { [faces, reactFaces ?? [], stand ?? [], scenery ?? []].flatMap { $0 } }
+
         func clip(for line: String) -> String? {
             for (lines, clips) in [(self.lines, clips), (react ?? [], reactClips)] {
                 if let clips, let at = lines.firstIndex(of: line), at < clips.count, !clips[at].isEmpty { return clips[at] }
@@ -911,7 +913,7 @@ struct Host: View {
         .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: Guest].self, from: $0) } ?? [:]
 
     /// The pictures they need, for Pictures.
-    static var faces: [(name: String, sprite: String)] { Set(all.values.flatMap { $0.faces + ($0.reactFaces ?? []) + ($0.stand ?? []) + ($0.scenery ?? []) }).sorted().flatMap(frames) }
+    static var faces: [(name: String, sprite: String)] { Set(all.values.flatMap(\.pictures)).sorted().flatMap(frames) }
 
     static func frames(_ face: String) -> [(name: String, sprite: String)] {
         let parts = face.split(separator: " ")
