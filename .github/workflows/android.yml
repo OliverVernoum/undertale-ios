@@ -29,6 +29,7 @@ jobs:
           mkdir -p game/chapters dr/chapter1_windows && for f in game dr dr/chapter1_windows; do head -c 3000 /dev/urandom > $f/data.win; done
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null && bash Android/tools/clip.sh game
           python3 Android/tools/apk.py out/empty.apk test.apk key.pem cert.pem --game game --deltarune dr
+          python3 Android/tools/apk.py out/empty.apk update.apk key.pem cert.pem --art game
           "$(ls -d $ANDROID_HOME/build-tools/3* | sort -V | tail -1)"/apksigner verify --verbose --min-sdk-version 24 test.apk | tee out/verify.log
           "$(ls -d $ANDROID_HOME/build-tools/3[5-9]* | sort -V | tail -1)"/zipalign -c -P 16 -v 4 test.apk | tail -1 | tee -a out/verify.log
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null

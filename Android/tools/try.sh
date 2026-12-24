@@ -29,3 +29,6 @@ adb shell settings put system accelerometer_rotation 0; adb shell settings put s
 adb logcat -d -s VideoTest:I | tail -2 | tee out/video.log
 adb shell pidof $id || echo "NOT RUNNING"
 adb logcat -d > out/logcat.txt; grep -E "FATAL|AndroidRuntime|Butterscotch|DEBUG  " out/logcat.txt | head -60
+# A small update without games: they are still there
+adb shell settings put system user_rotation 0
+adb install -r update.apk; adb shell am start -W -n $id/.MainActivity; sleep 5; shot updated
