@@ -16,6 +16,7 @@ jobs:
       - name: Build
         run: |
           mkdir out
+          mkdir t && javac -d t Android/src/com/oliververnoum/undertaleport/GameZip.java Android/tests/GameZipTest.java && java -cp t com.oliververnoum.undertaleport.GameZipTest
           VERSION=$GITHUB_RUN_NUMBER bash Android/build.sh out/empty.apk > out/build.log 2>&1 || { grep -E 'error|undefined' out/build.log | head -60; tail -5 out/build.log; touch failed; }
           tail -3 out/build.log
       - name: Sign one with stand-ins and check it

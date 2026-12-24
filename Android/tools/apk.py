@@ -41,6 +41,8 @@ def build(args):
             data = old.read(item)
             if args.icon and item.filename.startswith('res/') and 'icon' in item.filename and item.filename.endswith('.png'): data = icon(args.icon, data)
             add(new, item.filename, data=data, store=item.compress_type == 0)
+        for path, name in tree(args.art) if args.art else ():
+            if name.startswith('game_'): add(new, 'assets/art/' + name[5:], path)
         for game, folder in (('undertale', args.game), ('deltarune', args.deltarune)):
             for path, name in tree(folder) if folder else ():
                 if name == 'README.txt': continue
@@ -103,6 +105,7 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     for name in ('input', 'output', 'key', 'cert'): p.add_argument(name)
     for name in ('--game', '--deltarune', '--icon'): p.add_argument(name)
+    p.add_argument('--art', help='Bundled: only the look, for a small update that leaves the games on the phone')
     p.add_argument('--abis', type=lambda s: s.split(','))
     args = p.parse_args()
     build(args); sign(args.output, args.key, args.cert)

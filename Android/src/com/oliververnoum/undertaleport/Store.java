@@ -48,18 +48,8 @@ final class Store {
 
     static byte[] read(InputStream in) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        copy(in, out, null);
+        GameZip.copy(in, out, null);
         return out.toByteArray();
-    }
-
-    interface Progress { void more(long bytes); }
-
-    static void copy(InputStream in, OutputStream out, Progress progress) throws IOException {
-        byte[] block = new byte[1 << 18];
-        for (int n; (n = in.read(block)) > 0;) {
-            out.write(block, 0, n);
-            if (progress != null) progress.more(n);
-        }
     }
 
     File games() { return new File(context.getFilesDir(), "data"); }
@@ -69,7 +59,7 @@ final class Store {
 
     String chapters() {
         StringBuilder list = new StringBuilder();
-        for (int i = 1; i <= 9; i++) if (new File(folder(true), "chapter" + i + "_windows/data.win").isFile()) list.append(list.length() > 0 ? ", " : "").append(i);
+        for (int i = 1; i <= 99; i++) if (new File(folder(true), "chapter" + i + "_windows/data.win").isFile()) list.append(list.length() > 0 ? ", " : "").append(i);
         return list.length() == 0 ? "none" : list.toString();
     }
 
@@ -105,7 +95,7 @@ final class Store {
         return list;
     }
 
-    void unpack(Map<String, Long> list, Progress progress) throws IOException {
+    void unpack(Map<String, Long> list, GameZip.Progress progress) throws IOException {
         AssetManager assets = context.getAssets();
         for (String line : list.keySet()) {
             String[] parts = line.split(" ", 3);
@@ -113,35 +103,11 @@ final class Store {
             File file = new File(games(), path), part = new File(file.getPath() + ".part");
             file.getParentFile().mkdirs();
             try (InputStream in = assets.open("data/" + path, AssetManager.ACCESS_STREAMING); OutputStream out = new FileOutputStream(part)) {
-                copy(in, out, progress);
+                GameZip.copy(in, out, progress);
             }
             if (!part.renameTo(file)) throw new IOException("Could not write " + path);
             set("crc." + path, parts[1]);
         }
-    }
-
-    /** Game files from a zip with the folder "deltarune" in it; it may be one of several. Returns how many came in. */
-    int addGame(InputStream from, Progress progress) throws IOException {
-        String root = folder(true).getCanonicalPath() + File.separator;
-        int count = 0;
-        try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(from, 1 << 18))) {
-            for (ZipEntry entry; (entry = zip.getNextEntry()) != null;) {
-                File file = new File(games(), entry.getName());
-                if (entry.isDirectory() || !file.getCanonicalPath().startsWith(root)) continue; // nothing outside of that folder
-                File part = new File(file.getPath() + ".part");
-                file.getParentFile().mkdirs();
-                try (OutputStream out = new FileOutputStream(part)) {
-                    copy(zip, out, progress);
-                } catch (IOException e) {
-                    part.delete();
-                    throw e;
-                }
-                if (!part.renameTo(file)) throw new IOException("Could not write " + entry.getName());
-                count++;
-            }
-        }
-        if (count == 0) throw new IOException("There is no DELTARUNE in that file.");
-        return count;
     }
 
     // ===[ Saves as one zip ]===
@@ -152,7 +118,7 @@ final class Store {
             if (files != null) for (File file : files) {
                 if (!file.isFile()) continue;
                 zip.putNextEntry(new ZipEntry(file.getName()));
-                try (InputStream in = new FileInputStream(file)) { copy(in, zip, null); }
+                try (InputStream in = new FileInputStream(file)) { GameZip.copy(in, zip, null); }
                 zip.closeEntry();
             }
         }

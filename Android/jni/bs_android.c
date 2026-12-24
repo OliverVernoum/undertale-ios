@@ -90,7 +90,7 @@ F(void, init)(ARGS) {
 
 // ===[ Running a game ]===
 
-F(jint, probe)(ARGS, jstring path) { STR(path); char name[64]; jint wad = bs_probe(c_path, name, sizeof(name)); END(path); return wad; }
+F(jstring, probe)(ARGS, jstring path) { STR(path); char name[64]; int32_t wad = bs_probe(c_path, name, sizeof(name)); END(path); return (*env)->NewStringUTF(env, wad != 0 ? name : ""); }
 
 F(jboolean, start)(ARGS, jstring data, jstring saves, jint fbo) {
     STR(data); STR(saves);

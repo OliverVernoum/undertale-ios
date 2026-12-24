@@ -14,7 +14,7 @@ final class Engine {
     static native void newContext();
     static native int resize(int w, int h);
     static native void present(int x, int y, int w, int h, int screenW, int screenH, boolean picture);
-    static native int probe(String path);
+    static native String probe(String path); // the internal name, "" if it cannot be run
     static native boolean start(String data, String saves, int fbo);
     static native boolean startDojo(int kind, String data, String scratch, int fbo, int[] battles, int level, boolean heal);
     static native void stop();

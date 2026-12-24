@@ -135,7 +135,7 @@ public final class MainActivity extends Activity {
         work("Getting the games ready. This happens once.", all, more -> { store.unpack(missing, more); return null; });
     }
 
-    private interface Work { String run(Store.Progress more) throws IOException; }
+    private interface Work { String run(GameZip.Progress more) throws IOException; }
 
     /** Something long with files, off the UI thread. It returns what to say at the end. `all` 0 = unknown. */
     private void work(String title, long all, Work work) {
@@ -180,7 +180,7 @@ public final class MainActivity extends Activity {
         if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) files.add(data.getClipData().getItemAt(i).getUri());
         else if (data.getData() != null) files.add(data.getData());
         work("Adding DELTARUNE.", 0, more -> {
-            for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { store.addGame(in, more); }
+            for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { GameZip.add(in, store.folder(true), part -> Engine.probe(part.getPath()), more); }
             return "DELTARUNE has these chapters now: " + store.chapters() + ". You can delete the files you picked.";
         });
     }
