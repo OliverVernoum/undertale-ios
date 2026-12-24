@@ -19,7 +19,9 @@ final class Art {
     private final AssetManager assets;
     private final File walls, kept;
     private final HashMap<String, Bitmap> cache = new HashMap<>();
-    final Typeface font, titleFont;
+    Typeface font, titleFont;
+    /** The look came with the app: nothing to make. */
+    boolean cameAlong;
 
     Art(AssetManager assets, File walls, File kept) {
         this.assets = assets;
@@ -27,6 +29,16 @@ final class Art {
         keep();
         this.walls = walls;
         walls.mkdirs();
+        fonts();
+    }
+
+    /** After new pictures were made. */
+    void reload() {
+        cache.clear();
+        fonts();
+    }
+
+    private void fonts() {
         Typeface own = Typeface.createFromAsset(assets, "PixelType.ttf");
         font = face("art/main.ttf", own);
         titleFont = face("art/title.ttf", font);
@@ -41,6 +53,7 @@ final class Art {
     private void keep() {
         try {
             for (String name : assets.list("art")) {
+                cameAlong = true;
                 File file = new File(kept, name);
                 byte[] bytes;
                 try (InputStream in = assets.open("art/" + name)) { bytes = Store.read(in); }
@@ -75,7 +88,23 @@ final class Art {
     }
 
     private Bitmap load(String name) {
-        return BitmapFactory.decodeFile(new File(kept, name + ".png").getPath(), options());
+        Bitmap found = BitmapFactory.decodeFile(new File(kept, name + ".png").getPath(), options());
+        if (found != null) return found;
+        try (InputStream in = assets.open("own/" + name + ".png")) { return BitmapFactory.decodeStream(in, null, options()); } catch (IOException e) { return null; }
+    }
+
+    File folder() { return kept; }
+
+    /** An icon in the colour of the words beside it. */
+    Bitmap icon(String name, int colour) {
+        String key = name + colour;
+        if (!cache.containsKey(key)) {
+            Bitmap icon = load(name);
+            for (int y = 0; icon != null && y < icon.getHeight(); y++) for (int x = 0; x < icon.getWidth(); x++)
+                if (Color.alpha(icon.getPixel(x, y)) > 128) icon.setPixel(x, y, colour);
+            cache.put(key, icon);
+        }
+        return cache.get(key);
     }
 
     /** The grey one of New Home in DELTARUNE's colour. */
@@ -93,8 +122,8 @@ final class Art {
     }
 
     /** The heart in a colour of the wardrobe; 0 = as it is. */
-    Bitmap heart(int rgb) {
-        String key = "heart" + rgb;
+    Bitmap heart(int rgb, boolean broken) {
+        String key = "heart" + rgb + broken;
         Bitmap known = cache.get(key);
         if (known != null) return known;
         Bitmap heart = load("cursor_heart");
@@ -105,9 +134,27 @@ final class Art {
         }
         if (rgb != 0) for (int y = 0; y < heart.getHeight(); y++) for (int x = 0; x < heart.getWidth(); x++)
             if (Color.alpha(heart.getPixel(x, y)) > 128) heart.setPixel(x, y, 0xFF000000 | rgb);
+        int unit = Math.max(1, heart.getWidth() / 8);
+        if (broken) for (int y = 0; y < heart.getHeight(); y++) for (int x = 0; x < unit; x++) heart.setPixel(heart.getWidth() / 2 + x - (y / unit % 2 == 0 ? 0 : unit), y, 0);
         cache.put(key, heart);
         return heart;
     }
 
     static int rainbow() { return Color.HSVToColor(new float[] { System.currentTimeMillis() / 100 % 30 * 12, 0.8f, 1 }) & 0xFFFFFF; }
+
+    /** `style` 0 none, 1 a white box, 2 one in the area's colour; as PhotoView.swift. */
+    static Bitmap framed(Bitmap picture, int style, int line) {
+        if (style == 0) return picture;
+        int unit = Math.max(1, Math.round(picture.getWidth() / 160f)), w = picture.getWidth() + 12 * unit, h = picture.getHeight() + 12 * unit;
+        Bitmap full = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(full);
+        Paint paint = new Paint();
+        canvas.drawColor(0xFF000000);
+        paint.setColor(style == 1 ? WHITE : line);
+        canvas.drawRect(2 * unit, 2 * unit, w - 2 * unit, h - 2 * unit, paint);
+        paint.setColor(0xFF000000);
+        canvas.drawRect(4 * unit, 4 * unit, w - 4 * unit, h - 4 * unit, paint);
+        canvas.drawBitmap(picture, 6 * unit, 6 * unit, null);
+        return full;
+    }
 }

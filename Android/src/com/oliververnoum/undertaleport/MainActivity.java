@@ -27,6 +27,8 @@ public final class MainActivity extends Activity {
     final Keys keys = new Keys();
     boolean deltarune, touch;
     volatile boolean front, inGame, menuOpen, fastKey;
+    /** The heart of the menus is broken for a minute after walking out of a battle. */
+    long brokenUntil;
 
     private FrameLayout root, menus;
     private Menus pages;
@@ -41,6 +43,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         try { android.system.Os.setenv("TMPDIR", getCacheDir().getPath(), true); } catch (android.system.ErrnoException e) { throw new IllegalStateException(e); }
         store = new Store(getApplicationContext());
+        store.enableOwnMods();
         art = new Art(getAssets(), new File(getFilesDir(), "walls"), new File(getFilesDir(), "art"));
         music = new Music(this);
         game = new Game(this);
@@ -106,12 +109,18 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
-        pad.controls = touch;
+        showControls();
         LinkedHashMap<String, Long> missing = store.missing();
-        if (missing.isEmpty()) home(); else unpack(missing);
+        if (missing.isEmpty()) { home(); makeLook(); } else unpack(missing);
         if (store.on("updates.look", true)) updates.look(true);
         // Only in the build for the emulator, see tools/try.sh
         File clip = new File(store.folder(false), "test-small.mp4");
+        if (clip.isFile()) store.set("test.dog", true);
+        if (clip.isFile() && getIntent().hasExtra("photo")) {
+            android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(640, 480, android.graphics.Bitmap.Config.ARGB_8888);
+            picture.eraseColor(0xFF204080);
+            open(() -> pages.photo(picture, Art.line(3)));
+        }
         if (clip.isFile()) gl.queueEvent(() -> android.util.Log.i("VideoTest", Engine.videoTest(clip.getPath(), new File(store.folder(false), "test-large.mp4").getPath())));
     }
 
@@ -171,22 +180,61 @@ public final class MainActivity extends Activity {
                 root.removeView(progress);
                 home();
                 if (result != null) say(result);
+                makeLook();
             });
         }, "files").start();
+    }
+
+    /** Once for each copy of UNDERTALE, unless the app brought its look along. Raise the number when extras_look.c makes something new. */
+    private void makeLook() {
+        File data = store.data(false), out = new File(getCacheDir(), "Look");
+        String wanted = "2 " + data.length();
+        if (!data.isFile() || art.cameAlong || busy || wanted.equals(store.prefs.getString("look.from", ""))) return;
+        store.set("look.from", wanted); // also when it fails: the app then keeps its own instead of trying at every start
+        Store.delete(out);
+        out.mkdirs();
+        busy = true;
+        TextView[] progress = new TextView[1];
+        open(() -> {
+            Page page = new Page(this, "ONE MOMENT", "cave", false).box(null).text("Making buttons and backgrounds from your UNDERTALE.", Art.WHITE);
+            progress[0] = page.line("0%", null, null, true, () -> {});
+            return page;
+        });
+        gl.queueEvent(() -> game.makeLook(data, out, percent -> runOnUiThread(() -> {
+            if (percent >= 0 && percent < 100) { progress[0].setText(percent + "%"); return; }
+            File[] made = out.listFiles();
+            if (percent == 100 && made != null) {
+                art.folder().mkdirs();
+                for (File file : made) if (file.getName().startsWith("game_")) try (InputStream in = new FileInputStream(file); OutputStream to = new FileOutputStream(new File(art.folder(), file.getName().substring(5)))) {
+                    GameZip.copy(in, to, null);
+                } catch (IOException e) { android.util.Log.w("Look", e); }
+                art.reload();
+            }
+            android.util.Log.i("Look", "made " + (made == null ? 0 : made.length) + ", " + percent);
+            Store.delete(out);
+            busy = false;
+            back();
+        })));
     }
 
     private boolean adding; // to DELTARUNE
 
     void pickGame(boolean dr) {
         adding = dr;
-        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 3);
+        // A Fire TV has no file picker: there the app takes the zips from its own folder on the shared storage.
+        if (new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").resolveActivity(getPackageManager()) == null) {
+            File own = getExternalFilesDir(null);
+            File[] zips = own == null ? null : own.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".zip") && name.toLowerCase(Locale.ROOT).contains("deltarune") == dr);
+            if (zips == null || zips.length == 0) { say("This device has no app to choose files with. Copy the zip here first, with " + (dr ? "DELTARUNE" : "UNDERTALE") + " in its name, then choose this again:\n" + own); return; }
+            ArrayList<Uri> files = new ArrayList<>();
+            for (File zip : zips) files.add(Uri.fromFile(zip));
+            addGames(files);
+            return;
+        }
+        ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 3);
     }
 
-    private void addGames(Intent data) {
-        ArrayList<Uri> files = new ArrayList<>();
-        if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) files.add(data.getClipData().getItemAt(i).getUri());
-        else if (data.getData() != null) files.add(data.getData());
+    private void addGames(ArrayList<Uri> files) {
         boolean dr = adding;
         work("Adding " + (dr ? "DELTARUNE." : "UNDERTALE."), 0, more -> {
             for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { GameZip.add(in, store.folder(dr), dr, part -> Engine.probe(part.getPath()), more); }
@@ -252,7 +300,7 @@ public final class MainActivity extends Activity {
 
     void found(String award) {
         List<String> new_ = store.unlock(Collections.singletonList(award));
-        if (!new_.isEmpty()) say("Achievement: " + new_.get(0) + "\nThe rainbow soul is yours.");
+        if (!new_.isEmpty()) say("Achievement: " + new_.get(0) + (award.equals("ut_tapper") ? "\nThe rainbow soul is yours." : ""));
     }
 
     void settingsChanged() {
@@ -353,6 +401,43 @@ public final class MainActivity extends Activity {
         toast.animate().alpha(0).setStartDelay(3200).setDuration(300);
     }
 
+    // ===[ Photos ]===
+
+    void photo() {
+        File file = new File(getCacheDir(), "photo.png");
+        file.delete();
+        gl.queueEvent(() -> {
+            boolean good = game.photo(file);
+            runOnUiThread(() -> {
+                android.graphics.Bitmap picture = good ? android.graphics.BitmapFactory.decodeFile(file.getPath()) : null;
+                if (picture == null) say("That did not work. Try it at another moment."); else open(() -> pages.photo(picture, Art.line(pad.area)));
+            });
+        });
+    }
+
+    private android.graphics.Bitmap photo;
+
+    void savePhoto(android.graphics.Bitmap picture, boolean share) {
+        String name = "Photo " + new java.text.SimpleDateFormat("yyyy-MM-dd HH-mm-ss", Locale.ROOT).format(new Date()) + ".png";
+        if (Build.VERSION.SDK_INT < 29) { // needs no permission
+            photo = picture;
+            ask(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/png").putExtra(Intent.EXTRA_TITLE, name), 5);
+            return;
+        }
+        ContentValues about = new ContentValues();
+        about.put("_display_name", name);
+        about.put("mime_type", "image/png");
+        about.put("relative_path", "Pictures/" + (deltarune ? "DELTARUNE" : "UNDERTALE"));
+        Uri uri = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, about);
+        if (uri == null || !write(picture, uri)) { say("The photo could not be saved."); return; }
+        if (!share) say("Saved in your pictures.");
+        else startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null));
+    }
+
+    private boolean write(android.graphics.Bitmap picture, Uri uri) {
+        try (OutputStream out = getContentResolver().openOutputStream(uri)) { return picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out); } catch (IOException e) { return false; }
+    }
+
     // ===[ Moving the touch controls ]===
 
     private final ArrayList<Builder> before = new ArrayList<>();
@@ -399,7 +484,7 @@ public final class MainActivity extends Activity {
         root.removeView(editBar);
         editBar = null;
         pad.editing = false;
-        pad.controls = touch && !padUsed;
+        showControls();
         pad.layoutGame();
         stack.addAll(before);
         show(true);
@@ -411,14 +496,17 @@ public final class MainActivity extends Activity {
     void touched() {
         if (!padUsed) return;
         padUsed = false;
-        pad.controls = touch;
-        pad.layoutGame();
+        showControls();
     }
 
     private void padInput() {
         if (padUsed || !touch) return;
         padUsed = true;
-        pad.controls = false;
+        showControls();
+    }
+
+    void showControls() {
+        pad.controls = touch && store.on("controls.touch", true) && !(padUsed && store.on("controls.hide", true));
         pad.layoutGame();
     }
 
@@ -470,7 +558,7 @@ public final class MainActivity extends Activity {
             case KeyEvent.KEYCODE_Z: if (!typing) key = Keys.Z; break;
             case KeyEvent.KEYCODE_X: if (!typing) key = Keys.X; break;
             case KeyEvent.KEYCODE_C: if (!typing) key = Keys.C; break;
-            case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_BUTTON_R2: case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: fastKey = down; return true;
+            case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_BUTTON_R2: case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: case KeyEvent.KEYCODE_TAB: fastKey = down; return true;
             case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BUTTON_SELECT: if (!down) pause(); return true;
         }
         if (key == 0) return super.dispatchKeyEvent(event); // letters of a keyboard while the game wants some
@@ -496,27 +584,66 @@ public final class MainActivity extends Activity {
 
     // ===[ Saves in and out ]===
 
+    /** A television may have nothing to choose files with. */
+    private void ask(Intent intent, int request) {
+        try { startActivityForResult(intent, request); } catch (ActivityNotFoundException e) { say("This device has no app to choose files with."); }
+    }
+
+    void web(String page) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(page))); } catch (ActivityNotFoundException e) { say("This device has no browser. The page is:\n" + page); }
+    }
+
     void pickExport() {
-        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+        ask(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
             .putExtra(Intent.EXTRA_TITLE, (deltarune ? "DELTARUNE" : "UNDERTALE") + " saves.zip"), 1);
     }
 
-    void pickImport() {
-        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 2);
+    void pickImport() { ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 2); }
+
+    private int modKind;
+
+    void pickMod(int kind) {
+        modKind = kind;
+        ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 4);
+    }
+
+    private static ArrayList<Uri> chosen(Intent data) {
+        ArrayList<Uri> files = new ArrayList<>();
+        if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) files.add(data.getClipData().getItemAt(i).getUri());
+        else if (data.getData() != null) files.add(data.getData());
+        return files;
+    }
+
+    private String nameOf(Uri uri) {
+        try (android.database.Cursor row = getContentResolver().query(uri, new String[] { "_display_name" }, null, null, null)) {
+            return row != null && row.moveToFirst() ? row.getString(0) : "";
+        }
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
-        Uri uri = data == null ? null : data.getData();
-        if (result == RESULT_OK && request == 3 && data != null) { addGames(data); return; }
-        if (result != RESULT_OK || uri == null) return;
+        if (result != RESULT_OK || data == null) return;
+        Uri uri = data.getData();
+        if (request == 3) { addGames(chosen(data)); return; }
+        if (request == 4 && uri != null) {
+            int kind = modKind;
+            work("Looking at the mod.", 0, more -> {
+                try (InputStream in = getContentResolver().openInputStream(uri)) { store.addMod(kind, in, more); }
+                return "The mod is in.";
+            });
+            return;
+        }
         try {
+            Saves saves = store.saves(deltarune);
             if (request == 1) {
-                try (OutputStream out = getContentResolver().openOutputStream(uri)) { store.exportSaves(deltarune, out); }
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) { saves.pack(out); }
                 say("Your saves are in that file now.");
-            } else {
-                int count;
-                try (InputStream in = getContentResolver().openInputStream(uri)) { count = store.importSaves(deltarune, in); }
-                say(count + " save files came in. The ones from before are kept inside the app.");
+            } else if (request == 5) say(photo != null && write(photo, uri) ? "Saved." : "The photo could not be saved.");
+            else {
+                HashMap<String, byte[]> found = new HashMap<>();
+                for (Uri file : chosen(data)) try (InputStream in = getContentResolver().openInputStream(file)) { saves.take(nameOf(file), in, found); }
+                saves.add(found);
+                refresh();
+                say("Imported " + found.size() + (found.size() == 1 ? " file." : " files.") + " The saves from before are under Backups.");
             }
         } catch (IOException | RuntimeException e) { say("That did not work: " + e.getMessage()); }
     }

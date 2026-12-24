@@ -94,6 +94,105 @@ final class Page extends FrameLayout {
     /** An orange button on its own line. */
     TextView button(String title, String detail, Runnable action) { return row(title, detail, null, true, false, action); }
 
+    TextView button(String title, String icon, String detail, Runnable action) {
+        TextView view = row(title, detail, null, true, false, action);
+        Bitmap picture = main.art.icon(icon, Art.ORANGE);
+        if (picture == null) return view;
+        FrameLayout row = (FrameLayout) box.getChildAt(box.getChildCount() - 1);
+        LayoutParams at = new LayoutParams(px(26), px(26), Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        at.leftMargin = px(4);
+        row.addView(new Pixels(picture, false), at);
+        return view;
+    }
+
+    /** What the game says at the start; it hides a phone. */
+    Page typed(String text, Runnable action) {
+        row(text, null, null, false, false, action);
+        TextView view = (TextView) ((LinearLayout) ((FrameLayout) box.getChildAt(box.getChildCount() - 1)).getChildAt(0)).getChildAt(0);
+        android.text.SpannableString letters = new android.text.SpannableString(text);
+        android.text.style.ForegroundColorSpan none = new android.text.style.ForegroundColorSpan(0);
+        view.post(new Runnable() { // the hidden rest keeps the box from growing
+            private int shown;
+            @Override public void run() {
+                letters.removeSpan(none);
+                if (shown < text.length()) letters.setSpan(none, shown++, text.length(), 0);
+                view.setText(letters);
+                if (shown < text.length() && view.isAttachedToWindow() || shown == text.length()) { if (shown == text.length()) shown++; view.postDelayed(this, 45); }
+            }
+        });
+        return this;
+    }
+
+    /** Asleep; it leaves when it is woken. */
+    Page dog(Runnable gone) {
+        Bitmap[] frames = { main.art.get("dog1", 0), main.art.get("dog2", 0), main.art.get("dog3", 0) };
+        if (frames[0] == null || frames[1] == null || frames[2] == null) return this;
+        Pixels dog = new Pixels(frames[0], false);
+        dog.setContentDescription("A sleeping dog");
+        dog.setFocusable(true);
+        if (android.os.Build.VERSION.SDK_INT >= 26) dog.setDefaultFocusHighlightEnabled(false);
+        boolean[] awake = new boolean[1];
+        dog.postDelayed(new Runnable() {
+            private int frame;
+            @Override public void run() {
+                if (awake[0]) return;
+                dog.show(frames[frame ^= 1]);
+                if (dog.isAttachedToWindow()) dog.postDelayed(this, 700);
+            }
+        }, 700);
+        dog.setOnFocusChangeListener((view, focused) -> { if (focused) { main.music.blip(0); point(view); } });
+        dog.setOnClickListener(view -> {
+            if (awake[0]) return;
+            awake[0] = true;
+            main.music.blip(1);
+            dog.show(frames[2]);
+            dog.postDelayed(() -> { dog.setVisibility(GONE); gone.run(); }, 1200);
+        });
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(px(87), px(45));
+        at.gravity = Gravity.CENTER_HORIZONTAL;
+        at.topMargin = px(14);
+        column.addView(dog, at);
+        return this;
+    }
+
+    Page picture(Bitmap picture, String spoken) {
+        Pixels view = new Pixels(picture, true);
+        view.setContentDescription(spoken);
+        column.addView(view, new LinearLayout.LayoutParams(-1, -2));
+        return this;
+    }
+
+    /** Several buttons beside each other. */
+    Page keys(String[] names, java.util.function.Consumer<String> pressed) {
+        LinearLayout line = new LinearLayout(main);
+        for (String name : names) {
+            TextView key = label(name, 22, Art.ORANGE);
+            key.setGravity(Gravity.CENTER);
+            key.setPadding(0, px(13), 0, px(13));
+            key.setBackground(new Frame(Art.ORANGE, 0xFF000000));
+            key.setFocusable(true);
+            if (android.os.Build.VERSION.SDK_INT >= 26) key.setDefaultFocusHighlightEnabled(false);
+            key.setOnFocusChangeListener((view, focused) -> { if (focused) { main.music.blip(0); point(view); } });
+            key.setOnClickListener(view -> { point(view); main.music.blip(1); pressed.accept(name); });
+            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(0, -2, 1);
+            at.setMargins(px(22), px(4), 0, px(4));
+            line.addView(key, at);
+            if (first == null) { first = key; heartAt = key; }
+        }
+        box.addView(line);
+        return this;
+    }
+
+    /** A picture in sharp pixels. */
+    private final class Pixels extends ImageView {
+        Pixels(Bitmap picture, boolean wide) { super(main); setAdjustViewBounds(wide); setScaleType(ScaleType.FIT_CENTER); show(picture); }
+        void show(Bitmap picture) {
+            android.graphics.drawable.BitmapDrawable drawable = new android.graphics.drawable.BitmapDrawable(getResources(), picture);
+            drawable.setFilterBitmap(false);
+            setImageDrawable(drawable);
+        }
+    }
+
     /** A line of a list; `mark` at its right. Yellow when it is the chosen one. */
     TextView line(String title, String detail, String mark, boolean chosen, Runnable action) { return row(title, detail, mark, false, chosen, action); }
 
@@ -132,10 +231,14 @@ final class Page extends FrameLayout {
     }
 
     Page toggle(String title, String note, String key, boolean otherwise, Runnable after) {
+        return toggle(title, note, () -> main.store.on(key, otherwise), on -> main.store.set(key, on), after);
+    }
+
+    Page toggle(String title, String note, BooleanSupplier now, java.util.function.Consumer<Boolean> set, Runnable after) {
         TextView[] state = new TextView[1];
-        state[0] = line(title, note, main.store.on(key, otherwise) ? "[ON]" : "[OFF]", false, () -> {
-            boolean on = !main.store.on(key, otherwise);
-            main.store.set(key, on);
+        state[0] = line(title, note, now.getAsBoolean() ? "[ON]" : "[OFF]", false, () -> {
+            boolean on = !now.getAsBoolean();
+            set.accept(on);
             state[0].setText(on ? "[ON]" : "[OFF]");
             main.settingsChanged();
             if (after != null) after.run();
@@ -160,8 +263,10 @@ final class Page extends FrameLayout {
         return this;
     }
 
-    Page slider(String title, String key, int otherwise, int from, int to) {
-        TextView name = label(title + "  " + main.store.number(key, otherwise) + "%", 18, Art.WHITE);
+    Page slider(String title, String key, int otherwise, int from, int to) { return slider(title, key, otherwise, from, to, value -> value + "%"); }
+
+    Page slider(String title, String key, int otherwise, int from, int to, IntFunction<String> say) {
+        TextView name = label(title + "  " + say.apply(main.store.number(key, otherwise)), 18, Art.WHITE);
         name.setPadding(px(30), px(8), 0, 0);
         box.addView(name);
         SeekBar bar = new SeekBar(main);
@@ -173,7 +278,7 @@ final class Page extends FrameLayout {
         bar.setOnFocusChangeListener((view, focused) -> { if (focused) { main.music.blip(0); point(view); } });
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int value, boolean byUser) {
-                name.setText(title + "  " + (value + from) + "%");
+                name.setText(title + "  " + say.apply(value + from));
                 main.store.set(key, value + from);
                 main.settingsChanged();
             }
@@ -185,7 +290,11 @@ final class Page extends FrameLayout {
     }
 
     Page end(String back) {
-        if (back != null) { box(null); button(back, null, main::back); }
+        if (back == null) return this;
+        box = new LinearLayout(main); // at the top as on an iPhone, so that long pages have it at hand
+        box.setOrientation(LinearLayout.VERTICAL);
+        button(back, null, main::back);
+        column.addView(box, 1);
         return this;
     }
 
@@ -203,7 +312,7 @@ final class Page extends FrameLayout {
             int[] at = new int[2], own = new int[2];
             heartAt.getLocationInWindow(at);
             getLocationInWindow(own);
-            Bitmap heart = main.art.heart(rainbow ? Art.rainbow() : main.store.soul());
+            Bitmap heart = main.art.heart(rainbow ? Art.rainbow() : main.store.soul(), System.currentTimeMillis() < main.brokenUntil);
             float d = Math.max(1, Math.round(16 * dp / heart.getWidth())) * heart.getWidth();
             float x = at[0] - own[0] - px(heartAt instanceof SeekBar ? 0 : 22), y = at[1] - own[1] + (heartAt.getHeight() - d) / 2f;
             paint.setFilterBitmap(false);

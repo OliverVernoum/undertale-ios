@@ -19,6 +19,12 @@ jobs:
           mkdir t
           javac -d t Android/src/com/oliververnoum/undertaleport/GameZip.java Android/tests/GameZipTest.java
           java -cp t com.oliververnoum.undertaleport.GameZipTest
+          curl -sfL -o json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          cp="json.jar:$(ls $ANDROID_HOME/platforms/android-3[4-9]*/android.jar | sort -V | head -1)"
+          python3 Android/tools/shared.py . assets
+          javac -nowarn -cp "$cp" -d t $(find Android/src Android/tests -name '*.java') || touch failed
+          java -cp "t:$cp" com.oliververnoum.undertaleport.ChallengeTest || touch failed
+          java -cp "t:$cp" com.oliververnoum.undertaleport.SavesTest assets/areas.json || touch failed
           NEXT=next.apk VERSION=$GITHUB_RUN_NUMBER bash Android/build.sh out/empty.apk > out/build.log 2>&1 || { grep -E 'error|undefined' out/build.log | head -60; tail -5 out/build.log; touch failed; }
           tail -3 out/build.log
       - name: Sign one with stand-ins and check it
@@ -28,6 +34,7 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 30 -subj /CN=test 2>/dev/null
           mkdir -p game/chapters dr/chapter1_windows && for f in game dr dr/chapter1_windows; do head -c 3000 /dev/urandom > $f/data.win; done
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null && bash Android/tools/clip.sh game
+          python3 -c "from PIL import Image; [Image.new('RGBA', (29, 15), c).save(f'game/game_dog{i}.png') for i, c in enumerate(('red', 'white', 'gray', 'yellow'))]"
           # The app under test finds its update at a place of its own
           python3 Android/tools/apk.py next.apk update-app.apk key.pem cert.pem && bash Android/release.sh update-app.apk "$((GITHUB_RUN_NUMBER + 1))" android-test "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" | tail -1 > sha
           url="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(cat sha)/"
@@ -46,9 +53,36 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash Android/tools/try.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: test, path: test.apk, retention-days: 1 }
       - name: Save to the apk branch
         if: always()
         run: |
           cd out && git init -q -b apk && git add -A
           git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Android app without a game, $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" apk
+
+  # A television with a remote control, 32 bit like the Fire TV sticks. API 30 is Fire OS 8.
+  tv:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: test }
+      - run: |
+          mkdir out
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86
+          target: android-tv
+          profile: tv_1080p
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash Android/tools/tv.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: tv, path: out, retention-days: 7 }

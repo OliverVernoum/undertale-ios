@@ -10,7 +10,7 @@ section() { awk -v s="$1" '/^\[/{t=$0} !/^\[/&&NF&&t==s' "$engine/sources.txt"; 
 cflags=(-std=gnu17 -O2 -g0 -fPIC -ffp-contract=off -fvisibility=hidden -Wall -Wno-unused-function)
 for d in $(section '[include]'); do [ "$d" = include-ios ] || cflags+=("-I$engine/$d"); done
 for d in $(section '[defines]'); do cflags+=("-D$d"); done
-for abi in ${ABIS:-arm64-v8a:aarch64-linux-android24 armeabi-v7a:armv7a-linux-androideabi24 x86_64:x86_64-linux-android24}; do
+for abi in ${ABIS:-arm64-v8a:aarch64-linux-android24 armeabi-v7a:armv7a-linux-androideabi24 x86_64:x86_64-linux-android24 x86:i686-linux-android24}; do
   name="${abi%%:*}"; clang="$cc/${abi##*:}-clang"; mkdir -p "$work/apk/lib/$name" "$work/obj/$name"
   list="$(section '' | sed -e '/src\/ios\/video_ios.m/d' -e 's#src/ios/ma_audio_ios.m#src/audio/miniaudio/ma_audio_system.c#')"
   i=0; jobs=()
@@ -21,8 +21,7 @@ for abi in ${ABIS:-arm64-v8a:aarch64-linux-android24 armeabi-v7a:armv7a-linux-an
   "$clang" -shared -o "$work/apk/lib/$name/libbutterscotch.so" "$work/obj/$name"/*.o -lEGL -lGLESv3 -lmediandk -llog -lm -ldl -Wl,--no-undefined -Wl,-z,max-page-size=16384 -s
 done
 mkdir -p "$work/classes" "$work/assets" "$work/dex"
-cp "$root/App/Assets/awards.json" "$root/App/Assets/PixelType.ttf" "$work/assets/"
-python3 "$here/tools/wardrobe.py" "$root/App/Shell/Wardrobe.swift" > "$work/assets/wardrobe.json"
+python3 "$here/tools/shared.py" "$root" "$work/assets"
 javac -nowarn -source 8 -target 8 -bootclasspath "$jar:$tools/core-lambda-stubs.jar" -d "$work/classes" $(find "$here/src" -name '*.java')
 "$tools/d8" --release --min-api 24 --lib "$jar" --output "$work/dex" $(find "$work/classes" -name '*.class')
 "$tools/aapt2" compile --dir "$here/res" -o "$work/res.zip"

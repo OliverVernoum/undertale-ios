@@ -5,12 +5,7 @@ import java.util.*;
 
 /** Surprises in Wardrobe.swift: what the box on the start screen says, and snow. */
 final class Surprises {
-    private static final String[] LINES = {
-        "* The menu waits quietly.", "* You smell fresh save files.", "* A small red heart reports for duty.",
-        "* Somewhere, a kettle is nearly ready.", "* It is a good day to press a button.",
-    };
-
-    static String line() {
+    static String line(org.json.JSONArray lines) {
         Calendar now = Calendar.getInstance();
         int luck = 1 + new Random().nextInt(100);
         if (luck == 66) return "* ...";
@@ -23,7 +18,7 @@ final class Surprises {
             case 401: return "* The dog has replaced this line.";
         }
         if (now.get(Calendar.HOUR_OF_DAY) < 5) return "* It is late.\n* The heart is awake if you are.";
-        return LINES[luck % LINES.length];
+        return lines.optString(luck % lines.length());
     }
 
     static boolean snows() {

@@ -190,6 +190,24 @@ const char* bs_video_self_test(const char* small, const char* large); // video_a
 
 F(jstring, videoTest)(ARGS, jstring small, jstring large) { STR(small); STR(large); jstring said = (*env)->NewStringUTF(env, bs_video_self_test(c_small, c_large)); END(small); END(large); return said; }
 
+F(void, rules)(ARGS, jboolean noItems) { bs_set_dojo_rules(noItems ? BS_RULE_NO_ITEMS : 0); }
+F(void, takePhoto)(ARGS, jstring path) { STR(path); bs_take_photo(c_path); END(path); }
+F(jint, photoDone)(ARGS) { return bs_photo_done(); }
+F(jboolean, lookStart)(ARGS, jstring data, jstring scratch, jint fbo, jstring out) {
+    STR(data); STR(scratch); STR(out);
+    bool ok = bs_look_start(c_data, c_scratch, (uint32_t) fbo, c_out);
+    END(data); END(scratch); END(out);
+    return ok;
+}
+F(jint, lookStep)(ARGS) { return bs_look_step(); }
+// kind: 0 colours, 1 Mad Mew Mew, 2 borders. 0 = not usable
+F(jint, probeMod)(ARGS, jint kind, jstring mod, jstring data) {
+    STR(mod); STR(data);
+    jint count = kind == 0 ? bs_probe_colour_mod(c_mod, c_data) : kind == 1 ? bs_probe_mewmew(c_mod) : bs_probe_border_mod(c_mod);
+    END(mod); END(data);
+    return count;
+}
+
 // ===[ Sound of the menus ]===
 
 F(jboolean, menuSounds)(ARGS, jstring data, jstring move, jstring select) {

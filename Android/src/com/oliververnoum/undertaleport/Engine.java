@@ -53,6 +53,12 @@ final class Engine {
     static native boolean menuMusic(String path, float volume);
     static native void menuVolume(float volume);
     static native void menuSound(int sound, float volume);
+    static native void rules(boolean noItems);
+    static native void takePhoto(String path);
+    static native int photoDone();
+    static native boolean lookStart(String data, String scratch, int fbo, String out);
+    static native int lookStep();
+    static native int probeMod(int kind, String mod, String data);
     static native void menuStop();
     static native String videoTest(String small, String large);
 }

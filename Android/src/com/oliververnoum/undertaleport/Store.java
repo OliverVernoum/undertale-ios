@@ -6,14 +6,15 @@ import android.content.res.AssetManager;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.zip.*;
 import org.json.*;
 
 /** Settings, game files, saves, achievements and records. */
 final class Store {
     final Context context;
     final SharedPreferences prefs;
-    final JSONArray awards, wardrobe;
+    final JSONArray awards, wardrobe, lines;
+    private final JSONObject phone;
+    private final Saves savesOfUndertale, savesOfDeltarune;
 
     Store(Context context) {
         this.context = context;
@@ -21,6 +22,11 @@ final class Store {
         try {
             awards = new JSONArray(asset("awards.json"));
             wardrobe = new JSONArray(asset("wardrobe.json"));
+            lines = new JSONArray(asset("lines.json"));
+            phone = new JSONObject(asset("phone.json"));
+            JSONObject areas = new JSONObject(asset("areas.json"));
+            savesOfUndertale = new Saves(context.getFilesDir(), false, areas);
+            savesOfDeltarune = new Saves(context.getFilesDir(), true, areas);
         } catch (JSONException e) {
             throw new IllegalStateException(e); // built into the app
         }
@@ -35,6 +41,11 @@ final class Store {
     void set(String key, int value) { prefs.edit().putInt(key, value).apply(); }
     void set(String key, String value) { prefs.edit().putString(key, value).apply(); }
     float volume(String key) { return number(key, 100) / 100f; }
+
+    /** 0 D-pad, 1 joystick, 2 joystick that starts under the thumb. Before version 0.14 it was a switch, as was the look. */
+    int movement() { return number("controls.style", on("controls.stick") ? 1 : 0); }
+    /** The wall in portrait: 0 by area, 1...7 one area, -1 none. */
+    int wall() { return number("controls.look", on("controls.handheld", true) ? 0 : -1); }
 
     // ===[ Files ]===
 
@@ -63,11 +74,7 @@ final class Store {
         return list.length() == 0 ? "none" : list.toString();
     }
 
-    File saves(boolean deltarune) {
-        File folder = new File(context.getFilesDir(), deltarune ? "Saves DELTARUNE" : "Saves");
-        folder.mkdirs();
-        return folder;
-    }
+    Saves saves(boolean deltarune) { return deltarune ? savesOfDeltarune : savesOfUndertale; }
 
     File scratch() {
         File folder = new File(context.getCacheDir(), "Dojo");
@@ -90,6 +97,7 @@ final class Store {
             if (parts.length < 3) continue;
             long size = Long.parseLong(parts[0]);
             File file = new File(games(), parts[2]);
+            if (on("own." + parts[2])) continue;
             if (file.length() != size || !parts[1].equals(prefs.getString("crc." + parts[2], ""))) list.put(line, size);
         }
         return list;
@@ -110,50 +118,78 @@ final class Store {
         }
     }
 
-    // ===[ Saves as one zip ]===
+    // ===[ Mod files ]===
 
-    void exportSaves(boolean deltarune, OutputStream to) throws IOException {
-        try (ZipOutputStream zip = new ZipOutputStream(to)) {
-            File[] files = saves(deltarune).listFiles();
-            if (files != null) for (File file : files) {
-                if (!file.isFile()) continue;
-                zip.putNextEntry(new ZipEntry(file.getName()));
-                try (InputStream in = new FileInputStream(file)) { GameZip.copy(in, zip, null); }
-                zip.closeEntry();
-            }
+    /** As in Mod.swift: the coloured sprites, Mad Mew Mew, the borders, her picture. */
+    static final String[] MODS = { "colour_mod.win", "mewmew.pck", "border_mod.win", "mewmew_skin.png" };
+
+    boolean hasMod(int kind) { return new File(folder(false), MODS[kind]).isFile(); }
+
+    private void enable(int kind) {
+        if (kind == 0) set("extras.coloredSprites", true);
+        if (kind == 1) set("extras.consoleContent", true); // her door is in it
+        if (kind == 2 && number("extras.border", 0) == 0) set("extras.border", 3);
+    }
+
+    /** Mods that came with the app are on the first time; later choices win. */
+    void enableOwnMods() {
+        String files = asset("files.txt");
+        for (int kind = 0; kind < MODS.length; kind++) {
+            if (!files.contains(" undertale/" + MODS[kind] + "\n") || on("mods.default." + MODS[kind])) continue;
+            enable(kind);
+            set("mods.default." + MODS[kind], true);
         }
     }
 
-    private static boolean isSave(boolean deltarune, String name) {
-        String n = name.toLowerCase(Locale.ROOT);
-        if (!deltarune) return n.matches("file\\d+|undertale\\.ini|config\\.ini|system_information_\\d+");
-        return n.matches("filech\\d+_\\d+|dr\\.ini|true_config\\.ini|(keyconfig|config)_\\d+\\.ini");
+    void addMod(int kind, InputStream from, GameZip.Progress more) throws IOException {
+        File file = new File(folder(false), MODS[kind]), part = new File(file.getPath() + ".part");
+        try {
+            try (OutputStream out = new FileOutputStream(part)) { GameZip.copy(from, out, more); }
+            boolean good = kind == 3 ? android.graphics.BitmapFactory.decodeFile(part.getPath()) != null : Engine.probeMod(kind, part.getPath(), data(false).getPath()) > 0;
+            if (!good) throw new IOException("This is not a file that works here.");
+            if (!part.renameTo(file)) throw new IOException("Could not write " + MODS[kind]);
+            set("own.undertale/" + MODS[kind], true); // the app's own copy does not come back over it
+            if (kind != 1) enable(kind);
+        } finally { part.delete(); }
     }
 
-    /** All or nothing, and the ones from before are kept as a backup. Returns how many came in. */
-    int importSaves(boolean deltarune, InputStream from) throws IOException {
-        HashMap<String, byte[]> found = new HashMap<>();
-        try (ZipInputStream zip = new ZipInputStream(from)) {
-            for (ZipEntry entry; (entry = zip.getNextEntry()) != null;) {
-                String name = new File(entry.getName()).getName(); // no folders, so nothing can leave the saves
-                if (entry.isDirectory() || !isSave(deltarune, name)) continue;
-                byte[] bytes = new byte[1 << 20];
-                int length = 0;
-                for (int n; length < bytes.length && (n = zip.read(bytes, length, bytes.length - length)) > 0;) length += n;
-                if (length == bytes.length) throw new IOException(name + " is too large for a save.");
-                found.put(deltarune ? name : name.toLowerCase(Locale.ROOT), Arrays.copyOf(bytes, length));
-            }
-        }
-        if (found.isEmpty()) throw new IOException("There are no saves of this game in that file.");
-        File now = saves(deltarune), backup = new File(context.getFilesDir(), "Backup of " + now.getName() + ".zip");
-        String[] before = now.list();
-        if (before != null && before.length > 0) try (OutputStream out = new FileOutputStream(backup)) { exportSaves(deltarune, out); }
-        for (Map.Entry<String, byte[]> save : found.entrySet()) {
-            File part = new File(now, save.getKey() + ".part");
-            try (OutputStream out = new FileOutputStream(part)) { out.write(save.getValue()); }
-            if (!part.renameTo(new File(now, save.getKey()))) throw new IOException("Could not write " + save.getKey());
-        }
-        return found.size();
+    void removeMod(int kind) {
+        new File(folder(false), MODS[kind]).delete();
+        set("own.undertale/" + MODS[kind], true);
+    }
+
+    // ===[ Challenge of the day ]===
+
+    static int today() { return Challenge.day(Calendar.getInstance()); }
+
+    private JSONObject challenges(boolean deltarune) { return json(deltarune ? "challenge.deltarune" : "challenge.undertale"); }
+
+    void winChallenge(int day, boolean deltarune) {
+        JSONObject log = challenges(deltarune);
+        if (day <= log.optInt("last")) return;
+        try {
+            log.put("streak", log.optInt("last") == day - 1 ? log.optInt("streak") + 1 : 1).put("total", log.optInt("total") + 1).put("last", day);
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+        set(deltarune ? "challenge.deltarune" : "challenge.undertale", log.toString());
+    }
+
+    String challengeSummary(int today, boolean deltarune) {
+        JSONObject log = challenges(deltarune);
+        int days = log.optInt("last") >= today - 1 ? log.optInt("streak") : 0;
+        return (log.optInt("last") == today ? "Done today. " : "") + log.optInt("total") + " won" + (days > 1 ? ", " + days + " days in a row" : "");
+    }
+
+    // ===[ The phone ]===
+
+    /** What is heard. `three` is told when it makes three that answered. */
+    String call(String number, Runnable three) {
+        String line = phone.optString(number, null);
+        if (line == null) return "* It rings for a long time.\n* Nobody picks up.";
+        JSONObject known = json("phone.answered");
+        try { known.put(number, true); } catch (JSONException e) { throw new IllegalStateException(e); }
+        set("phone.answered", known.toString());
+        if (known.length() >= 3) three.run();
+        return line;
     }
 
     // ===[ Achievements ]===
@@ -164,6 +200,11 @@ final class Store {
 
     /** When it was earned, 0 = not yet. */
     long earned(String award) { return json("awards.unlocked").optLong(award); }
+
+    JSONObject award(String id) {
+        for (int i = 0; i < awards.length(); i++) if (awards.optJSONObject(i).optString("id").equals(id)) return awards.optJSONObject(i);
+        return new JSONObject();
+    }
 
     /** Returns the titles of those that are new. */
     synchronized List<String> unlock(Collection<String> ids) {
@@ -212,6 +253,7 @@ final class Store {
                 String dojo = award.optString("dojo");
                 if (!dojo.isEmpty() && (parts[1].equals(dojo) || parts[1].endsWith(": " + dojo)) && (!award.optBoolean("noHit") || record.optBoolean("noHit"))) earned = true;
             }
+            if (award.has("daily") && challenges(award.optString("game").equals("deltarune")).optInt("total") >= award.optInt("daily")) earned = true;
             if (earned || award.has("wins") && won.size() >= award.optInt("wins")) ids.add(award.optString("id"));
         }
         return unlock(ids);

@@ -14,7 +14,11 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         boolean deltarune;
         int[] battles;
         int level = 1, practice;
-        boolean heal = true, slow, mewMew;
+        boolean heal = true, slow, mewMew, noItems, fast;
+        /** 0 = as many as you can take. */
+        int hits;
+        /** The day it is the challenge of, 0 = none. */
+        int challenge;
         String title;
         boolean isPractice() { return practice != 0 || slow; }
     }
@@ -41,6 +45,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         fbo = 0;
         if (lost) { // its pictures are gone with the old context
             Engine.stop();
+            if (run == null) return; // it was making the look
             main.runOnUiThread(() -> main.left("Android took the picture away while the game was in the background. Your last save is safe.", null));
         }
     }
@@ -83,7 +88,8 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         main.getSystemService(android.app.ActivityManager.class).getMemoryInfo(memory);
         Engine.memory(r.deltarune, r.deltarune ? memory.totalMem / 8 : 0);
         String data = main.store.data(r.deltarune).getPath();
-        boolean ok = r.battles == null ? Engine.start(data, main.store.saves(r.deltarune).getPath(), fbo)
+        Engine.rules(r.noItems);
+        boolean ok = r.battles == null ? Engine.start(data, main.store.saves(r.deltarune).folder().getPath(), fbo)
             : Engine.startDojo(r.mewMew ? 2 : r.deltarune ? 1 : 0, data, main.store.scratch().getPath(), fbo, r.battles, r.level, r.heal);
         applySettings(); // the volumes only reach a sound device that is there
         last = 0;
@@ -103,10 +109,10 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         double step = 1.0 / Math.max(1, Engine.hz()), slack = 0.002;
         boolean fast = main.pad.fast || main.fastKey;
         int fastSpeed = main.store.number("controls.fastSpeed", 3);
-        double speed = (fast ? fastSpeed : 1) * (r.slow ? 0.5 : 1);
+        double speed = (fast ? fastSpeed : 1) * (r.slow ? 0.5 : 1) * (r.fast ? 1.5 : 1);
         int sound = fast && main.store.on("controls.fastMusic", true) ? fastSpeed : 1;
         if (sound != soundSpeed) Engine.soundSpeed(soundSpeed = sound);
-        int most = fast ? 2 * fastSpeed : 2;
+        int most = Math.max(2, (int) Math.ceil(2 * speed));
         long now = System.nanoTime();
         owed = last == 0 ? step : owed + Math.max(0, now - last) / 1e9 * speed;
         last = now;
@@ -119,7 +125,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
             int result = Engine.step(p.width(), p.height(), (float) step);
             feel(Engine.events());
             takeAwards();
-            if (result == Engine.EXIT) { finished(); return; }
+            if (result == Engine.EXIT || r.hits > 0 && hits >= r.hits) { finished(); return; }
             if (r.battles != null && !Engine.dojoWaiting()) seconds += step;
             // A slow phone must still show pictures while it hurries.
             if (steps > 1 && System.nanoTime() - now > 30_000_000) { owed = Math.min(owed, step); break; }
@@ -161,7 +167,12 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         String error = Engine.error();
         String result = null;
         if (r.battles != null) {
-            result = main.store.finish(Engine.dojoWon(r.deltarune), r.battles.length, seconds, hits, r.title, r.isPractice());
+            int won = Engine.dojoWon(r.deltarune);
+            result = main.store.finish(won, r.battles.length, seconds, hits, r.title, r.isPractice());
+            if (r.challenge != 0 && won == r.battles.length) {
+                main.store.winChallenge(r.challenge, r.deltarune);
+                result = (result == null ? "" : result + "\n") + "Challenge of the day: " + main.store.challengeSummary(r.challenge, r.deltarune);
+            } else if (r.hits > 0 && hits >= r.hits) result = "That was hit number " + r.hits + "." + (result == null ? "" : "\n" + result);
             for (String title : main.store.checkDojo()) result = (result == null ? "" : result + "\n") + "Achievement: " + title;
         }
         leave(error.isEmpty() ? null : error, result);
@@ -173,6 +184,34 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         active = false;
         Engine.stop();
         main.runOnUiThread(() -> main.left(error, result));
+    }
+
+    /** On the GL thread. The game goes on for a moment, without sound, for a fresh picture: the last one is gone once it was shown. */
+    boolean photo(File file) {
+        if (!Engine.isRunning()) return false;
+        android.graphics.Rect p = picture;
+        Engine.takePhoto(file.getPath());
+        for (int i = 0; i < 30 && Engine.photoDone() == 0; i++) {
+            Engine.beginFrame();
+            Engine.step(p.width(), p.height(), 1 / 30f);
+        }
+        return Engine.photoDone() == 1;
+    }
+
+    /** On the GL thread, a little at a time: buttons, backgrounds, letters and a dog from the player's own UNDERTALE. */
+    void makeLook(File data, File out, java.util.function.IntConsumer more) {
+        main.music.stop();
+        int target = Engine.resize(640, 480);
+        if (Engine.lookStart(data.getPath(), main.store.scratch().getPath(), target, out.getPath())) lookOn(more); else more.accept(-1);
+    }
+
+    private void lookOn(java.util.function.IntConsumer more) {
+        long end = System.nanoTime() + 30_000_000;
+        int percent = 0;
+        while (percent >= 0 && percent < 100 && System.nanoTime() < end) percent = Engine.isRunning() ? Engine.lookStep() : -1;
+        if (percent < 0 || percent >= 100) Engine.stop();
+        more.accept(percent);
+        if (percent >= 0 && percent < 100) main.gl.queueEvent(() -> lookOn(more));
     }
 
     /** From the UI thread by queueEvent: the picture and sound rest while a menu is up. */

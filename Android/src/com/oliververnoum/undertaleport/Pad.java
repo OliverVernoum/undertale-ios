@@ -53,7 +53,7 @@ final class Pad extends View {
         Rect s = new Rect(safe.left, safe.top, w - safe.right, h - safe.bottom);
         boolean portrait = s.height() > s.width(), border = !portrait && !main.deltarune && main.store.number("extras.border", 0) != 0;
         float scale = main.store.number("controls.size", 100) / 100f, big = Math.max(1, scale);
-        handheld = portrait && controls && main.store.on("controls.handheld", true);
+        handheld = portrait && controls && main.store.wall() >= 0;
         Rect room = new Rect(s);
         if (handheld) {
             room.inset((int) (14 * dp), 0);
@@ -221,15 +221,17 @@ final class Pad extends View {
         letter(canvas, "Drag to move, pinch to resize", getWidth() / 2f, picture.centerY(), 20 * dp);
     }
 
+    private int wallArea() { return main.store.wall() > 0 ? main.store.wall() : area; }
+
     private void drawControls(Canvas canvas) {
-        int look = handheld ? area : 0;
+        int look = handheld ? wallArea() : 0;
         if (handheld) drawWall(canvas);
         if (!controls) {
             if (main.touch) drawSpot(canvas, PAUSE, look);
             return;
         }
         paint.setAlpha(handheld ? 255 : Math.max(editing ? 60 : 0, main.store.number("controls.opacity", 50)) * 255 / 100);
-        if (main.store.on("controls.stick")) drawStick(canvas, look);
+        if (main.store.movement() != 0) drawStick(canvas, look);
         else {
             drawSpot(canvas, DPAD, look);
             String[] lit = { "left", "up", "right", "down" };
@@ -243,12 +245,12 @@ final class Pad extends View {
     }
 
     private void drawWall(Canvas canvas) {
-        int line = Art.line(area), alpha = paint.getAlpha();
+        int line = Art.line(wallArea()), alpha = paint.getAlpha();
         paint.setAlpha(255);
         canvas.save();
         canvas.clipRect(0, 0, getWidth(), getHeight());
         if (android.os.Build.VERSION.SDK_INT >= 26) canvas.clipOutRect(picture); else canvas.clipRect(picture, Region.Op.DIFFERENCE);
-        Bitmap wall = main.art.get("wall", area);
+        Bitmap wall = main.art.get("wall", wallArea());
         if (wall != null) {
             Paint tiles = new Paint();
             BitmapShader shader = new BitmapShader(wall, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
@@ -347,6 +349,9 @@ final class Pad extends View {
 
     // ===[ Fingers ]===
 
+    private float homeX, homeY;
+    private boolean floats;
+
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (editing) { edit(event); return true; }
         int index = event.getActionIndex(), id = event.getPointerId(index);
@@ -387,6 +392,14 @@ final class Pad extends View {
 
     private void down(int id, float x, float y) {
         int i = hit(x, y);
+        // The floating joystick comes to the thumb, anywhere on its side below the picture or beside it
+        if (i < 0 && controls && main.store.movement() == 2 && owner[DPAD] < 0 && !picture.contains((int) x, (int) y)
+            && (cx[DPAD] < getWidth() / 2f) == (x < getWidth() / 2f) && (!handheld || y > picture.bottom)) {
+            homeX = cx[DPAD]; homeY = cy[DPAD];
+            cx[DPAD] = x; cy[DPAD] = y;
+            floats = true;
+            i = DPAD;
+        }
         if (i < 0) { pictureDown(id, x, y); return; }
         if (i == PAUSE) { main.pause(); return; }
         if (owner[i] >= 0) return;
@@ -402,7 +415,7 @@ final class Pad extends View {
         float r = size[DPAD] / 2, dx = (x - cx[DPAD]) / r, dy = (y - cy[DPAD]) / r, length = Math.max(1, (float) Math.hypot(dx, dy));
         knobX = dx / length;
         knobY = dy / length;
-        int now = Keys.sectors(dx, dy, main.store.on("controls.stick") ? 0.3f : 0.2f, arrows);
+        int now = Keys.sectors(dx, dy, main.store.movement() != 0 ? 0.3f : 0.2f, arrows);
         if (now != arrows) main.keys.arrows(arrows = now, "touch");
         invalidate();
     }
@@ -420,7 +433,11 @@ final class Pad extends View {
         for (int i = 0; i < 6; i++) {
             if (owner[i] != id) continue;
             owner[i] = -1;
-            if (i == DPAD) { main.keys.arrows(arrows = 0, "touch"); knobX = knobY = 0; }
+            if (i == DPAD) {
+                main.keys.arrows(arrows = 0, "touch");
+                knobX = knobY = 0;
+                if (floats) { cx[DPAD] = homeX; cy[DPAD] = homeY; floats = false; }
+            }
             else if (i == FAST) fast = false;
             else main.keys.set(new int[] { 0, Keys.Z, Keys.X, Keys.C }[i], false, "touch");
             invalidate();

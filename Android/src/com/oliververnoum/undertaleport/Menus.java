@@ -7,7 +7,6 @@ import org.json.JSONObject;
 final class Menus {
     private final MainActivity main;
     private final Store store;
-    private final String line = Surprises.line();
 
     Menus(MainActivity main) { this.main = main; store = main.store; }
 
@@ -16,42 +15,84 @@ final class Menus {
     Page chooser() {
         main.deltarune = false;
         Page page = page("GAMES", "cave").box(null);
-        boolean any = false;
+        boolean any = store.has(false) || store.has(true);
         for (boolean dr : new boolean[] { false, true }) {
             if (!store.has(dr)) continue;
-            any = true;
-            page.button(dr ? "DELTARUNE" : "UNDERTALE", null, () -> { main.deltarune = dr; main.open(this::home); });
+            page.button(dr ? "DELTARUNE" : "UNDERTALE", store.has(!dr) && store.number("last", 0) == (dr ? 2 : 1) ? "Last played" : null, () -> {
+                store.set("last", dr ? 2 : 1);
+                main.deltarune = dr;
+                main.open(this::home);
+            });
         }
-        page.button(store.has(true) ? "Add to DELTARUNE" : "Add DELTARUNE", "From its zip files, one or several", () -> main.pickGame(true));
-        if (!store.has(false)) page.button("Add UNDERTALE", "From a zip of your own copy, version 1.08 for Windows", () -> main.pickGame(false));
         if (!any) page.text("The app has no games in it. Zip the game folder of your own copy on a computer, bring it here, and add it.", Art.WHITE);
-        return page.box(null).text(line, Art.WHITE);
+        if (!store.has(false)) page.button("Add UNDERTALE", "From a zip of your own copy, version 1.08 for Windows", () -> main.pickGame(false));
+        page.button(store.has(true) ? "Add to DELTARUNE" : "Add DELTARUNE", "From its zip files, one or several", () -> main.pickGame(true));
+        return page;
     }
 
+    /** The same buttons in the same order as HomeParts.swift. */
     Page home() {
         boolean dr = main.deltarune;
         Page page = page(dr ? "DELTARUNE" : "UNDERTALE", dr ? "forge" : "cave").box(null);
-        page.button("Play", null, () -> { Game.Run run = new Game.Run(); run.deltarune = dr; main.play(run); });
-        page.button("Battle Dojo", null, () -> {
+        page.button("Play", "icon_play", null, () -> { Game.Run run = new Game.Run(); run.deltarune = dr; main.play(run); });
+        page.button("Battle Dojo", "icon_dojo", null, () -> {
             if (store.on("dojo.spoilers")) main.open(this::dojo);
             else main.ask("Spoilers ahead: the battle list names bosses from the whole game.", "Show battles", () -> { store.set("dojo.spoilers", true); main.open(this::dojo); });
         });
         page.button("Achievements", null, () -> main.open(this::awards));
         page.button("Wardrobe", null, () -> main.open(this::wardrobe));
-        if (!dr) page.button("Mods and extras", null, () -> main.open(this::extras));
-        page.button("Settings", null, () -> main.open(this::settings));
-        page.button("Saves", null, () -> main.open(this::saves));
+        if (!dr) page.button("Mods and extras", "icon_extras", null, () -> main.open(this::extras));
+        page.button("Settings", "icon_settings", null, () -> main.open(this::settings));
+        page.button("Saves", "icon_saves", null, () -> main.open(this::saves));
+        page.box(null).typed(Surprises.line(store.lines), () -> { number = ""; heard = "* (A dialling tone.)"; main.open(this::phone); });
+        if (new Random().nextInt(4) == 0 || store.on("test.dog")) page.dog(() -> main.found("ut_dog"));
         return page.end("Games");
     }
 
+    private String number = "", heard = "";
+
+    private Page phone() {
+        Page page = page("PHONE", "cave").box(null);
+        page.text((number + "----").substring(0, 4), Art.YELLOW);
+        for (String row : new String[] { "1 2 3", "4 5 6", "7 8 9", "C 0 Call" }) page.keys(row.split(" "), key -> {
+            boolean three = false;
+            if (key.equals("C")) number = "";
+            else if (!key.equals("Call")) { if (number.length() < 4) number += key; }
+            else if (number.length() < 4) heard = "* (It wants four digits.)";
+            else {
+                boolean[] enough = new boolean[1];
+                heard = store.call(number, () -> enough[0] = true);
+                three = enough[0];
+                number = "";
+            }
+            main.refresh();
+            if (three) main.found("ut_phone");
+        });
+        return page.box(null).text(heard, Art.WHITE).end("Hang up");
+    }
+
     Page pause() {
+        boolean battle = main.game.run != null && main.game.run.battles != null;
         Page page = page("PAUSED", "cave").box(null);
         page.button("Resume", null, main::resume);
         if (!main.deltarune) page.button("Mods and extras", null, () -> main.open(this::extras));
         page.button("Settings", null, () -> main.open(this::settings));
-        if (main.game.run != null && main.game.run.battles != null) page.button("Restart battle", null, main::restartBattle);
-        page.button("Quit", "What was not saved is lost", main::quit);
+        page.button("Take a photo", null, main::photo);
+        if (battle) {
+            page.button("Restart battle", null, main::restartBattle);
+            page.button("Quit to Dojo", null, () -> { main.brokenUntil = System.currentTimeMillis() + 60000; main.quit(); });
+        } else page.button("Quit to home", null, () -> main.ask("Quit to home? Progress since your last save will be lost.", "Quit", main::quit));
         return page;
+    }
+
+    /** `line`: the colour of the area the player is in. */
+    Page photo(android.graphics.Bitmap plain, int line) {
+        android.graphics.Bitmap framed = Art.framed(plain, store.number("photo.frame", 0), line);
+        Page page = page("PHOTO", "cave").picture(framed, "The photo").box(null)
+            .pick("Frame", "photo.frame", 0, new int[] { 0, 1, 2 }, new String[] { "None", "White box", "The area's colour" });
+        page.button("Save", null, () -> main.savePhoto(framed, false));
+        if (android.os.Build.VERSION.SDK_INT >= 29) page.button("Share", null, () -> main.savePhoto(framed, true));
+        return page.end("Done");
     }
 
     // ===[ Dojo ]===
@@ -112,7 +153,27 @@ final class Menus {
         List<Battle> all = battles(dr);
         LinkedHashMap<String, int[]> rushes = rushes(all, dr);
         TreeSet<Integer> picked = picks.computeIfAbsent(dr, k -> new TreeSet<>());
-        Page page = page("BATTLE DOJO", "forge").box(null);
+        Page page = page("BATTLE DOJO", "forge");
+        List<Battle> bosses = new ArrayList<>();
+        for (Battle b : all) if (b.kind != 0 && b.id != MEW) bosses.add(b);
+        int today = Store.today();
+        Challenge challenge = Challenge.of(today, dr, bosses.size());
+        if (challenge != null) {
+            Battle boss = bosses.get(challenge.boss);
+            page.box("Challenge of the day").button(boss.name, challenge.text() + (dr ? "" : ", LV " + challenge.level), () -> {
+                Game.Run run = new Game.Run();
+                run.deltarune = dr;
+                run.battles = new int[] { boss.id };
+                run.level = challenge.level;
+                run.hits = challenge.rule == 0 ? 3 : 0;
+                run.noItems = challenge.rule == 1;
+                run.fast = challenge.rule == 2;
+                run.challenge = today;
+                main.play(run);
+            });
+            page.note(store.challengeSummary(today, dr));
+        }
+        page.box(null);
         page.button(picked.isEmpty() ? "Pick a rush or a fight" : "Start", picked.isEmpty() ? null : picked.size() + (picked.size() == 1 ? " fight" : " fights"), () -> {
             if (picked.isEmpty()) return;
             Game.Run run = new Game.Run();
@@ -125,6 +186,9 @@ final class Menus {
             run.practice = store.number("dojo.practice", 0);
             run.heal = store.on("dojo.heal", true);
             run.slow = store.on("dojo.slow");
+            run.hits = store.number("dojo.hits", 0);
+            run.noItems = store.on("dojo.noItems");
+            run.fast = store.on("dojo.fast");
             if (picked.size() == 1) { for (Battle b : all) if (picked.contains(b.id)) run.title = key(dr, b.group + ": " + b.name, false); }
             else for (Map.Entry<String, int[]> rush : rushes.entrySet())
                 if (!rush.getKey().equals("Lucky five") && run.title == null && set(rush.getValue()).equals(picked)) run.title = key(dr, rush.getKey(), true);
@@ -139,6 +203,8 @@ final class Menus {
         page.toggle("Heal between fights", null, "dojo.heal", true, main::refresh).toggle("Random order", null, "dojo.shuffle", false, null)
             .pick("Practice", "dojo.practice", 0, new int[] { 0, 1, 2 }, new String[] { "Off", "No damage", "Endless HP" })
             .toggle("Slow motion", null, "dojo.slow", false, null).note("Practice and slow motion are not recorded.");
+        page.box("Harder rules").pick("Hits until it is over", "dojo.hits", 0, new int[] { 0, 3, 1 }, new String[] { "As many as you can take", "Three", "One" })
+            .toggle("No items", null, "dojo.noItems", false, null).toggle("Half again as fast", null, "dojo.fast", false, null);
         page.box("Rushes");
         for (Map.Entry<String, int[]> rush : rushes.entrySet()) {
             boolean lucky = rush.getKey().equals("Lucky five");
@@ -220,10 +286,8 @@ final class Menus {
     }
 
     private String hint(String id) {
-        for (int i = 0; i < store.awards.length(); i++) {
-            JSONObject award = store.awards.optJSONObject(i);
-            if (award.optString("id").equals(id) && !award.optBoolean("hidden")) return "For \u201C" + award.optString("title") + "\u201D: " + award.optString("text");
-        }
+        JSONObject award = store.award(id);
+        if (!award.optBoolean("hidden")) return "For \u201C" + award.optString("title") + "\u201D: " + award.optString("text");
         return "For a secret achievement.";
     }
 
@@ -232,31 +296,48 @@ final class Menus {
     private static int[] upTo(int count) { int[] list = new int[count]; for (int i = 0; i < count; i++) list[i] = i; return list; }
 
     Page extras() {
-        String[] borders = { "Off", "Simple", "Sepia", "Dynamic (area)", "True Lab", "Castle", "Fire", "Water", "Tundra", "Ruins", "Rad" };
+        String[] borders = { "Simple", "Sepia", "Dynamic (area)", "True Lab", "Castle", "Fire", "Water", "Tundra", "Ruins", "Rad" };
         String[] titles = { "Original", "Ruins", "Snowdin", "Waterfall", "Hotland", "Core", "New Home", "True Lab", "Shuffle" };
+        String[] hints = { "", "Save in the Ruins", "Save in Snowdin", "Save in Waterfall", "Save in Hotland", "Save in the Core", "Reach New Home", "Visit the True Lab" };
+        int border = store.number("extras.border", 0), fun = store.number("extras.funValue", 0);
         Page page = page("EXTRAS", "marsh").box("Mods")
-            .toggle("Colored sprites", null, "extras.coloredSprites", false, null)
-            .pick("Border, in landscape", "extras.border", 0, upTo(borders.length), borders)
-            .toggle("Mad Mew Mew", "Her story door also needs Console content.", "extras.madMewMew", true, null);
-        page.pick("Her look (from the next fight)", "extras.mewSkin", main.mewSkin(), upTo(4), new String[] { "Random", "Original (white)", "Coloured", "Detailed" });
+            .toggle("Colored sprites", "Uses your colour mod when present.", "extras.coloredSprites", false, null)
+            .toggle("Borders", "Shown in landscape only.", () -> store.number("extras.border", 0) != 0, on -> {
+                if (!on) store.set("extras.lastBorder", border);
+                store.set("extras.border", on ? store.number("extras.lastBorder", 3) : 0);
+            }, main::refresh);
+        if (border != 0) { int[] values = new int[10]; for (int i = 0; i < 10; i++) values[i] = i + 1; page.pick("Border", "extras.border", 0, values, borders); }
+        if (store.hasMod(1)) {
+            page.toggle("Mad Mew Mew", "Her story door also needs Console content.", () -> store.on("extras.madMewMew", true), on -> {
+                store.set("extras.madMewMew", on);
+                if (on) store.set("extras.consoleContent", true); // her door is in it
+            }, main::refresh);
+            if (store.on("extras.madMewMew", true)) page.pick("Her look (from the next fight)", "extras.mewSkin", main.mewSkin(), upTo(store.hasMod(3) ? 4 : 3), new String[] { "Random", "Original (white)", "Coloured", "Detailed" });
+        }
         page.box("More").toggle("Console content", null, "extras.consoleContent", false, null)
             .toggle("Battle backgrounds", null, "extras.battleBackgrounds", false, null)
             .toggle("Damaged sprites", "Tears and cracks as an enemy weakens.", "extras.damagedSprites", false, null)
             .toggle("Attack signs", "Blue attacks get stripes across: stand still. Orange ones get stripes along: keep moving.", "extras.attackSigns", false, null)
             .toggle("Item info", "Battles show what the chosen item does.", "extras.itemInfo", false, null);
         page.box("Title screen");
-        int unlocked = Engine.unlockedTitles(store.saves(false).getPath()), now = store.number("extras.title", 0);
+        int unlocked = Engine.unlockedTitles(store.saves(false).folder().getPath()), now = store.number("extras.title", 0);
         for (int i = 0; i < titles.length; i++) {
             int value = i == 8 ? 100 : i;
-            boolean open = i == 8 || (unlocked >> i & 1) != 0;
-            page.line(titles[i], open ? null : "Save there first", open ? now == value ? "*" : null : "LOCKED", now == value, () -> {
+            boolean open = i == 0 || i == 8 || (unlocked >> i & 1) != 0;
+            page.line(titles[i], open ? null : hints[i], open ? now == value ? "*" : null : "LOCKED", now == value, () -> {
                 if (open) { store.set("extras.title", value); main.settingsChanged(); main.refresh(); }
             });
         }
-        String[] numbers = new String[101];
-        for (int i = 0; i <= 100; i++) numbers[i] = i == 0 ? "The save's own" : i + event(i);
-        page.box("Fun value").pick("Choose it", "extras.funValue", 0, upTo(101), numbers)
-            .note("The hidden number behind rare events. Set it before you enter the place. The number is saved with your game.");
+        page.box("Fun value").toggle("Choose it", null, () -> store.number("extras.funValue", 0) != 0, on -> store.set("extras.funValue", on ? 66 : 0), main::refresh);
+        if (fun != 0) {
+            page.slider("Fun value", "extras.funValue", 66, 1, 100, value -> value + ": " + event(value));
+            if (fun == 66) page.line("* (A grey door.)", null, null, false, () -> main.open(() -> {
+                Page door = page("", "black").box(null).text("* (It is very quiet here.)\n\n* (The quiet notices you, and is polite about it.)", Art.GREY);
+                door.end("Leave").post(() -> main.found("ut_door"));
+                return door;
+            }));
+        }
+        page.note("The hidden number behind rare events. Set it before you enter the place. 61, 62, 63 and 65 stay a matter of luck even then, so leave and come back. The number is saved with your game.");
         page.box(null).button("Original game", "Turns every extra and mod off", () -> {
             android.content.SharedPreferences.Editor edit = store.prefs.edit();
             for (String key : store.prefs.getAll().keySet()) if (key.startsWith("extras.")) edit.remove(key);
@@ -268,46 +349,107 @@ final class Menus {
     }
 
     private static String event(int fun) {
-        return fun <= 39 ? ": wrong number song" : fun <= 45 ? ": a call from Sans" : fun <= 50 ? ": a call from Alphys" : fun == 56 || fun == 57 ? ": nightmare word search"
-            : fun >= 61 && fun <= 63 ? ": a follower in Hotland" : fun == 65 ? ": sound test room" : fun == 66 ? ": mystery hallway" : fun >= 80 && fun <= 89 ? ": Clam Girl"
-            : fun >= 90 ? ": Goner Kid" : "";
+        return fun <= 39 ? "Wrong number song (Snowdin)" : fun <= 45 ? "A phone call from Sans (Snowdin)" : fun <= 50 ? "A phone call from Alphys (Snowdin)"
+            : fun == 56 || fun == 57 ? "Nightmare word search (Snowdin)" : fun >= 61 && fun <= 63 ? "A Gaster follower (Hotland)"
+            : fun == 65 ? "Sound test room (Snowdin fishing rod, later in the game)" : fun == 66 ? "Mystery hallway (Waterfall)"
+            : fun >= 80 && fun <= 89 ? "Clam girl (Waterfall)" : fun >= 90 ? "Goner Kid (Waterfall)" : "No known event";
     }
 
     Page settings() {
-        Page page = page("SETTINGS", "snow").box("Controls");
-        if (main.touch) page.button("Move and resize buttons", null, main::editControls);
-        page.toggle("Joystick", "Instead of the D-pad.", "controls.stick", false, null)
-            .toggle("Tap the game's menus", null, "controls.touchMenus", true, null)
-            .toggle("Handheld look", "The wall and frame in portrait.", "controls.handheld", true, null)
-            .slider("Size", "controls.size", 100, 60, 150).slider("Opacity in landscape", "controls.opacity", 50, 10, 100)
-            .toggle("Buttons vibrate", null, "controls.haptics", true, null).toggle("Hits vibrate", null, "controls.hitHaptics", true, null)
-            .toggle("Fast-forward button", null, "controls.fast", true, null)
-            .pick("Fast-forward speed", "controls.fastSpeed", 3, new int[] { 2, 3, 4 }, new String[] { "2 times", "3 times", "4 times" })
-            .toggle("Fast-forward music too", null, "controls.fastMusic", true, null);
+        Page page = page("SETTINGS", "snow").box(null);
+        page.button("Controls", null, () -> main.open(this::controls));
+        page.toggle("Joystick", "Instead of the D-pad.", () -> store.movement() != 0, on -> store.set("controls.style", on ? 1 : 0), null);
+        if (!main.deltarune && store.has(false)) page.button("Mod files", "icon_mods", null, () -> {
+            if (main.inGame) main.say("Quit the game to change this."); else main.open(this::mods);
+        });
         page.box("Sound").slider("Master", "masterVolume", 100, 0, 100).slider("Music", "musicVolume", 100, 0, 100).slider("Effects", "effectsVolume", 100, 0, 100)
             .toggle("Menu music", null, "menuMusic", true, null).toggle("Menu sounds", null, "menuSounds", true, null);
         page.box("Picture").toggle("Integer scaling", "Sharper, evenly sized pixels, sometimes with a smaller picture.", "integerScale", false, null)
-            .toggle("Reduce flashing", "Softer flashes and less screen shake. It cannot promise to catch every one.", "calm", false, null);
+            .toggle("Reduce flashing", "Softer flashes and less screen shake.", "calm", false, null)
+            .note("Reduce flashing lowers sudden changes of brightness. It cannot promise to catch every one.");
         page.box("Assist").pick("Damage taken", "assist.damage", 100, new int[] { 100, 75, 50, 25, 0 }, new String[] { "Normal", "75%", "Half", "25%", "None" })
             .toggle("Longer mercy", "Twice as long safe after a hit.", "assist.mercy", false, null)
             .toggle("Hold X to skip text", "Stops at the next choice.", "assist.skip", false, null)
             .toggle("Short game over", "Hurries back to your last save.", "assist.retry", false, null);
         if (!main.deltarune) page.pick("Run outside of battles", "assist.run", 0, new int[] { 0, 1, 2 }, new String[] { "Off", "Hold X", "Always" });
-        page.note("Assist is for both games. The battle dojo ignores it and has its own.");
-        page.box("App").text("Version 0." + main.updates.version(), Art.WHITE).toggle("Look for updates", "When the app opens, on GitHub.", "updates.look", true, null)
-            .button("Look now", null, () -> main.updates.look(false));
-        page.box("About").text("Unofficial, for the owner of the games only. UNDERTALE and DELTARUNE are by Toby Fox. The engine is Butterscotch (AGPL-3.0), "
-            + "changed by this project: github.com/OliverVernoum/undertale-ios", Art.GREY);
+        page.note("For both games. The battle dojo ignores these and has its own.");
+        if (!main.inGame && !main.deltarune && store.has(false)) page.box("Game").button("Bring in another copy", "From a zip of UNDERTALE 1.08. Saves are kept.", () -> main.pickGame(false));
+        page.box("Updates").button("Look for an update", null, () -> main.updates.look(false));
+        page.toggle("Look when the app starts", null, "updates.look", true, null)
+            .note("This is version 0." + main.updates.version() + ". Saves and games stay when a new one is installed.");
+        page.box(null).button("About and licences", null, () -> main.open(this::about));
+        return page.end("Done");
+    }
+
+    private Page controls() {
+        Page page = page("CONTROLS", "snow");
+        if (main.touch) {
+            page.box("Touch").toggle("Touch controls", null, "controls.touch", true, main::showControls)
+                .pick("Movement", "controls.style", store.movement(), new int[] { 0, 1, 2 }, new String[] { "D-pad", "Joystick", "Floating joystick" })
+                .pick("Portrait look", "controls.look", store.wall(), new int[] { 0, 1, 2, 3, 4, 5, 6, 7, -1 },
+                    new String[] { "Follow the area", "Ruins", "Snowdin", "Waterfall", "Hotland", "CORE", "New Home", "True Lab", "Off" })
+                .slider("Opacity (not in the portrait look)", "controls.opacity", 50, 10, 100).slider("Size", "controls.size", 100, 60, 150)
+                .toggle("Tap the game's menus", "Tap a choice to pick it, beside it to go back. Hold and slide to look before you let go. Swipe to turn a page.", "controls.touchMenus", true, null)
+                .toggle("Buzz when I press", null, "controls.haptics", true, null).toggle("Buzz on hits", "Taken and landed.", "controls.hitHaptics", true, null);
+            page.button("Edit layout", null, main::editControls);
+            page.button("Reset layout", null, () -> main.ask("Reset all control positions and sizes?", "Reset", () -> { store.prefs.edit().remove("controls.layouts").apply(); main.pad.layoutGame(); }));
+        }
+        page.box("Fast-forward").toggle("Show the button", null, "controls.fast", true, null)
+            .pick("Speed", "controls.fastSpeed", 3, new int[] { 2, 3, 4 }, new String[] { "2x", "3x", "4x" })
+            .toggle("Speed up music too", "Keeps scenes that follow the music in step.", "controls.fastMusic", true, null)
+            .note("Hold the >> button, R1 or R2 on a controller, fast-forward on a remote, or Tab on a keyboard.");
+        page.box("Controller");
+        if (main.touch) page.toggle("Hide touch controls when one is used", null, "controls.hide", true, main::showControls);
+        else page.text("On a remote: OK is Z, play/pause is X, the menu button is C, back pauses.", Art.WHITE);
+        return page.note("The right stick moves the red half in Mad Mew Mew's fight. Select pauses.").end("Back");
+    }
+
+    private Page mods() {
+        String[][] kinds = { { "Colour mod", "A data.win with coloured sprites." }, { "Mad Mew Mew", "mewmew.pck, made by the project's tool." },
+            { "Border mod", "Without it, borders are our own designs." }, { "Her picture", "A PNG for Mad Mew Mew's Detailed look." } };
+        Page page = page("MOD FILES", "marsh");
+        for (int i = 0; i < kinds.length; i++) {
+            int kind = i;
+            page.box(kinds[i][0]).text(store.hasMod(i) ? "Installed" : "Not installed", Art.WHITE).button(store.hasMod(i) ? "Replace" : "Choose a file", kinds[i][1], () -> main.pickMod(kind));
+            if (store.hasMod(i)) page.button("Remove", null, () -> main.ask("Remove this mod?", "Remove", () -> { store.removeMod(kind); main.settingsChanged(); main.refresh(); }));
+        }
+        return page.note("They only stay on this device.").end("Back");
+    }
+
+    private Page about() {
+        Page page = page("ABOUT", "cave").box(null)
+            .text("An unofficial fan project, not made or endorsed by Toby Fox. It comes without any game files: you need your own copies of the games. UNDERTALE and DELTARUNE belong to Toby Fox.", Art.WHITE)
+            .text("It runs on Butterscotch, a free GameMaker engine. The app and the engine are free software under the GNU AGPL 3, without any warranty.", Art.WHITE);
+        page.button("Source code", null, () -> main.web("https://github.com/OliverVernoum/undertale-ios"));
+        page.box("Licences");
+        for (String part : store.asset("licences.txt").split("\n\n")) page.line(part, null, null, false, () -> {}).setTextSize(12); // lines, so that a remote can move through them
         return page.end("Back");
     }
 
     Page saves() {
+        Saves saves = store.saves(main.deltarune);
+        List<java.io.File> files = saves.list();
         Page page = page("SAVES", "ruins").box(null);
-        String[] files = store.saves(main.deltarune).list();
-        page.text(files == null || files.length == 0 ? "No saves yet." : files.length + " save files.", Art.WHITE);
-        page.button("Save a copy", "All saves of this game as one zip", main::pickExport);
-        page.button("Bring saves in", "From a zip, also of the PC game's save folder", () ->
-            main.ask("Saves with the same name are replaced. The ones from before are kept inside the app.", "Choose a file", main::pickImport));
-        return page.end("Back");
+        page.button("Import PC saves", null, main::pickImport);
+        if (!files.isEmpty()) page.button("Export saves", "All as one zip", main::pickExport);
+        page.note("Pick the save files, or a zip of them (on Windows: %LOCALAPPDATA%\\" + (main.deltarune ? "DELTARUNE" : "UNDERTALE")
+            + "). Files with the same name are replaced, after your current saves are backed up.");
+        List<String[]> summaries = saves.summaries();
+        if (!summaries.isEmpty()) page.box("Where you are");
+        for (String[] save : summaries) page.line(save[0], save[1], null, true, () -> {});
+        if (main.deltarune) page.box("Steam Cloud").button("Get saves from Steam", null, () -> main.web("https://store.steampowered.com/account/remotestorage"));
+        if (main.deltarune) page.note("Opens Steam's own page in your browser. Sign in there, find DELTARUNE, download the files called filech\u2026 and dr.ini, then import them above. Steam does not let this app send saves back.");
+        page.box("Save files");
+        StringBuilder names = new StringBuilder();
+        for (java.io.File file : files) names.append(names.length() > 0 ? "\n" : "").append(file.getName());
+        page.text(files.isEmpty() ? "None yet" : names.toString(), files.isEmpty() ? Art.GREY : Art.WHITE);
+        page.box("Backups (choose to restore)");
+        List<java.io.File> backups = saves.backups();
+        if (backups.isEmpty()) page.text("None yet", Art.GREY);
+        for (java.io.File backup : backups) page.line(backup.getName().replace(".zip", ""), null, null, false, () ->
+            main.ask("Replace current saves with this backup? Current saves are backed up first.", "Restore", () -> {
+                try { saves.putBack(backup); main.refresh(); } catch (java.io.IOException | RuntimeException e) { main.say("That did not work: " + e.getMessage()); }
+            }));
+        return page.end("Done");
     }
 }
