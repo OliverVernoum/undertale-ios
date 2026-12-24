@@ -39,7 +39,7 @@ final class Pictures: ObservableObject {
             let file = chapter == "0" ? GameLibrary.dataWin
                 : GameLibrary.dataWin(for: .deltarune).deletingLastPathComponent().appendingPathComponent("chapter\(chapter)_windows/data.win")
             guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize else { continue }
-            let list = items.map { $0.0 + $0.1.dropFirst(chapter.count) }.sorted().joined(separator: "\n"), mark = "\(size) \(IpaIcon.crc(Data(list.utf8)))"
+            let list = items.map { $0.0 + $0.1.dropFirst(chapter.count) }.sorted().joined(separator: "\n"), mark = "2 \(size) \(IpaIcon.crc(Data(list.utf8)))"
             guard made[chapter] != mark else { continue }
             made[chapter] = mark // also when some are missing: not at every start
             work.append((chapter, file.path, list))

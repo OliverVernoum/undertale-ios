@@ -50,7 +50,7 @@ final class Pictures {
         List<String[]> work = new ArrayList<>();
         for (Map.Entry<String, TreeSet<String>> part : wanted.entrySet()) {
             File data = part.getKey().equals("0") ? main.store.data(false) : new File(main.store.folder(true), "chapter" + part.getKey() + "_windows/data.win");
-            String list = String.join("\n", part.getValue()), mark = data.length() + " " + list.hashCode();
+            String list = String.join("\n", part.getValue()), mark = "2 " + data.length() + " " + list.hashCode();
             if (data.isFile() && !mark.equals(main.store.prefs.getString("pictures." + part.getKey(), ""))) work.add(new String[] { part.getKey(), mark, list, data.getPath() });
         }
         if (work.isEmpty()) { offer(); return; }
