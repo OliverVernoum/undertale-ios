@@ -47,6 +47,7 @@ struct AwardsView: View {
     let game: Game
     let back: () -> Void
     @ObservedObject private var center = AwardCenter.shared
+    @ObservedObject private var pictures = Pictures.shared
     @AppStorage(AwardCenter.popUps) private var popUps = true
 
     // Explicit: the memberwise initializer would be private because of the properties above.
@@ -73,6 +74,7 @@ struct AwardsView: View {
     private func row(_ award: Award) -> some View {
         let date = center.unlocked[award.id], secret = date == nil && award.hidden == true
         return PixelButton(title: secret ? "???" : award.title, detail: secret ? "A secret." : award.text,
+                           icon: secret ? "icon_lock" : "icon_awards", picture: secret ? nil : Pictures.image(award.id),
                            mark: date.map { $0.formatted(date: .numeric, time: .omitted) }, boxed: false, selected: date != nil,
                            spoken: [secret ? "Secret" : award.title, secret ? nil : award.text, date == nil ? "locked" : "unlocked"]
                                .compactMap { $0 }.joined(separator: ", ")) {}

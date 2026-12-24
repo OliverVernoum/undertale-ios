@@ -1,4 +1,3 @@
-The same pages as on iPhone, in the same order.
-New: a challenge every day, harder rules in the Battle Dojo, photos from the pause menu, and a few surprises.
-Saves: what is in them, and backups to go back to. Mods can be added from files. A floating joystick.
-Buttons and backgrounds are now made from your own UNDERTALE.
+Pictures from your own games beside every achievement and in the wardrobe.
+New in the wardrobe: an icon for your home screen that updates leave alone. The heart, a save point, faces from both games.
+Runs directly on emulators such as BlueStacks. Settings can save an error report.

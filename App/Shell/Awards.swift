@@ -19,6 +19,8 @@ struct Award: Decodable, Equatable {
     var daily: Int?
     /// Found in the app itself.
     var secret: Bool?
+    /// Its picture: the chapter of DELTARUNE it is in, 0 for UNDERTALE, a sprite and a frame. The player's own game has it.
+    var icon: String?
     /// Its text would give something away.
     var hidden: Bool?
 

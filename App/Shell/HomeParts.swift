@@ -8,8 +8,8 @@ struct HomeButtons: View {
     var body: some View {
         PixelButton(title: "Play", icon: "icon_play") { model.screen = .playing }
         PixelButton(title: "Battle Dojo", icon: "icon_dojo") { model.screen = .dojo }
-        PixelButton(title: "Achievements") { model.screen = .awards }
-        PixelButton(title: "Wardrobe") { model.screen = .wardrobe }
+        PixelButton(title: "Achievements", icon: "icon_awards") { model.screen = .awards }
+        PixelButton(title: "Wardrobe", icon: "icon_wardrobe") { model.screen = .wardrobe }
         if model.game.hasUndertaleFeatures {
             PixelButton(title: "Mods and extras", icon: "icon_extras") { model.screen = .page(.extras) }
         }
@@ -26,6 +26,10 @@ struct HomeCorner: View {
     var body: some View {
         MenuItem(activate: { model.screen = .phone }) { _ in
             Typewriter().onTapGesture { model.screen = .phone }
+        }
+        .onAppear {
+            Pictures.shared.makeIfNeeded()
+            AppIcon.apply()
         }
         if hasDog, Art.image("dog1") != nil { SleepingDog { hasDog = false } }
     }

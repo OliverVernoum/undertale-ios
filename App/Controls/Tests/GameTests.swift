@@ -217,13 +217,13 @@ final class GameTests: XCTestCase {
         let record = join(le(0x02014B50, 4), le(20, 2), common, le(0, 6), le(0, 4), le(0, 4), name)
         let ipa = join(local, record, le(0x06054B50, 4), le(0, 4), le(1, 2), le(1, 2), le(record.count, 4), le(local.count, 4), le(0, 2))
 
-        let png = Data("png".utf8), made = try IpaIcon.add(["GameIcon60x60@2x.png": png], to: ipa)
+        let png = Data("png".utf8), made = try IpaIcon.add(["GameIcon60x60@2x.png": png, "Icon-dog60x60@2x.png": png], to: ipa)
         let entries = try IpaIcon.read(made).0
-        XCTAssertEqual(entries.map(\.name), ["Payload/A.app/GameIcon60x60@2x.png", "Payload/A.app/Info.plist"])
+        XCTAssertEqual(entries.map(\.name), ["Payload/A.app/GameIcon60x60@2x.png", "Payload/A.app/Icon-dog60x60@2x.png", "Payload/A.app/Info.plist"])
         XCTAssertEqual(try IpaIcon.contents(of: entries[0], in: made), png)
-        let info = try XCTUnwrap(PropertyListSerialization.propertyList(from: IpaIcon.contents(of: entries[1], in: made), format: nil) as? [String: Any])
+        let info = try XCTUnwrap(PropertyListSerialization.propertyList(from: IpaIcon.contents(of: entries[2], in: made), format: nil) as? [String: Any])
         XCTAssertNil(info["CFBundleIconName"])
-        XCTAssertNotNil(info["CFBundleIcons"])
+        XCTAssertEqual((info["CFBundleIcons"] as? [String: [String: Any]])?["CFBundleAlternateIcons"]?.keys.sorted(), ["dog"])
         XCTAssertEqual(info["CFBundleVersion"] as? String, "46")
     }
 

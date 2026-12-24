@@ -58,6 +58,7 @@ final class Engine {
     static native int photoDone();
     static native boolean lookStart(String data, String scratch, int fbo, String out);
     static native int lookStep();
+    static native int makeIcons(String list, String data, String out);
     static native int probeMod(int kind, String mod, String data);
     static native void menuStop();
     static native String videoTest(String small, String large);

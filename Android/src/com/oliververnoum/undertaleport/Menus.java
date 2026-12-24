@@ -39,8 +39,8 @@ final class Menus {
             if (store.on("dojo.spoilers")) main.open(this::dojo);
             else main.ask("Spoilers ahead: the battle list names bosses from the whole game.", "Show battles", () -> { store.set("dojo.spoilers", true); main.open(this::dojo); });
         });
-        page.button("Achievements", null, () -> main.open(this::awards));
-        page.button("Wardrobe", null, () -> main.open(this::wardrobe));
+        page.button("Achievements", "icon_awards", null, () -> main.open(this::awards));
+        page.button("Wardrobe", "icon_wardrobe", null, () -> main.open(this::wardrobe));
         if (!dr) page.button("Mods and extras", "icon_extras", null, () -> main.open(this::extras));
         page.button("Settings", "icon_settings", null, () -> main.open(this::settings));
         page.button("Saves", "icon_saves", null, () -> main.open(this::saves));
@@ -258,14 +258,14 @@ final class Menus {
         for (JSONObject award : list) {
             long when = store.earned(award.optString("id"));
             boolean secret = when == 0 && award.optBoolean("hidden");
-            page.line(secret ? "???" : award.optString("title"), secret ? "A secret." : award.optString("text"),
+            page.line(secret ? null : main.pictures.get(award.optString("id")), secret ? "icon_lock" : "icon_awards", secret ? "???" : award.optString("title"), secret ? "A secret." : award.optString("text"),
                 when == 0 ? null : android.text.format.DateFormat.getDateFormat(main).format(new Date(when)), when != 0, () -> {});
         }
         return page.end("Back");
     }
 
     Page wardrobe() {
-        String[][] kinds = { { "soul", "Soul colour" }, { "backdrop", "Backdrop" }, { "song", "Menu song" }, { "darkSong", "Song in DELTARUNE's menus" }, { "sounds", "Menu sounds" } };
+        String[][] kinds = { { "icon", "App icon" }, { "soul", "Soul colour" }, { "backdrop", "Backdrop" }, { "song", "Menu song" }, { "darkSong", "Song in DELTARUNE's menus" }, { "sounds", "Menu sounds" } };
         int have = 0;
         for (int i = 0; i < store.wardrobe.length(); i++) {
             JSONObject item = store.wardrobe.optJSONObject(i);
@@ -274,20 +274,36 @@ final class Menus {
         Page page = page("WARDROBE", "marsh").box(null).text(have + " of " + store.wardrobe.length(), Art.YELLOW);
         page.note("Achievements unlock more. The soul's colour shows in the menus and in the Battle Dojo. In a fight, souls that change the rules keep their own colours.");
         for (String[] kind : kinds) {
+            boolean icons = kind[0].equals("icon");
+            if (icons && (!main.pictures.canPin() || !store.has(false))) continue;
             page.box(kind[1]);
+            if (icons) page.button("Put it on the home screen", null, main.pictures::putIcon);
             String worn = store.worn(kind[0]).optString("id");
             for (JSONObject item : store.cosmetics(kind[0])) {
                 String award = item.isNull("award") ? null : item.optString("award");
                 boolean open = award == null || store.earned(award) != 0, chosen = worn.equals(item.optString("id"));
-                page.line(open ? item.optString("name") : "???", open ? null : hint(award), chosen ? "*" : null, chosen, () -> {
+                page.line(open ? picture(kind[0], item, award) : null, !open ? "icon_lock" : kind[0].endsWith("ong") ? "icon_note" : kind[0].equals("sounds") ? "icon_sound" : "icon_extras", open ? item.optString("name") : "???", open ? null : hint(award), chosen ? "*" : null, chosen, () -> {
                     if (!open) return;
                     store.set("wardrobe." + kind[0], item.optString("id"));
                     main.settingsChanged();
                     main.refresh();
+                    if (icons) main.pictures.putIcon();
                 });
             }
+            if (icons) page.note("Android fixes the app's own icon when it is installed, and an update brings a plain heart. So yours is a second icon that opens the game: it changes when you choose here, and updates leave it alone. You can take the other one off the home screen.");
         }
         return page.end("Back");
+    }
+
+    /** Of a backdrop its picture, of a song or sound the achievement it came from. */
+    private android.graphics.Bitmap picture(String kind, JSONObject item, String award) {
+        String value = item.optString("value");
+        switch (kind) {
+            case "icon": return value.isEmpty() ? main.art.heart(0, false) : main.pictures.get("icon_" + item.optString("id"));
+            case "soul": return value.equals("rainbow") ? null : main.art.heart(value.isEmpty() ? 0 : Integer.parseInt(value, 16), false);
+            case "backdrop": return value.isEmpty() || value.equals("black") ? null : value.startsWith("wall") ? main.art.get("wall", Integer.parseInt(value.substring(4))) : main.art.get("scene_" + value, 0);
+            default: return award == null ? null : main.pictures.get(award);
+        }
     }
 
     private String hint(String id) {
@@ -382,7 +398,8 @@ final class Menus {
         page.box("Updates").button("Look for an update", null, () -> main.updates.look(false));
         page.toggle("Look when the app starts", null, "updates.look", true, null)
             .note("This is version 0." + main.updates.version() + ". Saves and games stay when a new one is installed.");
-        page.box(null).button("About and licences", null, () -> main.open(this::about));
+        page.box(null).button("Save an error report", "What the app did last, as a text file to send", main::pickReport);
+        page.button("About and licences", null, () -> main.open(this::about));
         return page.end("Done");
     }
 

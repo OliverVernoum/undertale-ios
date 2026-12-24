@@ -518,6 +518,16 @@ int main(int argc, char** argv) {
         printf("look %d after %d steps, %.1f s, GL error %x\n", percent, steps, now() - t0, glGetError());
         return percent != 100;
     }
+    if (argc == 5 && strcmp(argv[1], "icons") == 0) { // icons list.txt data.win out
+        static char list[65536];
+        FILE* file = fopen(argv[2], "rb");
+        list[fread(list, 1, sizeof(list) - 1, file)] = 0;
+        fclose(file);
+        double t0 = now();
+        int made = bs_make_icons(list, argv[3], argv[4]);
+        printf("%d icons, %.2fs\n", made, now() - t0);
+        return 0;
+    }
     if (argc == 3 && strcmp(argv[1], "titles") == 0) { printf("%#x\n", bs_unlocked_titles(argv[2])); return 0; }
     if (argc == 3 && strcmp(argv[1], "border") == 0) { printf("%d pictures\n", bs_probe_border_mod(argv[2])); return 0; }
     if (argc == 4 && strcmp(argv[1], "colour") == 0) {
@@ -579,7 +589,7 @@ int main(int argc, char** argv) {
     int glErrors = 0;
     for (int cycle = 0; cycle < cycles; cycle++) {
         double t0 = now();
-        assert((gDrCount > 0 ? bs_dr_dojo_start(argv[2], argv[3], fbo, gDrList, gDrCount, getenv("HEAL") != NULL) : dojoCount > 0 ? bs_dojo_start(argv[2], argv[3], fbo, dojo, dojoCount, level, getenv("HEAL") != NULL) : bs_start(argv[2], argv[3], fbo)) && bs_is_running());
+        assert((cycle > 0 && getenv("THEN") ? bs_start(argv[2], getenv("THEN"), fbo) : gDrCount > 0 ? bs_dr_dojo_start(argv[2], argv[3], fbo, gDrList, gDrCount, getenv("HEAL") != NULL) : dojoCount > 0 ? bs_dojo_start(argv[2], argv[3], fbo, dojo, dojoCount, level, getenv("HEAL") != NULL) : bs_start(argv[2], argv[3], fbo)) && bs_is_running());
         assert(!bs_start(argv[2], argv[3], fbo)); // second start is refused, the first keeps running
         printf("cycle %d: start %.2fs, %d Hz\n", cycle, now() - t0, bs_target_hz());
         double worst = 0, total = 0;

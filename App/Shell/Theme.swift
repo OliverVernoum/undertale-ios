@@ -141,6 +141,19 @@ enum Art {
         return made
     }
 
+    /// The heart in a colour of the wardrobe; 0 = as it is.
+    static func heart(in colour: Int32) -> UIImage? {
+        guard colour > 0 else { return image(heart) }
+        if let known = drawn["heart\(colour)"] { return known }
+        let made = image(heart).flatMap { edit($0) { pixels, _, _ in
+            for i in stride(from: 0, to: pixels.count, by: 4) where pixels[i + 3] > 128 {
+                (pixels[i], pixels[i + 1], pixels[i + 2]) = (UInt8(colour >> 16 & 255), UInt8(colour >> 8 & 255), UInt8(colour & 255))
+            }
+        } }
+        drawn["heart\(colour)"] = made
+        return made
+    }
+
     /// The pause button with two arrows instead of its bars.
     static func fast(area: Int) -> UIImage? {
         let key = "fast_area\(area)"
@@ -454,6 +467,8 @@ struct PixelButton: View {
     let title: String
     var detail: String? = nil
     var icon: String? = nil
+    /// In its own colours, for rows of a list.
+    var picture: UIImage? = nil
     var mark: String? = nil
     var boxed = true
     var selected = false
@@ -465,11 +480,12 @@ struct PixelButton: View {
     @Environment(\.isEnabled) private var enabled
 
     // Explicit: the memberwise initializer would be private because of the property above.
-    init(title: String, detail: String? = nil, icon: String? = nil, mark: String? = nil, boxed: Bool = true, selected: Bool = false,
+    init(title: String, detail: String? = nil, icon: String? = nil, picture: UIImage? = nil, mark: String? = nil, boxed: Bool = true, selected: Bool = false,
          spoken: String? = nil, large: Bool = false, action: @escaping () -> Void) {
         self.title = title
         self.detail = detail
         self.icon = icon
+        self.picture = picture
         self.mark = mark
         self.boxed = boxed
         self.selected = selected
@@ -483,9 +499,12 @@ struct PixelButton: View {
             let colour = Color(chosen || selected ? Theme.yellow : (boxed ? Theme.orange : .white))
             Button(action: press) {
                 HStack {
-                    if let icon, let image = Art.image(icon) {
+                    if let picture {
+                        Image(uiImage: picture).interpolation(.none).resizable().scaledToFit().frame(width: 36, height: 36).accessibilityHidden(true)
+                    } else if let icon, let image = Art.image(icon) {
                         Image(uiImage: image.withRenderingMode(.alwaysTemplate)).interpolation(.none).resizable()
                             .frame(width: iconSize(image), height: iconSize(image))
+                            .frame(width: boxed ? nil : 36) // in line with pictures
                             .accessibilityHidden(true)
                     }
                     VStack(alignment: boxed ? .center : .leading, spacing: 2) {

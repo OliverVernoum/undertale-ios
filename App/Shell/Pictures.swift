@@ -1,0 +1,72 @@
+import SwiftUI
+import UIKit
+
+/// Small pictures for the achievements, the wardrobe and the app's icon, cut from the player's own games once for each of their files.
+@MainActor
+final class Pictures: ObservableObject {
+    static let shared = Pictures()
+    private static let folder = URL.applicationSupportDirectory.appendingPathComponent("Pictures", isDirectory: true)
+    private static let madeKey = "pictures.madeFrom"
+    private static var cache: [String: UIImage] = [:]
+
+    /// Changes when there are new ones.
+    @Published private(set) var version = 0
+    private var isWorking = false
+
+    static func image(_ name: String) -> UIImage? {
+        if let known = cache[name] { return known }
+        for folder in [folder, GameLibrary.bundledFolder.appendingPathComponent("icons")] {
+            guard let image = UIImage(contentsOfFile: folder.appendingPathComponent(name + ".png").path) else { continue }
+            cache[name] = image
+            return image
+        }
+        return nil
+    }
+
+    func makeIfNeeded() {
+        guard !isWorking, !bs_is_running(), !GameLibrary.shared.isImporting else { return }
+        let wanted = AwardCenter.shared.all.compactMap { award in award.icon.map { (award.id, $0) } } + Cosmetic.of(.icon).filter { !$0.value.isEmpty }.map { ("icon_" + $0.id, $0.value) }
+        var made = UserDefaults.standard.dictionary(forKey: Self.madeKey) as? [String: String] ?? [:]
+        var work: [(chapter: String, file: String, list: String)] = []
+        for (chapter, items) in Dictionary(grouping: wanted, by: { String($0.1.prefix { $0 != " " }) }) {
+            let file = chapter == "0" ? GameLibrary.dataWin
+                : GameLibrary.dataWin(for: .deltarune).deletingLastPathComponent().appendingPathComponent("chapter\(chapter)_windows/data.win")
+            guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize else { continue }
+            let list = items.map { $0.0 + $0.1.dropFirst(chapter.count) }.sorted().joined(separator: "\n"), mark = "\(size) \(IpaIcon.crc(Data(list.utf8)))"
+            guard made[chapter] != mark else { continue }
+            made[chapter] = mark // also when some are missing: not at every start
+            work.append((chapter, file.path, list))
+        }
+        guard !work.isEmpty else { return }
+        isWorking = true
+        let folder = Self.folder
+        Task {
+            await Task.detached(priority: .utility) {
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                for part in work { bs_make_icons(part.list, part.file, folder.path) }
+            }.value
+            UserDefaults.standard.set(made, forKey: Self.madeKey)
+            Self.cache = [:]
+            isWorking = false
+            version += 1
+        }
+    }
+}
+
+/// The icon on the home screen. iOS only takes one that came with the installation, see IpaIcon.
+@MainActor
+enum AppIcon {
+    static let inside: Set<String> = {
+        let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]
+        return Set((icons?["CFBundleAlternateIcons"] as? [String: Any] ?? [:]).keys)
+    }()
+
+    /// Also at the start: an update may have put the first one back.
+    static func apply() {
+        let id = Cosmetic.chosen(.icon).id, name = id == "heart" ? nil : id
+        guard UIApplication.shared.supportsAlternateIcons, UIApplication.shared.alternateIconName != name, name.map(inside.contains) ?? true else { return }
+        UIApplication.shared.setAlternateIconName(name) { error in
+            if let error { Task { @MainActor in Updater.shared.message = "iOS did not take the icon: \(error.localizedDescription)" } }
+        }
+    }
+}

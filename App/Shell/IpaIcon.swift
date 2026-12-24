@@ -20,8 +20,12 @@ enum IpaIcon {
         else { throw damaged }
         // Without CFBundleIconName iOS takes these files instead of the icon in the asset catalog.
         plist["CFBundleIconName"] = nil
-        plist["CFBundleIcons"] = ["CFBundlePrimaryIcon": ["CFBundleIconFiles": ["GameIcon60x60"]]]
-        plist["CFBundleIcons~ipad"] = ["CFBundlePrimaryIcon": ["CFBundleIconFiles": ["GameIcon60x60", "GameIcon76x76"]]]
+        // The others, "Icon-dog60x60@2x.png", can be chosen in the wardrobe.
+        let others = icons.keys.compactMap { $0.hasPrefix("Icon-") && $0.hasSuffix("60x60@2x.png") ? String($0.dropFirst(5).dropLast(12)) : nil }
+        for (key, sizes) in [("CFBundleIcons", ["60x60"]), ("CFBundleIcons~ipad", ["60x60", "76x76"])] {
+            func files(_ name: String) -> [String: Any] { ["CFBundleIconFiles": sizes.map { name + $0 }] }
+            plist[key] = ["CFBundlePrimaryIcon": files("GameIcon"), "CFBundleAlternateIcons": Dictionary(uniqueKeysWithValues: others.map { ($0, files("Icon-" + $0)) })]
+        }
         let folder = info.name.dropLast("Info.plist".count)
         var new = [info.name: try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)]
         for (name, png) in icons { new[folder + name] = png }

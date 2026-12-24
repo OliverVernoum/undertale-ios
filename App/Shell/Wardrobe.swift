@@ -5,10 +5,11 @@ import Foundation
 /// Looks and sounds for the menus, unlocked by achievements. All songs, sounds and pictures come from the player's own games.
 struct Cosmetic: Equatable {
     enum Kind: String, CaseIterable {
-        case soul, backdrop, song, darkSong, sounds
+        case icon, soul, backdrop, song, darkSong, sounds
 
         var title: String {
             switch self {
+            case .icon: return "App icon"
             case .soul: return "Soul colour"
             case .backdrop: return "Backdrop"
             case .song: return "Menu song"
@@ -25,7 +26,7 @@ struct Cosmetic: Equatable {
     let name: String
     /// The achievement that unlocks it; nil = from the beginning.
     let award: String?
-    /// soul: RRGGBB or "rainbow". backdrop: a MenuScene, "wall5" or "black". Songs: a file. sounds: two sounds of UNDERTALE's. "" = as ever.
+    /// icon: where its picture is, as `Award.icon`. soul: RRGGBB or "rainbow". backdrop: a MenuScene, "wall5" or "black". Songs: a file. sounds: two sounds of UNDERTALE's. "" = as ever.
     let value: String
 
     init(_ kind: Kind, _ id: String, _ name: String, _ value: String, _ award: String? = nil) {
@@ -34,6 +35,26 @@ struct Cosmetic: Equatable {
 
     /// The first of each kind is what the app has without a choice.
     static let all: [Cosmetic] = [
+        .init(.icon, "heart", "Heart", ""),
+        .init(.icon, "save", "Save point", "0 spr_savepoint 0"),
+        .init(.icon, "darksave", "Dark save point", "1 spr_savepoint 0"),
+        .init(.icon, "frisk", "The human", "0 spr_maincharad 0"),
+        .init(.icon, "kris", "Kris", "1 spr_krisd_dark 0"),
+        .init(.icon, "flowey", "Flowey", "0 spr_flowey 0", "ut_ruins"),
+        .init(.icon, "toriel", "Toriel", "0 spr_toriel_d 0", "ut_home"),
+        .init(.icon, "sans", "Sans", "0 spr_sansb_face 0", "ut_snowdin"),
+        .init(.icon, "papyrus", "Papyrus", "0 spr_papyrushead_normal 0", "ut_pap_date"),
+        .init(.icon, "undyne", "Undyne", "0 spr_undyne_d 0", "ut_undyne_friend"),
+        .init(.icon, "alphys", "Alphys", "0 spr_alphys_d 0", "ut_alphys_date"),
+        .init(.icon, "mettaton", "Mettaton", "0 spr_mettface1 0", "ut_core"),
+        .init(.icon, "temmie", "Temmie", "0 spr_temmie_rt 0", "ut_temmie"),
+        .init(.icon, "dog", "Annoying dog", "0 spr_tobdogl 0", "ut_dog"),
+        .init(.icon, "ralsei", "Ralsei", "1 spr_ralseid 0", "dr_ch1"),
+        .init(.icon, "susie", "Susie", "1 spr_susied 0", "dr_ch1"),
+        .init(.icon, "lancer", "Lancer", "1 spr_lancer_dt 0", "dr_dojo_mini"),
+        .init(.icon, "queen", "Queen", "2 spr_face_queen 0", "dr_queen"),
+        .init(.icon, "spamton", "Spamton", "2 spr_shop_spamton0 0", "dr_neo"),
+
         .init(.soul, "red", "Red", ""),
         .init(.soul, "orange", "Orange", "FF9A2E", "ut_hotland"),
         .init(.soul, "yellow", "Yellow", "FFE03A", "ut_dojo_main"),

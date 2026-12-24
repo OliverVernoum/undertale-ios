@@ -193,6 +193,10 @@ typedef struct {
 int32_t bs_dr_battle_count(void);
 const BSDrBattle* bs_dr_battle(int32_t index); // null outside the list; the strings live forever
 
+// Pictures for the menus out of any data.win, without starting it: list has lines "name sprite frame", each becomes outFolder/name.png, square and
+// with the game's own pixels. Returns how many were made, -1 for no usable file. No GL; any thread, but not while a game runs or starts.
+int32_t bs_make_icons(const char* list, const char* dataWinPath, const char* outFolder);
+
 // Instead of bs_start: makes the app's look from the player's own Undertale, into outFolder (game_*.png and game_main.ttf). Silent, and without the
 // extras. Not a game to play: call bs_look_step until it is 100, or -1 if it cannot be made; then bs_stop. framebuffer is at least 640x480.
 bool bs_look_start(const char* dataWinPath, const char* scratchPath, uint32_t framebuffer, const char* outFolder);

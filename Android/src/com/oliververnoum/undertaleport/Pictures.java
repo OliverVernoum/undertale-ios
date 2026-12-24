@@ -1,0 +1,81 @@
+package com.oliververnoum.undertaleport;
+
+import android.graphics.*;
+import java.io.File;
+import java.util.*;
+import org.json.JSONObject;
+
+/** Pictures.swift: small ones for the achievements, the wardrobe and the icon on the home screen, cut once from each file of the player's games. */
+final class Pictures {
+    private final MainActivity main;
+    private final File folder;
+    private final Map<String, Bitmap> cache = new HashMap<>();
+    private boolean working;
+
+    Pictures(MainActivity main) { this.main = main; folder = new File(main.getFilesDir(), "pictures"); }
+
+    Bitmap get(String name) {
+        Bitmap known = cache.get(name);
+        if (known == null && (known = BitmapFactory.decodeFile(new File(folder, name + ".png").getPath())) != null) cache.put(name, known);
+        return known;
+    }
+
+    void makeIfNeeded() {
+        if (working || main.inGame || main.isBusy()) return;
+        TreeMap<String, TreeSet<String>> wanted = new TreeMap<>(); // by chapter, 0 = UNDERTALE
+        for (int i = 0; i < main.store.awards.length(); i++) want(wanted, main.store.awards.optJSONObject(i).optString("id"), main.store.awards.optJSONObject(i).optString("icon"));
+        for (JSONObject item : main.store.cosmetics("icon")) want(wanted, "icon_" + item.optString("id"), item.optString("value"));
+        List<String[]> work = new ArrayList<>();
+        for (Map.Entry<String, TreeSet<String>> part : wanted.entrySet()) {
+            File data = part.getKey().equals("0") ? main.store.data(false) : new File(main.store.folder(true), "chapter" + part.getKey() + "_windows/data.win");
+            String list = String.join("\n", part.getValue()), mark = data.length() + " " + list.hashCode();
+            if (data.isFile() && !mark.equals(main.store.prefs.getString("pictures." + part.getKey(), ""))) work.add(new String[] { part.getKey(), mark, list, data.getPath() });
+        }
+        if (work.isEmpty()) return;
+        working = true;
+        folder.mkdirs();
+        // On the GL thread, so that no game can start in between
+        for (String[] part : work) main.gl.queueEvent(() -> {
+            if (Engine.isRunning()) return; // another time
+            int made = Engine.makeIcons(part[2], part[3], folder.getPath());
+            android.util.Log.i("Pictures", part[0] + ": " + made);
+            main.store.set("pictures." + part[0], part[1]);
+        });
+        main.gl.queueEvent(() -> main.runOnUiThread(() -> { working = false; cache.clear(); main.refreshIfIdle(); }));
+    }
+
+    private static void want(Map<String, TreeSet<String>> wanted, String name, String icon) {
+        int space = icon.indexOf(' ');
+        if (space > 0) wanted.computeIfAbsent(icon.substring(0, space), k -> new TreeSet<>()).add(name + icon.substring(space));
+    }
+
+    // ===[ The icon on the home screen: Android fixes the app's own when it is installed, but a shortcut may have any picture, and updates leave it alone ]===
+
+    private android.content.pm.ShortcutManager shortcuts() {
+        return android.os.Build.VERSION.SDK_INT >= 26 ? main.getSystemService(android.content.pm.ShortcutManager.class) : null;
+    }
+
+    boolean canPin() { return shortcuts() != null && shortcuts().isRequestPinShortcutSupported(); }
+
+    private boolean isPinned() {
+        for (android.content.pm.ShortcutInfo known : shortcuts().getPinnedShortcuts()) if (known.getId().equals("icon")) return true;
+        return false;
+    }
+
+    /** Changes the icon that is there, or asks to put one there. */
+    void putIcon() {
+        String id = main.store.worn("icon").optString("id");
+        Bitmap picture = id.equals("heart") ? main.art.heart(0, false) : get("icon_" + id);
+        if (!canPin() || picture == null) return;
+        int size = 432; // an adaptive icon: 108 dp of which the middle 72 are sure to show
+        Bitmap icon = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(icon);
+        canvas.drawColor(0xFF000000);
+        int side = Math.max(1, size / 2 / picture.getWidth()) * picture.getWidth(), at = (size - side) / 2;
+        canvas.drawBitmap(picture, null, new Rect(at, at, at + side, at + side), new Paint());
+        android.content.pm.ShortcutInfo shortcut = new android.content.pm.ShortcutInfo.Builder(main, "icon").setShortLabel("Undertale")
+            .setIcon(android.graphics.drawable.Icon.createWithAdaptiveBitmap(icon))
+            .setIntent(new android.content.Intent(android.content.Intent.ACTION_MAIN).setClass(main, MainActivity.class)).build();
+        if (isPinned()) shortcuts().updateShortcuts(Collections.singletonList(shortcut)); else shortcuts().requestPinShortcut(shortcut, null);
+    }
+}

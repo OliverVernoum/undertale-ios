@@ -198,6 +198,18 @@ final class Page extends FrameLayout {
     /** A line of a list; `mark` at its right. Yellow when it is the chosen one. */
     TextView line(String title, String detail, String mark, boolean chosen, Runnable action) { return row(title, detail, mark, false, chosen, action); }
 
+    /** A line with a picture, in its own colours, or else one of the app's icons in that of the line. */
+    void line(Bitmap picture, String icon, String title, String detail, String mark, boolean chosen, Runnable action) {
+        line(title, detail, mark, chosen, action);
+        FrameLayout row = (FrameLayout) box.getChildAt(box.getChildCount() - 1);
+        ((LayoutParams) row.getChildAt(0).getLayoutParams()).leftMargin = px(46);
+        if (picture == null) picture = main.art.icon(icon, chosen ? Art.YELLOW : Art.GREY);
+        int side = px(picture != null && picture.getWidth() == 16 && picture == main.art.icon(icon, chosen ? Art.YELLOW : Art.GREY) ? 20 : 36);
+        LayoutParams at = new LayoutParams(side, side, Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        at.leftMargin = (px(36) - side) / 2;
+        if (picture != null) row.addView(new Pixels(picture, false), at);
+    }
+
     private TextView row(String title, String detail, String mark, boolean boxed, boolean chosen, Runnable action) {
         FrameLayout row = new FrameLayout(main) {
             @Override public void setPressed(boolean pressed) { super.setPressed(pressed); invalidate(); }

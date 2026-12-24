@@ -54,20 +54,46 @@ final class Updater: ObservableObject {
         }
     }
 
-    /// The heart of the player's own game, drawn as tools/game_icon.py does. Nil without a game.
+    /// The heart of the player's own game and the icons of the wardrobe, drawn as tools/game_icon.py does. Nil without a game.
     static func gameIcons() -> [String: Data]? {
         guard let heart = Art.file("game_cursor_heart.png").flatMap({ UIImage(contentsOfFile: $0.path) }) else { return nil }
-        let sizes = ["GameIcon60x60@2x.png": 120, "GameIcon60x60@3x.png": 180, "GameIcon76x76@2x~ipad.png": 152]
+        var icons = drawIcon("GameIcon", heart, part: 0.7)
+        for item in Cosmetic.of(.icon) {
+            if let picture = Pictures.image("icon_" + item.id) { icons.merge(drawIcon("Icon-" + item.id, picture, part: 0.8)) { $1 } }
+        }
+        return icons
+    }
+
+    private static func drawIcon(_ name: String, _ picture: UIImage, part: CGFloat) -> [String: Data] {
+        let sizes = ["60x60@2x.png": 120, "60x60@3x.png": 180, "76x76@2x~ipad.png": 152] as [String: CGFloat]
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
-        return sizes.mapValues { size in
-            let side = size * 7 / 10 / 16 * 16 // whole pixels stay square
-            return UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format).pngData { context in
+        return Dictionary(uniqueKeysWithValues: sizes.map { end, size in
+            let width = picture.size.width * picture.scale, whole = (size * part / width).rounded(.down)
+            let side = whole >= 1 ? whole * width : size * part // whole pixels stay square
+            return (name + end, UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format).pngData { context in
                 UIColor.black.setFill()
                 context.fill(CGRect(x: 0, y: 0, width: size, height: size))
                 context.cgContext.interpolationQuality = .none
-                heart.draw(in: CGRect(x: (size - side) / 2, y: (size - side) / 2, width: side, height: side))
+                picture.draw(in: CGRect(x: ((size - side) / 2).rounded(), y: ((size - side) / 2).rounded(), width: side, height: side))
+            })
+        })
+    }
+
+    /// The version that is out, also when this is it, with the player's icons: for an app that was installed without them.
+    func putIconsIn() {
+        guard !isChecking, let source = Self.source, let icons = Self.gameIcons() else { return }
+        isChecking = true
+        Task {
+            do {
+                let (data, _) = try await URLSession.shared.data(for: URLRequest(url: source, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
+                available = try UpdateInfo.newer(than: 0, in: data)
+                isChecking = false
+                installWithGameIcon(icons)
+            } catch {
+                isChecking = false
+                message = "Could not get the app: \(error.localizedDescription)"
             }
         }
     }
@@ -108,10 +134,10 @@ final class Updater: ObservableObject {
     }
 
     var choices: [DialogChoice] {
-        // The direct ways bring the app's own icon; they are quicker, and the way out should the list not show the other app.
-        (Self.gameIcons().map { icons in [DialogChoice("Update, keep the game's icon") { self.installWithGameIcon(icons) }] } ?? []) +
-        [DialogChoice("Update with SideStore") { self.install(with: "SideStore", scheme: "sidestore") },
-         DialogChoice("Update with AltStore") { self.install(with: "AltStore", scheme: "altstore") },
+        // The direct ways are also the way out should the list not show the other app.
+        (Self.gameIcons().map { icons in [DialogChoice("Update, keep my icon") { self.installWithGameIcon(icons) }] } ?? []) +
+        [DialogChoice("SideStore, plain icon") { self.install(with: "SideStore", scheme: "sidestore") },
+         DialogChoice("AltStore, plain icon") { self.install(with: "AltStore", scheme: "altstore") },
          DialogChoice("Download the file") { self.download() },
          DialogChoice("Later") { self.skip() }]
     }
@@ -119,6 +145,7 @@ final class Updater: ObservableObject {
     var offer: String {
         guard let available else { return "" }
         return "Version \(available.version) is out." + (available.localizedDescription.map { "\n\($0)" } ?? "")
+            + (!Art.fromGame ? "" : "\nThe game's heart and your other icons come from your own files. The first choice puts them into the update; the others are quicker, but the icon turns plain.")
             + "\nInstall it over this one. Do not delete the app: that deletes your saves and games."
     }
 }

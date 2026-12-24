@@ -45,7 +45,7 @@ def build(args):
             if name.startswith('game_'): add(new, 'assets/art/' + name[5:], path)
         for game, folder in (('undertale', args.game), ('deltarune', args.deltarune)):
             for path, name in tree(folder) if folder else ():
-                if name == 'README.txt': continue
+                if name == 'README.txt' or name.startswith('icons/'): continue
                 if game == 'undertale' and name.startswith('game_'):
                     add(new, 'assets/art/' + name[5:], path)
                     continue

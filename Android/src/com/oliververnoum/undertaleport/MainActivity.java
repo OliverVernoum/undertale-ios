@@ -20,6 +20,7 @@ public final class MainActivity extends Activity {
     Store store;
     Art art;
     Music music;
+    Pictures pictures;
     Updates updates;
     Game game;
     GLSurfaceView gl;
@@ -46,6 +47,7 @@ public final class MainActivity extends Activity {
         store.enableOwnMods();
         art = new Art(getAssets(), new File(getFilesDir(), "walls"), new File(getFilesDir(), "art"));
         music = new Music(this);
+        pictures = new Pictures(this);
         game = new Game(this);
         pages = new Menus(this);
         updates = new Updates(this);
@@ -112,11 +114,12 @@ public final class MainActivity extends Activity {
         setContentView(root);
         showControls();
         LinkedHashMap<String, Long> missing = store.missing();
-        if (missing.isEmpty()) { home(); makeLook(); } else unpack(missing);
+        if (missing.isEmpty()) { home(); makeLook(); pictures.makeIfNeeded(); } else unpack(missing);
         if (store.on("updates.look", true)) updates.look(true);
         // Only in the build for the emulator, see tools/try.sh
         File clip = new File(store.folder(false), "test-small.mp4");
         if (clip.isFile()) store.set("test.dog", true);
+        if (clip.isFile() && getIntent().hasExtra("report")) try { android.util.Log.i("ReportTest", report().length() + " letters"); } catch (IOException e) { android.util.Log.e("ReportTest", "failed", e); }
         if (clip.isFile() && getIntent().hasExtra("photo")) {
             android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(640, 480, android.graphics.Bitmap.Config.ARGB_8888);
             picture.eraseColor(0xFF204080);
@@ -182,6 +185,7 @@ public final class MainActivity extends Activity {
                 home();
                 if (result != null) say(result);
                 makeLook();
+                pictures.makeIfNeeded();
             });
         }, "files").start();
     }
@@ -215,6 +219,7 @@ public final class MainActivity extends Activity {
             Store.delete(out);
             busy = false;
             back();
+            pictures.makeIfNeeded();
         })));
     }
 
@@ -259,6 +264,8 @@ public final class MainActivity extends Activity {
 
     /** Builds the page on top again, for instance after something on it changed. */
     void refresh() { show(false); }
+
+    void refreshIfIdle() { if (!busy && !stack.isEmpty()) refresh(); }
 
     private void show(boolean top) {
         int scroll = !top && page != null ? page.scroll.getScrollY() : 0, place = !top && page != null ? page.place() : -1;
@@ -602,6 +609,23 @@ public final class MainActivity extends Activity {
 
     void pickImport() { ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 2); }
 
+    void pickReport() {
+        ask(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Undertale report.txt"), 6);
+    }
+
+    /** The app's own log, and how it ended before. No saves, and nothing goes anywhere by itself. */
+    private String report() throws IOException {
+        StringBuilder text = new StringBuilder("0." + updates.version() + ", Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL + ", " + String.join(" ", Build.SUPPORTED_ABIS) + "\n\n");
+        if (Build.VERSION.SDK_INT >= 30) for (android.app.ApplicationExitInfo end : getSystemService(android.app.ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 5)) {
+            text.append(new Date(end.getTimestamp())).append(": reason ").append(end.getReason()).append(", status ").append(end.getStatus()).append(", ").append(end.getDescription()).append("\n");
+            if (end.getReason() == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE || end.getTraceInputStream() == null) continue; // not text
+            try (InputStream in = end.getTraceInputStream()) { text.append(new String(Store.read(in), java.nio.charset.StandardCharsets.UTF_8)).append("\n"); }
+        }
+        try (InputStream in = new ProcessBuilder("logcat", "-d", "-v", "time", "-t", "3000").redirectErrorStream(true).start().getInputStream()) {
+            return text + "\n" + new String(Store.read(in), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
     private int modKind;
 
     void pickMod(int kind) {
@@ -639,6 +663,9 @@ public final class MainActivity extends Activity {
             if (request == 1) {
                 try (OutputStream out = getContentResolver().openOutputStream(uri)) { saves.pack(out); }
                 say("Your saves are in that file now.");
+            } else if (request == 6) {
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) { out.write(report().getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+                say("The report is in that file now.");
             } else if (request == 5) say(photo != null && write(photo, uri) ? "Saved." : "The photo could not be saved.");
             else {
                 HashMap<String, byte[]> found = new HashMap<>();

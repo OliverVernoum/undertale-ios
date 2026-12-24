@@ -199,6 +199,12 @@ F(jboolean, lookStart)(ARGS, jstring data, jstring scratch, jint fbo, jstring ou
     END(data); END(scratch); END(out);
     return ok;
 }
+F(jint, makeIcons)(ARGS, jstring list, jstring data, jstring out) {
+    STR(list); STR(data); STR(out);
+    jint made = bs_make_icons(c_list, c_data, c_out);
+    END(list); END(data); END(out);
+    return made;
+}
 F(jint, lookStep)(ARGS) { return bs_look_step(); }
 // kind: 0 colours, 1 Mad Mew Mew, 2 borders. 0 = not usable
 F(jint, probeMod)(ARGS, jint kind, jstring mod, jstring data) {

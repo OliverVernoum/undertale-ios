@@ -49,6 +49,7 @@ src/ios/extras_visual.c
 src/ios/extras_pack.c
 src/ios/extras_dr_dojo.c
 src/ios/extras_look.c
+src/ios/extras_icons.c
 src/ios/extras_assist.c
 src/ios/extras_touch.c
 src/ios/extras_awards.c
