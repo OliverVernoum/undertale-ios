@@ -3,7 +3,7 @@
 set -euo pipefail
 out="$(realpath -m "$1")"; here="$(cd "$(dirname "$0")" && pwd)"; root="$here/.."; engine="$root/Engine"
 sdk="${ANDROID_HOME:?}"; ndk="${ANDROID_NDK_HOME:-$(ls -d "$sdk"/ndk/* | sort -V | tail -1)}"
-tools="$(ls -d "$sdk"/build-tools/3[4-9]* | sort -V | head -1)"; jar="$(ls "$sdk"/platforms/android-3[4-9]*/android.jar | sort -V | head -1)"
+tools="$(ls -d "$sdk"/build-tools/3[4-9]* | sort -V | tail -1)"; jar="$(ls "$sdk"/platforms/android-3[4-9]*/android.jar | sort -V | head -1)"
 cc="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 work="$(mktemp -d)"; echo "$tools / $jar / $ndk"
 section() { awk -v s="$1" '/^\[/{t=$0} !/^\[/&&NF&&t==s' "$engine/sources.txt"; }
