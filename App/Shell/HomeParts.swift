@@ -107,6 +107,7 @@ struct PhoneView: View {
             let answer = Phone.call(number)
             line = answer.call.text
             MenuMusic.shared.call(answer.call)
+            if number == "5276" { AwardCenter.shared.findSecret("dr_jarona") }
             number = ""
             if answer.three { AwardCenter.shared.findSecret("ut_phone") }
         default: if number.count < 4 { number += key }

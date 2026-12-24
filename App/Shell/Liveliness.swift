@@ -91,6 +91,10 @@ struct Walker: Decodable {
     /// Points in a second.
     let speed: Double
     var rare: Bool?
+    /// Faces right instead.
+    var right: Bool?
+    /// What they may call out.
+    var clips: [String]?
 
     static let all: [Walker] = Bundle.main.url(forResource: "walkers", withExtension: "json")
         .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Walker].self, from: $0) } ?? []
@@ -101,7 +105,15 @@ struct Passersby: View {
     let dark: Bool
     @AppStorage(AppSettings.calm) private var calm = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var walk: (pictures: [UIImage], speed: Double, toRight: Bool, began: Date)?
+    @State private var walk: Walk?
+
+    private struct Walk {
+        let pictures: [UIImage]
+        let speed: Double
+        let toRight: Bool
+        let facesRight: Bool
+        let began = Date()
+    }
 
     init(dark: Bool) { self.dark = dark }
 
@@ -112,7 +124,7 @@ struct Passersby: View {
                     let time = context.date.timeIntervalSince(walk.began), picture = walk.pictures[Int(max(0, time) * 6) % walk.pictures.count]
                     let side = picture.size.width * picture.scale * 2, way = time * walk.speed - side
                     Image(uiImage: picture).interpolation(.none).resizable().frame(width: side, height: side)
-                        .scaleEffect(x: walk.toRight ? -1 : 1)
+                        .scaleEffect(x: walk.toRight != walk.facesRight ? -1 : 1)
                         .offset(x: ((walk.toRight ? way : area.size.width - side - way) / 2).rounded() * 2, y: area.size.height - side)
                 }
             }
@@ -131,21 +143,22 @@ struct Passersby: View {
                 let wait: TimeInterval = 20
                 #endif
                 guard !Task.isCancelled, Date().timeIntervalSince(Idle.since) > wait, let next = pick() else { continue }
-                walk = next
-                let width = Double(UIScreen.main.bounds.width + (next.pictures.first?.size.width ?? 0) * 4)
-                try? await Task.sleep(for: .seconds(width / next.speed))
+                walk = next.walk
+                if let clip = next.clip { MenuMusic.shared.speak(clip, loud: true) }
+                let width = Double(UIScreen.main.bounds.width + (next.walk.pictures.first?.size.width ?? 0) * 4)
+                try? await Task.sleep(for: .seconds(width / next.walk.speed))
                 walk = nil
                 Idle.touched()
             }
         }
     }
 
-    private func pick() -> (pictures: [UIImage], speed: Double, toRight: Bool, began: Date)? {
+    private func pick() -> (walk: Walk, clip: String?)? {
         let rare = Int.random(in: 1...66) == 66
         let game = dark ? "deltarune" : "undertale"
         for walker in Walker.all.filter({ $0.game == game && ($0.rare ?? false) == rare }).shuffled() {
             let pictures = (0..<walker.frames).compactMap { frame in Pictures.image("walk_\(walker.id)_\(frame)") }
-            if !pictures.isEmpty { return (pictures, walker.speed, Bool.random(), Date()) }
+            if !pictures.isEmpty { return (Walk(pictures: pictures, speed: walker.speed, toRight: Bool.random(), facesRight: walker.right ?? false), walker.clips?.randomElement()) }
         }
         return nil
     }

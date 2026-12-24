@@ -46,6 +46,7 @@ static bool saveIcon(DataWin* dw, Page* page, const char* name, uint32_t frame, 
     }
     if (left > right) return false;
     int32_t w = right - left + 1, h = bottom - top + 1, side = w > 16 ? w : 16; // thin things stay whole a little longer
+    if (strstr(name, "equipchar") != nullptr) side = h; // only a head anyway
     if (h > side) h = side;
     int32_t size = w > h ? w : h, x0 = (size - w) / 2, y0 = (size - h) / 2;
     if (strncmp(id, "walk_", 5) == 0 || strncmp(id, "talk_", 5) == 0) { // who walks or talks in the menus is whole, and in its place in the sprite so that no step jumps

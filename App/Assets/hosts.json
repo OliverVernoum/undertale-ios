@@ -23,5 +23,11 @@
     "lines": ["You have come such a long way! I am proud of every file.", "It is wise to keep a backup. I wrapped yours in a blanket.", "Take a rest if you need one. The save will wait for you."]},
   "settings": {"voice": "0 snd_txtal",
     "faces": ["0 spr_alphysface_4 0", "0 spr_alphysface_14 0", "0 spr_alphysface_0 0", "0 spr_alphysface_13 0"],
-    "lines": ["O-oh! You're looking at the options! Th-that's my favourite part!", "I tested every switch. Um. Most of them. The big ones.", "If it feels too fast, th-there's no shame in the assist box!", "The heart in the corner is j-just the cursor. I checked. Twice."]}
+    "lines": ["O-oh! You're looking at the options! Th-that's my favourite part!", "I tested every switch. Um. Most of them. The big ones.", "If it feels too fast, th-there's no shame in the assist box!", "The heart in the corner is j-just the cursor. I checked. Twice."]},
+  "wardrobe.deltarune": {"voice": "5 snd_flowery_voicenoise_1",
+    "faces": ["5 spr_face_flowery 21 22", "5 spr_face_flowery 0 3", "5 spr_face_flowery 12", "5 spr_face_flowery 17", "5 spr_face_flowery 26 27", "5 spr_face_flowery 2"],
+    "lines": ["JARONA! It means hello. And goodbye. And nice jacket.", "It's me! Who else has hair like this indoors?", "There's no mirror in here. That's fine. I have you to tell me.", "I tried on every colour at once. Somebody stopped me.", "If you're not sure what to wear, say JARONA. Works every time.", "I keep the good jackets at the back. Don't tell the king."],
+    "clips": ["5 snd_flowery_voiceclip_jarona1", "5 snd_flowery_voiceclip_itsmeflowery", "", "", "5 snd_flowery_voiceclip_heh_it_s_my_jarona", ""],
+    "react": ["JARONA!!", "Now that's great!", "Wow!", "Great style! I'd know!", "JARONA, as the tailors say!"],
+    "reactClips": ["5 snd_flowery_voiceclip_jarona2", "5 snd_flowery_voiceclip_thatsgreat", "5 snd_flowery_voiceclip_wow", "5 snd_flowery_voiceclip_great_style", "5 snd_flowery_voiceclip_jarona4"]}
 }

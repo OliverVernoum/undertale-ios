@@ -72,7 +72,7 @@ final class Lively extends View {
     int wait = 20_000;
     private List<Bitmap> walk;
     private double speed;
-    private boolean toRight;
+    private boolean toRight, facesRight;
 
     private void look() {
         postDelayed(this::look, 1000);
@@ -92,6 +92,9 @@ final class Lively extends View {
         }
         speed = next.optDouble("speed") * dp;
         toRight = random.nextBoolean();
+        facesRight = next.optBoolean("right");
+        org.json.JSONArray clips = next.optJSONArray("clips");
+        if (clips != null) main.music.speak(clips.optString(random.nextInt(clips.length())), 1);
         began = System.currentTimeMillis();
         invalidate();
     }
@@ -107,7 +110,7 @@ final class Lively extends View {
         }
         float x = toRight ? way : getWidth() - side - way, y = getHeight() - side;
         canvas.save();
-        if (toRight) canvas.scale(-1, 1, x + side / 2, 0);
+        if (toRight != facesRight) canvas.scale(-1, 1, x + side / 2, 0);
         canvas.drawBitmap(picture, null, new RectF(x, y, x + side, y + side), paint);
         canvas.restore();
         postInvalidateDelayed(33);

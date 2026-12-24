@@ -137,13 +137,15 @@ final class Page extends FrameLayout {
         return view;
     }
 
-    /** Letters that come one by one, with whoever says a line (one picture, or some that take turns) or null, and with the sound of a voice (hosts.json) or null. `tapped` gets what is there and gives the next, null = leave it. */
-    Page typed(java.util.function.Function<String, Bitmap[]> speaker, String text, String voice, java.util.function.UnaryOperator<String> tapped) {
+    /** Letters that come one by one, with whoever says a line (one picture, or some that take turns) or null, and with the sound of a voice (hosts.json) or null. `clips`: a whole sentence for a line, "" = none. `tapped` gets what is there and gives the next, null = leave it. */
+    Page typed(java.util.function.Function<String, Bitmap[]> speaker, java.util.function.UnaryOperator<String> clips, String text, String voice, java.util.function.UnaryOperator<String> tapped) {
         TextView[] view = new TextView[1];
         String[] now = { text };
         Pixels[] head = new Pixels[1];
         Runnable type = () -> {
             String line = now[0];
+            String clip = clips.apply(line);
+            if (!clip.isEmpty()) main.music.speak(clip, 1);
             Bitmap[] face = speaker == null ? new Bitmap[0] : speaker.apply(line);
             android.text.SpannableString letters = new android.text.SpannableString(line);
             android.text.style.ForegroundColorSpan none = new android.text.style.ForegroundColorSpan(0);
@@ -155,7 +157,7 @@ final class Page extends FrameLayout {
                     if (shown < line.length()) letters.setSpan(none, shown, line.length(), 0);
                     view[0].setText(letters);
                     if (face.length > 0 && shown % 3 == 0 || face.length > 0 && shown == line.length()) head[0].show(face[shown == line.length() ? 0 : shown / 3 % face.length]);
-                    if (voice != null && shown % 2 == 1 && Character.isLetter(line.charAt(shown - 1)) && view[0].isAttachedToWindow()) main.music.speak(voice, 0.6f);
+                    if (voice != null && clip.isEmpty() && shown % 2 == 1 && Character.isLetter(line.charAt(shown - 1)) && view[0].isAttachedToWindow()) main.music.speak(voice, 0.6f);
                     if (shown++ < line.length() && (shown == 1 || view[0].isAttachedToWindow())) view[0].postDelayed(this, 45);
                 }
             });

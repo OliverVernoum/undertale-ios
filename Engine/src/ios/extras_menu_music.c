@@ -124,7 +124,7 @@ static bool load(const char* dataWinPath, const char* const names[3]) {
     if (sounds != 0 && files != 0) u32At(file, sounds, &soundCount);
     for (uint32_t i = 0; i < soundCount && i < 100000; i++) {
         uint32_t entry, name, group, index; // SOND entry: name, flags, type, file, effects, volume, pitch, group, index in AUDO
-        char text[32];
+        char text[96];
         if (!u32At(file, sounds + 4 + 4 * (uint64_t) i, &entry) || !u32At(file, entry, &name) || !readAt(file, name, text, sizeof(text))) break;
         text[sizeof(text) - 1] = 0;
         for (int b = 0; b < 3; b++) {

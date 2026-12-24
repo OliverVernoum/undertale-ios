@@ -52,6 +52,7 @@ struct Cosmetic: Equatable {
         .init(.icon, "ralsei", "Ralsei", "1 spr_ralseid 0", "dr_ch1"),
         .init(.icon, "susie", "Susie", "1 spr_susied 0", "dr_ch1"),
         .init(.icon, "lancer", "Lancer", "1 spr_lancer_dt 0", "dr_dojo_mini"),
+        .init(.icon, "flowery", "Flowery", "5 spr_flowery_equipchar 0", "dr_garden"),
         .init(.icon, "queen", "Queen", "2 spr_face_queen 0", "dr_queen"),
         .init(.icon, "spamton", "Spamton", "2 spr_shop_spamton0 0", "dr_neo"),
 

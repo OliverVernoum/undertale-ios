@@ -85,5 +85,6 @@
   {"id": "dr_week", "game": "deltarune", "icon": "1 spr_lancer_lt_laugh 0", "title": "Full Hand", "text": "Win seven daily challenges.", "daily": 7},
   {"id": "ut_dog", "game": "undertale", "icon": "0 spr_sleepdog 0", "title": "Let It Lie", "text": "Wake the dog on the start screen.", "secret": true, "hidden": true},
   {"id": "ut_phone", "game": "undertale", "icon": "0 spr_toriel_d_phone 0", "title": "Wrong Number", "text": "Find three numbers that somebody picks up.", "secret": true, "hidden": true},
-  {"id": "ut_door", "game": "undertale", "icon": "0 spr_greydoor 0", "title": "Nobody Home", "text": "Open the grey door.", "secret": true, "hidden": true}
+  {"id": "ut_door", "game": "undertale", "icon": "0 spr_greydoor 0", "title": "Nobody Home", "text": "Open the grey door.", "secret": true, "hidden": true},
+  {"id": "dr_jarona", "game": "deltarune", "icon": "5 spr_flowery_equipchar 0", "title": "JARONA", "text": "Call the one who always says it.", "secret": true, "hidden": true}
 ]

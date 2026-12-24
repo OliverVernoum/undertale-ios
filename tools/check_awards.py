@@ -27,6 +27,7 @@ if path == root / 'App/Assets/awards.json':
     for award in re.findall(r'\.init\(\.\w+, "\w+", "[^"]*", "[^"]*", "(\w+)"\)', (root / 'App/Shell/Wardrobe.swift').read_text()): assert award in ids, award
     for name, host in json.loads((root / 'App/Assets/hosts.json').read_text()).items():
         assert len(host['faces']) == len(host['lines']) and all(re.fullmatch(r'[0-7] [A-Za-z0-9_]+( [0-9]+)+', f) for f in host['faces']), name
+        for lines, clips in (('lines', 'clips'), ('react', 'reactClips')): assert clips not in host or len(host[lines]) == len(host[clips]), name
         assert all(len(set(host[k])) > 1 for k in ('lines', 'react') if k in host), name
     sprite = r'[0-7] [A-Za-z0-9_]+'
     for host in json.loads((root / 'App/Assets/hosts.json').read_text()).values(): assert re.fullmatch(sprite, host['voice']), host

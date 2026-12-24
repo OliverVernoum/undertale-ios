@@ -6,5 +6,7 @@
   "0364": {"text": "* Barking.\n* Then the sound of a dog taking notes.\n* It would like you to call 6369.", "sounds": ["0 snd_pombark"], "songs": ["mus_dogroom.ogg"]},
   "6369": {"text": "* A cat picks up.\n* She is furious.\n* She will not say about what.", "sounds": ["0 snd_catsalad"], "songs": ["mus_dummybattle.ogg"]},
   "4263": {"text": "* The game answers.\n* It asks you to stop calling and start playing.", "sounds": ["0 snd_save"], "songs": ["mus_menu0.ogg"]},
-  "3333": {"text": "* Three threes, and one more for luck.\n* A deck of cards giggles and hangs up.", "sounds": ["1 snd_joker_laugh0", "0 snd_hurtlaugh"], "songs": ["mus/joker.ogg"]}
+  "3333": {"text": "* Three threes, and one more for luck.\n* A deck of cards giggles and hangs up.", "sounds": ["1 snd_joker_laugh0", "0 snd_hurtlaugh"], "songs": ["mus/joker.ogg"]},
+  "5276": {"text": "* \"JARONA!\"\n* He hangs up at once.\n* You feel thoroughly greeted.", "sounds": ["5 snd_flowery_voiceclip_jarona3", "0 snd_phone"], "songs": ["mus/flowery.ogg", "mus/flower_cafe.ogg"]},
+  "3569": {"text": "* \"It's me!\" says somebody, much too close to the phone.\n* He would like you to spell JARO next time.", "sounds": ["5 snd_flowery_voiceclip_itsmeflowery", "0 snd_phone"], "songs": ["mus/flower_cafe.ogg"]}
 }

@@ -816,22 +816,26 @@ struct Typewriter: View {
     let line: String
     /// The sound of the letters, as in hosts.json.
     var voice: String?
+    /// A whole sentence of theirs, in place of the letters' sound.
+    var clip: String?
     /// Whoever speaks: the pictures take turns while there are letters coming.
     var face: [UIImage] = []
 
-    var body: some View { Typing(line: line, voice: voice, face: face).id(line) } // another line starts anew
+    var body: some View { Typing(line: line, voice: voice, clip: clip, face: face).id(line) } // another line starts anew
 }
 
 private struct Typing: View {
     let line: String
     let voice: String?
+    let clip: String?
     let face: [UIImage]
     @State private var shown = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var scale
 
     // Explicit: the memberwise initializer would be private because of the properties above.
-    init(line: String, voice: String?, face: [UIImage]) {
+    init(line: String, voice: String?, clip: String?, face: [UIImage]) {
+        self.clip = clip
         self.line = line
         self.face = face
         self.voice = voice
@@ -857,12 +861,13 @@ private struct Typing: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(line)
             .task {
+                if let clip { MenuMusic.shared.speak(clip, loud: true) }
                 if reduceMotion { shown = line.count }
                 while shown < line.count {
                     try? await Task.sleep(nanoseconds: 45_000_000)
                     if Task.isCancelled { return }
                     shown += 1
-                    if let voice, shown % 2 == 1, line.dropFirst(shown - 1).first?.isLetter == true { MenuMusic.shared.speak(voice) }
+                    if let voice, clip == nil, shown % 2 == 1, line.dropFirst(shown - 1).first?.isLetter == true { MenuMusic.shared.speak(voice) }
                 }
             }
     }
@@ -877,6 +882,16 @@ struct Host: View {
         let lines: [String]
         /// After a choice on the page.
         var react: [String]?
+        /// One for each of `lines` and `react`: "chapter sound", or "" for none.
+        var clips: [String]?
+        var reactClips: [String]?
+
+        func clip(for line: String) -> String? {
+            for (lines, clips) in [(self.lines, clips), (react ?? [], reactClips)] {
+                if let clips, let at = lines.firstIndex(of: line), at < clips.count, !clips[at].isEmpty { return clips[at] }
+            }
+            return nil
+        }
     }
 
     private static let all: [String: Guest] = Bundle.main.url(forResource: "hosts", withExtension: "json")
@@ -906,7 +921,7 @@ struct Host: View {
         if let guest, case let face = self.face(guest), !face.isEmpty {
             MenuItem(activate: { next(guest.lines) }) { _ in
                 PixelBox {
-                    Typewriter(line: line, voice: guest.voice, face: face)
+                    Typewriter(line: line, voice: guest.voice, clip: guest.clip(for: line), face: face)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { next(guest.lines) }

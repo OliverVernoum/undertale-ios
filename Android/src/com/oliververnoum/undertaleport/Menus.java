@@ -45,7 +45,7 @@ final class Menus {
         if (!dr) page.button("Mods and extras", "icon_extras", null, () -> main.open(this::extras));
         page.button("Settings", "icon_settings", null, () -> main.open(this::settings));
         page.button("Saves", "icon_saves", null, () -> main.open(this::saves));
-        page.box(null).typed(null, store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines, dr), null, line -> {
+        page.box(null).typed(null, line -> "", store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines, dr), null, line -> {
             if (line.equals(Surprises.RING)) {
                 number = "";
                 heard = "* (A dialling tone.)";
@@ -71,6 +71,10 @@ final class Menus {
             int at = 0;
             for (int i = 0; i < lines.length(); i++) if (lines.optString(i).equals(line)) at = i;
             return main.pictures.face(faces.optString(at));
+        }, line -> {
+            for (String[] kind : new String[][] { { "lines", "clips" }, { "react", "reactClips" } }) if (host.has(kind[1]))
+                for (int i = 0; i < host.optJSONArray(kind[0]).length(); i++) if (host.optJSONArray(kind[0]).optString(i).equals(line)) return host.optJSONArray(kind[1]).optString(i);
+            return "";
         }, first.optString(random.nextInt(first.length())), host.optString("voice"), line -> {
             String next;
             do next = lines.optString(random.nextInt(lines.length())); while (next.equals(line));
@@ -84,7 +88,7 @@ final class Menus {
         Page page = page("PHONE", "cave").box(null);
         page.text((number + "----").substring(0, 4), Art.YELLOW);
         for (String row : new String[] { "1 2 3", "4 5 6", "7 8 9", "C 0 Call" }) page.keys(row.split(" "), key -> {
-            boolean three = false;
+            boolean three = false, jarona = key.equals("Call") && number.equals("5276");
             if (key.equals("C")) number = "";
             else if (!key.equals("Call")) { if (number.length() < 4) number += key; }
             else if (number.length() < 4) heard = "* (It wants four digits.)";
@@ -98,6 +102,7 @@ final class Menus {
             }
             main.refresh();
             if (three) main.found("ut_phone");
+            if (jarona) main.found("dr_jarona");
         });
         return page.box(null).text(heard, Art.WHITE).end("Hang up");
     }
@@ -304,7 +309,7 @@ final class Menus {
             JSONObject item = store.wardrobe.optJSONObject(i);
             if (item.isNull("award") || store.earned(item.optString("award")) != 0) have++;
         }
-        Page page = host(page("WARDROBE", "marsh"), "wardrobe", chose).box(null).text(have + " of " + store.wardrobe.length(), Art.YELLOW);
+        Page page = host(page("WARDROBE", "marsh"), main.deltarune && main.pictures.get("talk_spr_face_flowery_0") != null ? "wardrobe.deltarune" : "wardrobe", chose).box(null).text(have + " of " + store.wardrobe.length(), Art.YELLOW);
         chose = false;
         page.note("Achievements unlock more. The soul's colour shows in the menus and in the Battle Dojo. In a fight, souls that change the rules keep their own colours.");
         for (String[] kind : kinds) {

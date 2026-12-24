@@ -11,5 +11,7 @@
   {"game": "deltarune", "id": "susie", "sprite": "1 spr_susiel_dark", "frames": 4, "speed": 60},
   {"game": "deltarune", "id": "ralsei", "sprite": "1 spr_ralseil", "frames": 4, "speed": 45},
   {"game": "deltarune", "id": "star", "sprite": "1 spr_starwalker_walk", "frames": 4, "speed": 35},
-  {"game": "undertale", "id": "man", "sprite": "0 spr_mysteryman", "frames": 1, "speed": 15, "rare": true}
+  {"game": "undertale", "id": "man", "sprite": "0 spr_mysteryman", "frames": 1, "speed": 15, "rare": true},
+  {"game": "deltarune", "id": "flowery", "sprite": "5 spr_flowery_walk_left", "frames": 4, "speed": 50, "clips": ["5 snd_flowery_voiceclip_jarona1", "5 snd_flowery_voiceclip_jarona2", "5 snd_flowery_voiceclip_jarona3", "5 snd_flowery_voiceclip_jarona4"]},
+  {"game": "deltarune", "id": "skater", "sprite": "5 spr_flowery_skateboard", "frames": 2, "speed": 130, "right": true, "clips": ["5 snd_flowery_voiceclip_hereicomesanfrandisco_strong", "5 snd_flowery_voiceclip_jarona3"]}
 ]
