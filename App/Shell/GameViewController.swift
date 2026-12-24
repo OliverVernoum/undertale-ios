@@ -185,22 +185,10 @@ final class GameViewController: UIViewController {
         // Room for the default touch controls: beside the picture in landscape, below it in portrait.
         settings = ControlsSettings.load()
         let isPad = traitCollection.userInterfaceIdiom == .pad
-        var sideInset = size + 4
-        var bottomReserve: CGFloat = 0
-        if !controls.isHidden {
-            let scale = max(1, CGFloat(settings.size))
-            sideInset = (isPad ? 162 : 120) * scale
-            bottomReserve = (isPad ? 200 : 150) * scale + 90
-        }
         // `portrait` is the window's, not that of the area left above the keyboard.
-        let border = !portrait && game.hasUndertaleFeatures && Extras.hasBorder
-        let isHandheld = portrait && !controls.isHidden && settings.portraitLook >= 0
-        let displayScale = max(1, traitCollection.displayScale)
-        let integer = UserDefaults.standard.bool(forKey: AppSettings.integerScale)
-        gameView.frame = isHandheld
-            ? Self.handheldPicture(safe: safe, scale: displayScale, integer: integer, isPad: isPad, size: CGFloat(settings.size))
-            : Self.pictureRect(safe: safe, scale: displayScale, integer: integer, portrait: portrait,
-                               sideInset: sideInset, bottomReserve: bottomReserve, border: border)
+        let place = Self.place(in: safe, portrait: portrait, isPad: isPad, scale: max(1, traitCollection.displayScale), controls: !controls.isHidden, settings: settings, game: game)
+        let border = place.border, isHandheld = place.handheld
+        gameView.frame = place.picture
         let look = !game.hasUndertaleFeatures ? lookArea
             : settings.portraitLook > 0 ? settings.portraitLook : area
         handheld.isHidden = !isHandheld
@@ -367,6 +355,36 @@ final class GameViewController: UIViewController {
     /// Where the game sits inside a border picture: 1280x960 centred in 1920x1080, as on PS4.
     static func gameRect(inBorder picture: CGRect) -> CGRect {
         picture.insetBy(dx: picture.width / 6, dy: picture.height / 18)
+    }
+
+    /// The picture, whether it has a border and whether the handheld look is around it.
+    static func place(in safe: CGRect, portrait: Bool, isPad: Bool, scale: CGFloat, controls: Bool, settings: ControlsSettings, game: Game) -> (picture: CGRect, border: Bool, handheld: Bool) {
+        var sideInset = buttonSize + 4
+        var bottomReserve: CGFloat = 0
+        if controls {
+            let larger = max(1, CGFloat(settings.size))
+            sideInset = (isPad ? 162 : 120) * larger
+            bottomReserve = (isPad ? 200 : 150) * larger + 90
+        }
+        let border = !portrait && game.hasUndertaleFeatures && Extras.hasBorder
+        let handheld = portrait && controls && settings.portraitLook >= 0
+        let integer = UserDefaults.standard.bool(forKey: AppSettings.integerScale)
+        let picture = handheld
+            ? handheldPicture(safe: safe, scale: scale, integer: integer, isPad: isPad, size: CGFloat(settings.size))
+            : pictureRect(safe: safe, scale: scale, integer: integer, portrait: portrait,
+                          sideInset: sideInset, bottomReserve: bottomReserve, border: border)
+        return (picture, border, handheld)
+    }
+
+    /// Where DELTARUNE's heart is on its first screen, beside "Yes", before the game runs: 18 of 640x480 pixels wide.
+    static func firstHeart() -> CGRect? {
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first else { return nil }
+        let safe = window.bounds.inset(by: window.safeAreaInsets), settings = ControlsSettings.load()
+        let picture = place(in: safe, portrait: safe.height > safe.width, isPad: window.traitCollection.userInterfaceIdiom == .pad,
+                            scale: max(1, window.traitCollection.displayScale), controls: !(settings.hideWithController && ControllerManager.shared.isConnected),
+                            settings: settings, game: .deltarune).picture
+        let unit = picture.width / 640
+        return CGRect(x: picture.minX + 269 * unit, y: picture.minY + 268 * unit, width: 18 * unit, height: 18 * unit)
     }
 
     static func pictureRectSelfCheck() -> Bool {

@@ -44,7 +44,7 @@ final class Pictures {
             want(wanted, "walk_" + main.store.walkers.optJSONObject(i).optString("id") + "_" + frame, main.store.walkers.optJSONObject(i).optString("sprite") + " " + frame);
         for (Iterator<String> hosts = main.store.hosts.keys(); hosts.hasNext();) {
             JSONObject host = main.store.hosts.optJSONObject(hosts.next());
-            for (String kind : new String[] { "faces", "reactFaces" }) for (int i = 0; host.has(kind) && i < host.optJSONArray(kind).length(); i++) {
+            for (String kind : new String[] { "faces", "reactFaces", "stand", "scenery" }) for (int i = 0; host.has(kind) && i < host.optJSONArray(kind).length(); i++) {
                 String[] parts = host.optJSONArray(kind).optString(i).split(" ");
                 for (int k = 2; k < parts.length; k++) want(wanted, talk(parts, k), parts[0] + " " + parts[1] + " " + parts[k]);
             }

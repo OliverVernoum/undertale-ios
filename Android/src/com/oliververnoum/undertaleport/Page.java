@@ -223,6 +223,20 @@ final class Page extends FrameLayout {
         return this;
     }
 
+    /** Something of its own, as wide as the page. */
+    void add(View view) { column.addView(view, new LinearLayout.LayoutParams(-1, -2)); }
+
+    /** Makes a view one of the places of the heart. */
+    void stop(View view, String spoken, Runnable action) {
+        view.setFocusable(true);
+        view.setContentDescription(spoken);
+        if (android.os.Build.VERSION.SDK_INT >= 26) view.setDefaultFocusHighlightEnabled(false);
+        view.setOnFocusChangeListener((v, focused) -> { if (focused) { main.music.blip(0); point(v); } });
+        view.setOnClickListener(v -> { point(v); main.music.blip(1); action.run(); });
+        stops.add(view);
+        if (first == null) { first = view; heartAt = view; }
+    }
+
     /** Several buttons beside each other. */
     Page keys(String[] names, java.util.function.Consumer<String> pressed) {
         LinearLayout line = new LinearLayout(main);
@@ -392,7 +406,7 @@ final class Page extends FrameLayout {
 
     @Override protected void dispatchDraw(Canvas canvas) {
         if (scene != null) drawScene(canvas);
-        String season = scene == null || Lively.calm(main) ? null : main.season != null ? main.season : scene.equals("garden") ? "petals" : Surprises.season(Surprises.today(), main.deltarune);
+        String season = scene == null || Lively.calm(main) ? null : main.season != null ? main.season : scene.equals("garden") ? "blossom" : Surprises.season(Surprises.today(), main.deltarune);
         if (season != null) Lively.weather(canvas, season, getWidth(), getHeight(), dp);
         super.dispatchDraw(canvas);
         boolean rainbow = main.store.soul() == -1;
@@ -403,6 +417,7 @@ final class Page extends FrameLayout {
             Bitmap heart = main.art.heart(rainbow ? Art.rainbow() : main.store.soul(), System.currentTimeMillis() < main.brokenUntil);
             float d = Math.max(1, Math.round(16 * dp / heart.getWidth())) * heart.getWidth();
             float x = at[0] - own[0] - px(heartAt instanceof SeekBar ? 0 : 22), y = at[1] - own[1] + (heartAt.getHeight() - d) / 2f;
+            if ("above".equals(heartAt.getTag())) { x = at[0] - own[0] + (heartAt.getWidth() - d) / 2f; y = at[1] - own[1] - d; }
             paint.setFilterBitmap(false);
             canvas.drawBitmap(heart, null, new RectF(x, y, x + d, y + d), paint);
         }

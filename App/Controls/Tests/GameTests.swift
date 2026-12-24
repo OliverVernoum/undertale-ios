@@ -276,7 +276,7 @@ final class GameTests: XCTestCase {
         // The same numbers as in Android/tests/ChallengeTest.java
         let one = try XCTUnwrap(Challenge.of(day: 20811, game: .undertale, bosses: 27)), two = try XCTUnwrap(Challenge.of(day: 20811, game: .deltarune, bosses: 30))
         XCTAssertEqual([one.boss, one.level, two.boss], [10, 19, 1])
-        XCTAssertEqual([one.text, two.text], ["Three hits end it", "Half again as fast"])
+        XCTAssertEqual([one.text, two.text], ["Three hits end it", "1.5x speed"])
         XCTAssertNil(Challenge.of(day: 1, game: .undertale, bosses: 0))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Pacific/Auckland"))

@@ -339,7 +339,15 @@ public final class MainActivity extends Activity {
     // ===[ Playing ]===
 
     /** From a button of the menus, with the heart falling into its place first. */
-    void begin(Game.Run run) { lively.battle(run.deltarune, page == null ? null : page.heart(), () -> play(run)); }
+    void begin(Game.Run run) {
+        android.graphics.RectF there = null;
+        if (run.deltarune && run.battles == null) { // beside "Yes" on the game's first screen, 18 of 640x480 pixels wide
+            pad.layoutGame();
+            float unit = pad.game.width() / 640;
+            there = new android.graphics.RectF(pad.game.left + 269 * unit, pad.game.top + 268 * unit, pad.game.left + 287 * unit, pad.game.top + 286 * unit);
+        }
+        lively.battle(run.deltarune, page == null ? null : page.heart(), there, () -> play(run));
+    }
 
     void play(Game.Run run) {
         stack.clear();

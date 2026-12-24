@@ -10,7 +10,7 @@ final class Challenge {
 
     private Challenge(int day, int boss, int level, int rule) { this.day = day; this.boss = boss; this.level = level; this.rule = rule; }
 
-    String text() { return new String[] { "Three hits end it", "No items", "Half again as fast" }[rule]; }
+    String text() { return new String[] { "Three hits end it", "No items", "1.5x speed" }[rule]; }
 
     private static int mix(int x) {
         x = (x >>> 16 ^ x) * 0x45d9f3b;

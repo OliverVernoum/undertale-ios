@@ -166,7 +166,7 @@ enum Surprises {
         return lines[luck % lines.count]
     }
 
-    enum Season: String { case snow, petals, bats, confetti }
+    enum Season: String { case snow, petals, blossom, bats, confetti }
 
     /// What moves behind the menus. `dark`: in DELTARUNE's, whose birthday is Halloween.
     static func season(on date: Date, dark: Bool, in calendar: Calendar = .current) -> Season? {

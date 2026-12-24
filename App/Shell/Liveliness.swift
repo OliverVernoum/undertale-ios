@@ -8,6 +8,8 @@ import UIKit.UIGestureRecognizerSubclass
 /// The heart blinks where it was, then falls into its place, as the games start a battle.
 struct BattleStart: View {
     let dark: Bool
+    /// Where the heart of the game will be, or nil for a place near the lower edge. Asked for again when the screen turns.
+    let target: () -> CGRect?
     let done: () -> Void
     @State private var began = Date()
     #if DEBUG
@@ -15,8 +17,9 @@ struct BattleStart: View {
     static let stands = UserDefaults.standard.bool(forKey: "battlestart")
     #endif
 
-    init(dark: Bool, done: @escaping () -> Void) {
+    init(dark: Bool, target: @escaping () -> CGRect?, done: @escaping () -> Void) {
         self.dark = dark
+        self.target = target
         self.done = done
     }
 
@@ -30,9 +33,12 @@ struct BattleStart: View {
                 #endif
                 let fall = min(1, max(0, (time - 0.5) / 0.4))
                 let frame = area.frame(in: .global), from = MenuFocus.heart ?? CGPoint(x: frame.midX, y: frame.midY)
+                let there = target(), size = there.map { $0.width / 16 } ?? 1
+                let to = there.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: frame.midX, y: frame.minY + frame.height * 0.8)
                 Heart()
+                    .scaleEffect(1 + (size - 1) * fall)
                     .opacity(time >= 0.5 || Int(max(0, time) * 10) % 2 == 0 ? 1 : 0)
-                    .position(x: between(from.x - frame.minX, area.size.width / 2, fall), y: between(from.y - frame.minY, area.size.height * 0.8, fall))
+                    .position(x: between(from.x, to.x, fall) - frame.minX, y: between(from.y, to.y, fall) - frame.minY)
             }
         }
         .background(Color.black)
@@ -176,7 +182,7 @@ struct Weather: View {
     }
 
     private static let colours: [Surprises.Season: [Int]] = [
-        .snow: [0xFFFFFF], .petals: [0xFFD640, 0xFFEE90], .bats: [0xA070E0],
+        .snow: [0xFFFFFF], .petals: [0xFFD640, 0xFFEE90], .blossom: [0xFF7898, 0xFFB4C8], .bats: [0xA070E0],
         // The seven kinds of soul
         .confetti: [0xF01838, 0xFF8C1E, 0xFFE040, 0x30D050, 0x40D8F0, 0x3C6CFF, 0xD050E0],
     ]

@@ -32,15 +32,17 @@ final class Lively extends View {
     private Runnable start;
     private long began;
     private PointF from;
+    private RectF target; // of the heart, null = near the lower edge
 
     boolean isStarting() { return start != null; }
 
-    void battle(boolean dark, PointF heart, Runnable then) {
+    void battle(boolean dark, PointF heart, RectF target, Runnable then) {
         if (start != null) return;
         if (calm(main)) { then.run(); return; }
         walk = null;
         start = then;
         from = heart;
+        this.target = target;
         began = System.currentTimeMillis();
         main.music.hush();
         for (int i = 0; i < 3; i++) postDelayed(() -> main.music.speak(dark ? "1 snd_noise" : "0 snd_noise", 1), i * 167);
@@ -60,7 +62,9 @@ final class Lively extends View {
             Bitmap heart = main.art.heart(main.store.soul() == -1 ? Art.rainbow() : main.store.soul(), false);
             float side = Math.max(1, Math.round(16 * dp / heart.getWidth())) * heart.getWidth();
             float x0 = from == null ? getWidth() / 2f : from.x, y0 = from == null ? getHeight() / 2f : from.y;
-            float x = x0 * (1 - fall) + getWidth() / 2f * fall - side / 2, y = y0 * (1 - fall) + getHeight() * 0.8f * fall - side / 2;
+            if (target != null) side += (target.width() - side) * fall;
+            float x1 = target == null ? getWidth() / 2f : target.centerX(), y1 = target == null ? getHeight() * 0.8f : target.centerY();
+            float x = x0 * (1 - fall) + x1 * fall - side / 2, y = y0 * (1 - fall) + y1 * fall - side / 2;
             canvas.drawBitmap(heart, null, new RectF(x, y, x + side, y + side), paint);
         }
         postInvalidateOnAnimation();
@@ -125,6 +129,7 @@ final class Lively extends View {
         switch (season) {
             case "snow": return new int[] { 0xFFFFFF };
             case "petals": return new int[] { 0xFFD640, 0xFFEE90 };
+            case "blossom": return new int[] { 0xFF7898, 0xFFB4C8 };
             case "bats": return new int[] { 0xA070E0 };
             default: return new int[] { 0xF01838, 0xFF8C1E, 0xFFE040, 0x30D050, 0x40D8F0, 0x3C6CFF, 0xD050E0 }; // the seven kinds of soul
         }

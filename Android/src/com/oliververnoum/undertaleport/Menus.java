@@ -44,7 +44,7 @@ final class Menus {
         page.button("Wardrobe", "icon_wardrobe", null, () -> main.open(this::wardrobe));
         if (!dr) page.button("Mods and extras", "icon_extras", null, () -> main.open(this::extras));
         if (dr && main.pictures.face(store.hosts.optJSONObject("garden.aqua").optJSONArray("faces").optString(0)).length > 0) page.button("Garden", "icon_flower", null, () -> {
-            flower = FLOWERS[new Random().nextInt(FLOWERS.length)];
+            flower = Garden.FLOWERS[new Random().nextInt(Garden.FLOWERS.length)];
             main.open(this::garden);
         });
         page.button("Settings", "icon_settings", null, () -> main.open(this::settings));
@@ -88,25 +88,21 @@ final class Menus {
         });
     }
 
-    private static final String[] FLOWERS = { "aqua", "seth", "blue", "yellow", "orange", "green", "pink", "flowery" };
-    private String flower = FLOWERS[0];
+    private String flower = Garden.FLOWERS[0];
 
     /** The flowers of DELTARUNE's chapter 5, as GardenView.swift: somebody to visit, each with their own song. */
     Page garden() {
         JSONObject met = store.json("garden.met");
-        boolean all = met.length() == FLOWERS.length;
+        boolean all = met.length() == Garden.FLOWERS.length;
         try {
             met.put(flower, true);
             store.set("garden.met", met.toString());
             main.music.call(new JSONObject().put("sounds", new org.json.JSONArray()).put("songs", new org.json.JSONArray().put(store.hosts.optJSONObject("garden." + flower).optString("song"))));
         } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
-        Page page = host(page("GARDEN", "garden"), "garden." + flower, false).box(null);
-        for (String name : FLOWERS) {
-            android.graphics.Bitmap[] face = main.pictures.face(store.hosts.optJSONObject("garden." + name).optJSONArray("faces").optString(0));
-            page.line(face.length > 0 ? face[0] : null, "icon_flower", name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1), null, met.has(name) ? "*" : null, name.equals(flower), () -> { flower = name; main.refresh(); });
-        }
-        page.note(met.length() + " of " + FLOWERS.length + " visited");
-        if (!all && met.length() == FLOWERS.length) page.post(() -> main.found("dr_bouquet"));
+        Page page = page("GARDEN", "garden");
+        page.add(new Garden(main, page, flower, met, name -> { flower = name; main.refresh(); }));
+        host(page, "garden." + flower, false).note(met.length() + " of " + Garden.FLOWERS.length + " visited");
+        if (!all && met.length() == Garden.FLOWERS.length) page.post(() -> main.found("dr_bouquet"));
         return page.end("Back");
     }
 
@@ -268,7 +264,7 @@ final class Menus {
             .pick("Practice", "dojo.practice", 0, new int[] { 0, 1, 2 }, new String[] { "Off", "No damage", "Endless HP" })
             .toggle("Slow motion", null, "dojo.slow", false, null).note("Practice and slow motion are not recorded.");
         page.box("Harder rules").pick("Hits until it is over", "dojo.hits", 0, new int[] { 0, 3, 1 }, new String[] { "As many as you can take", "Three", "One" })
-            .toggle("No items", null, "dojo.noItems", false, null).toggle("Half again as fast", null, "dojo.fast", false, null);
+            .toggle("No items", null, "dojo.noItems", false, null).toggle("1.5x speed", null, "dojo.fast", false, null);
         page.box("Rushes");
         for (Map.Entry<String, int[]> rush : rushes.entrySet()) {
             boolean lucky = rush.getKey().equals("Lucky five");

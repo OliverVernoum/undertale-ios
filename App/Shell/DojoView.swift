@@ -146,7 +146,7 @@ struct DojoView: View {
         PixelBox(header: "Harder rules") {
             PixelPicker(title: "Hits until it is over", selection: $hits, options: [(value: 0, name: "As many as you can take"), (value: 3, name: "Three"), (value: 1, name: "One")])
             PixelToggle(title: "No items", isOn: $noItems)
-            PixelToggle(title: "Half again as fast", isOn: $fast)
+            PixelToggle(title: "1.5x speed", isOn: $fast)
         }
     }
 

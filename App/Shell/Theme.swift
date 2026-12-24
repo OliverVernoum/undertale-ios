@@ -345,12 +345,15 @@ struct MenuItem<Content: View>: View {
     @EnvironmentObject private var focus: MenuFocus
     @Environment(\.isEnabled) private var enabled
     @State private var id = UUID()
+    private let above: Bool
     private let activate: () -> Void
     private let adjust: ((Int) -> Void)?
     private let content: (Bool) -> Content
 
-    init(activate: @escaping () -> Void, adjust: ((Int) -> Void)? = nil,
+    /// `above`: the heart is over it instead of beside it.
+    init(above: Bool = false, activate: @escaping () -> Void, adjust: ((Int) -> Void)? = nil,
          @ViewBuilder content: @escaping (Bool) -> Content) {
+        self.above = above
         self.activate = activate
         self.adjust = adjust
         self.content = content
@@ -359,7 +362,8 @@ struct MenuItem<Content: View>: View {
     var body: some View {
         let chosen = focus.current == id
         register()
-        return HStack(spacing: 8) {
+        let layout = above ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Heart().opacity(chosen ? 1 : 0)
             content(chosen)
         }
@@ -453,7 +457,7 @@ private struct SceneBackground: View {
             } else if chosen != "black" {
                 picture(MenuScene(rawValue: chosen) ?? page)
             }
-            if !reduceMotion, !calm, let season = page == .garden ? .petals : Weather.today { Weather(season: season) }
+            if !reduceMotion, !calm, let season = page == .garden ? .blossom : Weather.today { Weather(season: season) }
         }
     }
 
@@ -891,6 +895,9 @@ struct Host: View {
         var reactFaces: [String]?
         /// While they are the one that is visited in the garden.
         var song: String?
+        /// How they stand in the garden, and what is behind them all.
+        var stand: [String]?
+        var scenery: [String]?
 
         func clip(for line: String) -> String? {
             for (lines, clips) in [(self.lines, clips), (react ?? [], reactClips)] {
@@ -904,7 +911,7 @@ struct Host: View {
         .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: Guest].self, from: $0) } ?? [:]
 
     /// The pictures they need, for Pictures.
-    static var faces: [(name: String, sprite: String)] { Set(all.values.flatMap { $0.faces + ($0.reactFaces ?? []) }).sorted().flatMap(frames) }
+    static var faces: [(name: String, sprite: String)] { Set(all.values.flatMap { $0.faces + ($0.reactFaces ?? []) + ($0.stand ?? []) + ($0.scenery ?? []) }).sorted().flatMap(frames) }
 
     static func frames(_ face: String) -> [(name: String, sprite: String)] {
         let parts = face.split(separator: " ")

@@ -188,7 +188,7 @@ struct RootView: View {
         }
         .overlay {
             if let next = model.starting {
-                BattleStart(dark: model.game == .deltarune) {
+                BattleStart(dark: model.game == .deltarune, target: { next == .playing && model.game == .deltarune ? GameViewController.firstHeart() : nil }) {
                     model.screen = next
                     model.starting = nil
                 }
@@ -201,7 +201,7 @@ struct RootView: View {
             updateMusic(model.screen)
             Idle.watch()
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "battlestart") { model.begin(.home) }
+            if UserDefaults.standard.bool(forKey: "battlestart") { model.begin(model.game == .deltarune ? .playing : .home) }
             #endif
             library.keepBuiltIn()
             looks.makeIfNeeded()

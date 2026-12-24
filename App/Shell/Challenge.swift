@@ -22,7 +22,7 @@ struct Challenge: Equatable {
     let rules: DojoRules
 
     var text: String {
-        rules.hits > 0 ? "Three hits end it" : rules.noItems ? "No items" : "Half again as fast"
+        rules.hits > 0 ? "Three hits end it" : rules.noItems ? "No items" : "1.5x speed"
     }
 
     /// Days since 1970 by the player's own calendar.

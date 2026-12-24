@@ -43,7 +43,7 @@ adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez hos
 # The start of a battle, who walks by, and the seasons
 adb shell settings put global animator_duration_scale 1 # the emulator is without, and then nothing moves
 adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez save true; sleep 4; shot save-box
-adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez garden true; sleep 5; shot garden; for n in $(seq 1 9); do key DPAD_DOWN DPAD_CENTER; done; shot garden-all; key BACK; key BACK; sleep 1; shot garden-home
+adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez garden true; sleep 5; shot garden; key DPAD_DOWN; for r in 1 2; do for n in 1 2 3 4; do key DPAD_CENTER DPAD_RIGHT; done; key DPAD_DOWN DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT; done; shot garden-all; key BACK; key BACK; sleep 1; shot garden-home
 for season in petals bats confetti; do adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --es season $season; sleep 4; shot season-$season; done
 key DPAD_DOWN DPAD_UP DPAD_CENTER; sleep 7; shot walker
 open 1 & sleep 6; for n in $(seq 10 27); do adb exec-out screencap -p > out/battle$n.png; done; wait
