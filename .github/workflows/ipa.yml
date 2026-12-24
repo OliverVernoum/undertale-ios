@@ -36,7 +36,7 @@ jobs:
           mkdir out && cp Undertale.ipa build.log out/ && python3 tools/make_source.py Undertale.ipa out/source.json && cd out
           git init -q -b ipa && git add -A
           git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Build of $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ${{ github.ref_name == 'main' && 'ipa' || 'ipa-test' }}
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ipa:${{ github.ref_name == 'main' && 'ipa' || 'ipa-test' }}
   screens:
     runs-on: macos-15-intel # the others are often all taken
     timeout-minutes: 80
