@@ -171,36 +171,48 @@ struct Weather: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1 / 15)) { context in
-            Canvas { canvas, size in
-                let time = context.date.timeIntervalSinceReferenceDate
-                let colours = (Self.colours[season] ?? []).map { rgb in
-                    GraphicsContext.Shading.color(Color(red: Double(rgb >> 16) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255).opacity(0.75))
-                }
-                // On a grid, as pixel art moves
-                func square(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ i: Int) {
-                    canvas.fill(Path(CGRect(x: (x / 3).rounded() * 3, y: (y / 3).rounded() * 3, width: w, height: h)), with: colours[i % colours.count])
-                }
-                if season == .bats {
-                    for i in 0..<8 {
-                        let way: Double = time * Double(30 + i * 11 % 25) + Double(i * 131), height: Double = 0.08 + Double(i * 37 % 80) / 100
-                        let x: Double = way.truncatingRemainder(dividingBy: Double(size.width) + 60) - 30
-                        let y: Double = Double(size.height) * height + sin(time * 1.5 + Double(i)) * 18
-                        for (row, line) in Self.bat[Int(time * 5 + Double(i)) % 2].enumerated() {
-                            for (column, mark) in line.enumerated() where mark == "#" { square(x + Double(column * 3), y + Double(row * 3), 3, 3, i) }
-                        }
-                    }
-                    return
-                }
-                for i in 0..<45 {
-                    let way: Double = time * Double(18 + i * 7 % 23) + Double(i * 97), column: Double = Double(i * 61 % 100) / 100
-                    let y: Double = way.truncatingRemainder(dividingBy: Double(size.height) + 12) - 12
-                    let x: Double = column * Double(size.width) + sin(time * 0.6 + Double(i)) * 12
-                    let turned = season != .snow && Int(time * 3 + Double(i)) % 2 == 0, side = Double(i % 3 == 0 ? 6 : 3)
-                    square(x, y, season == .snow ? side : turned ? 6 : 3, season == .snow ? side : turned ? 3 : 6, i)
-                }
-            }
+            Canvas { canvas, size in draw(in: canvas, size, at: context.date.timeIntervalSinceReferenceDate) }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func draw(in canvas: GraphicsContext, _ size: CGSize, at time: Double) {
+        let colours: [Color] = (Self.colours[season] ?? []).map { rgb in
+            let red = Double(rgb >> 16) / 255, green = Double(rgb >> 8 & 255) / 255, blue = Double(rgb & 255) / 255
+            return Color(red: red, green: green, blue: blue).opacity(0.75)
+        }
+        // On a grid, as pixel art moves
+        func square(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ i: Int) {
+            let place = CGRect(x: (x / 3).rounded() * 3, y: (y / 3).rounded() * 3, width: w, height: h)
+            canvas.fill(Path(place), with: .color(colours[i % colours.count]))
+        }
+        let width = Double(size.width), height = Double(size.height)
+        if season == .bats {
+            for i in 0..<8 {
+                let speed = Double(30 + i * 11 % 25), level = 0.08 + Double(i * 37 % 80) / 100
+                let way = time * speed + Double(i * 131)
+                let x = way.truncatingRemainder(dividingBy: width + 60) - 30
+                let y = height * level + sin(time * 1.5 + Double(i)) * 18
+                let wings = Self.bat[Int(time * 5 + Double(i)) % 2]
+                for (row, line) in wings.enumerated() {
+                    for (column, mark) in line.enumerated() where mark == "#" { square(x + Double(column * 3), y + Double(row * 3), 3, 3, i) }
+                }
+            }
+            return
+        }
+        for i in 0..<45 {
+            let speed = Double(18 + i * 7 % 23), column = Double(i * 61 % 100) / 100
+            let way = time * speed + Double(i * 97)
+            let y = way.truncatingRemainder(dividingBy: height + 12) - 12
+            let x = column * width + sin(time * 0.6 + Double(i)) * 12
+            if season == .snow {
+                let side: Double = i % 3 == 0 ? 6 : 3
+                square(x, y, side, side, i)
+            } else {
+                let turned = Int(time * 3 + Double(i)) % 2 == 0
+                square(x, y, turned ? 6 : 3, turned ? 3 : 6, i)
+            }
+        }
     }
 }

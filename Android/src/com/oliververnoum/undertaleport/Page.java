@@ -410,6 +410,7 @@ final class Page extends FrameLayout {
     private void drawScene(Canvas canvas) {
         boolean wall = scene.startsWith("wall");
         Bitmap picture = scene.equals("black") ? null : wall ? main.art.get("wall", Integer.parseInt(scene.substring(4))) : main.art.get("scene_" + scene, 0);
+        if (picture == null && !wall && !scene.equals("black")) picture = main.art.get("scene_cave", 0);
         if (picture == null) return;
         paint.setFilterBitmap(false);
         if (wall) {

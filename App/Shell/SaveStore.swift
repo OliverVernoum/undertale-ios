@@ -181,6 +181,12 @@ struct SavesView: View {
     private func reload() {
         files = SaveStore.saveFiles(game)
         summaries = SaveSummary.all(of: game, in: game.savesFolder)
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "hosts") { // for the photographs
+            summaries = [SaveSummary(title: "Save", name: "Chara", level: 3, place: "Waterfall", seconds: 3905, route: "No kills"),
+                         SaveSummary(title: "Chapter 4, slot 2, finished", name: "KRIS", level: 1, place: nil, seconds: 1800, route: nil)]
+        }
+        #endif
         backups = SaveStore.backups(game)
     }
 

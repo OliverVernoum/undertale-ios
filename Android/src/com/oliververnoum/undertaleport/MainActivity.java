@@ -129,6 +129,13 @@ public final class MainActivity extends Activity {
             open(pages::wardrobe);
         }
         if (clip.isFile() && getIntent().hasExtra("season")) { season = getIntent().getStringExtra("season"); lively.wait = 1000; pictures.pretend(); }
+        if (clip.isFile() && getIntent().hasExtra("save")) {
+            String[] save = new String[549];
+            Arrays.fill(save, "0");
+            save[0] = "Chara"; save[1] = "3"; save[547] = "90"; save[548] = "117000";
+            try { store.saves(false).add(Collections.singletonMap("file0", String.join("\n", save).getBytes())); } catch (IOException e) { android.util.Log.e("SaveTest", "failed", e); }
+            open(pages::saves);
+        }
         if (clip.isFile() && getIntent().hasExtra("report")) try { android.util.Log.i("ReportTest", report().length() + " letters"); } catch (IOException e) { android.util.Log.e("ReportTest", "failed", e); }
         if (clip.isFile() && getIntent().hasExtra("photo")) {
             android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(640, 480, android.graphics.Bitmap.Config.ARGB_8888);
