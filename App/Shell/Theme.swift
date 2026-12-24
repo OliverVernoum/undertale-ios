@@ -416,7 +416,7 @@ enum MenuScene: String {
     var focus: CGFloat {
         guard Art.fromGame else { return 0.5 }
         switch self {
-        case .cave: return 0.54
+        case .cave: return 0.47
         case .snow: return 0.31
         case .marsh: return 0.49
         case .forge: return 0.44

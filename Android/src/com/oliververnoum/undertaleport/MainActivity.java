@@ -193,7 +193,7 @@ public final class MainActivity extends Activity {
     /** Once for each copy of UNDERTALE, unless the app brought its look along. Raise the number when extras_look.c makes something new. */
     private void makeLook() {
         File data = store.data(false), out = new File(getCacheDir(), "Look");
-        String wanted = "2 " + data.length();
+        String wanted = "3 " + data.length();
         if (!data.isFile() || art.cameAlong || busy || wanted.equals(store.prefs.getString("look.from", ""))) return;
         store.set("look.from", wanted); // also when it fails: the app then keeps its own instead of trying at every start
         Store.delete(out);

@@ -159,7 +159,7 @@ static const Area AREAS[] = {
 };
 enum { AREA_COUNT = sizeof(AREAS) / sizeof(*AREAS) };
 static const struct { const char* name; const char* room; } SCENES[] = {
-    { "cave", "room_castle_throneroom" }, { "snow", "room_tundra_town" }, { "marsh", "room_water_statue" }, { "forge", "room_fire_coreview2" }, { "ruins", "room_ruins1" },
+    { "cave", "room_area1" }, { "snow", "room_tundra_town" }, { "marsh", "room_water_statue" }, { "forge", "room_fire_coreview2" }, { "ruins", "room_ruins1" },
 };
 enum { SCENE_COUNT = sizeof(SCENES) / sizeof(*SCENES), SHOT_COUNT = AREA_COUNT + SCENE_COUNT };
 

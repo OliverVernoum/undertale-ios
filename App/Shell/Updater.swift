@@ -19,6 +19,11 @@ final class Updater: ObservableObject {
     @Published var offeringIcons = false
 
     func checkAtStart() {
+        // An update with the player's icons, handed over the last time
+        let temporary = FileManager.default.temporaryDirectory
+        for file in (try? FileManager.default.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil)) ?? [] where file.pathExtension == "ipa" {
+            try? FileManager.default.removeItem(at: file)
+        }
         #if !DEBUG
         guard UserDefaults.standard.object(forKey: Self.atStart) as? Bool ?? true else { return }
         check(quietly: true)

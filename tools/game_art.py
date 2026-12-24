@@ -103,7 +103,7 @@ AREAS = {
     7: ((74, 136, 124), (2, 12, 12), (160, 36, 52), 'room_truelab_hub', (100, 82, 230, 150)),
 }
 # Menu backgrounds. Theme.swift says which column a tall phone puts in the middle.
-SCENES = {'cave': 'room_castle_throneroom', 'snow': 'room_tundra_town', 'marsh': 'room_water_statue', 'forge': 'room_fire_coreview2', 'ruins': 'room_ruins1'}
+SCENES = {'cave': 'room_area1', 'snow': 'room_tundra_town', 'marsh': 'room_water_statue', 'forge': 'room_fire_coreview2', 'ruins': 'room_ruins1'}
 HIDDEN = ['obj_mainchara', 'obj_savepoint', 'obj_dialoguer', 'OBJ_WRITER', 'obj_toroverworld1', 'obj_toroverworld2', 'obj_toroverworld3', 'obj_toriel']
 
 def room(harness, name):
