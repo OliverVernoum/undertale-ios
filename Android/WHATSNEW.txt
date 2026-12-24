@@ -1,3 +1,4 @@
+Fixed: after the first game, every other one paused itself at once.
 Pictures from your own games beside every achievement and in the wardrobe.
 New in the wardrobe: an icon for your home screen that updates leave alone. The heart, a save point, faces from both games.
 Runs directly on emulators such as BlueStacks. Settings can save an error report.
