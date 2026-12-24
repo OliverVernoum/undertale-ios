@@ -241,6 +241,7 @@ final class GameViewController: UIViewController {
         guard !editOnly, preview == nil, !finished else { return }
         GL.makeCurrent()
         bs_set_calm(UserDefaults.standard.bool(forKey: AppSettings.calm))
+        bs_set_assist(AppSettings.assist(dojo: dojo != nil))
         guard game.hasUndertaleFeatures else {
             // The engine keeps these between games, so switch them off.
             bs_set_extras(BSExtras())

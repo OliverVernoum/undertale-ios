@@ -30,6 +30,15 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
 // GameMaker virtual key codes: Enter 13, Shift 16, Control 17, Escape 27, Left 37, Up 38, Right 39, Down 40, Z 90, X 88, C 67.
 void bs_key(int32_t vk, bool down);
 void bs_release_all_keys(void);
+// Easier ways to play, for both games; all off (100, false) is the original. Survive restarts.
+typedef struct {
+    int32_t damage;    // what a hit takes, in percent: 100, 75, 50, 25, 0
+    bool longMercy;    // twice as long safe after a hit
+    int32_t run;       // UNDERTALE, outside of battles: 0 no, 1 while X is held, 2 always
+    bool quickRetry;   // the game over scene hurries by
+} BSAssist;
+void bs_set_assist(BSAssist assist);
+
 // Touch: a tap on the picture, in parts of the game's own 0...1 (a border left out). In a menu it chooses what was tapped, by the game's own
 // keys over the next few frames; elsewhere it is Z. A swipe is one press of an arrow key. Ignored while an earlier one is still at work.
 void bs_tap(float x, float y);

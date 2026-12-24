@@ -1,4 +1,7 @@
 #include "vm.h"
+#ifdef BS_EXTRAS
+#include "extras_assist_vm.h"
+#endif
 #include "vm_builtins.h"
 #include "instance.h"
 #include "runner.h"
@@ -3707,7 +3710,18 @@ RValue VM_executeCode(VMContext* ctx, int32_t codeIndex, Instance* selfInstance,
 #ifdef ENABLE_VM_GML_PROFILER
     Profiler_enter(ctx->profiler, code->name);
 #endif
+#ifdef BS_EXTRAS
+    AssistCall assist;
+    RValue result;
+    if (Assist_enterScript(&assist, ctx, code->name, selfInstance)) {
+        result = executeBytecodeInstructions(ctx, code);
+        if (assist.kind != 0) Assist_leaveScript(&assist, ctx, selfInstance, &result);
+    } else {
+        result = RValue_makeUndefined();
+    }
+#else
     RValue result = executeBytecodeInstructions(ctx, code);
+#endif
 #ifdef ENABLE_VM_GML_PROFILER
     Profiler_exit(ctx->profiler);
 #endif

@@ -5,13 +5,25 @@ enum AppSettings {
     static let masterVolume = "masterVolume"
     static let integerScale = "integerScale"
     static let calm = "calm"
+    static let assistDamage = "assist.damage" // percent
+    static let assistMercy = "assist.mercy"
+    static let assistRun = "assist.run"       // 0 off, 1 while X is held, 2 always
+    static let assistRetry = "assist.retry"
     static let playInSilentMode = "playInSilentMode"
     static let musicVolume = "musicVolume"
     static let effectsVolume = "effectsVolume"
 
     static func register() {
-        UserDefaults.standard.register(defaults: [masterVolume: 1.0, musicVolume: 1.0, effectsVolume: 1.0,
+        UserDefaults.standard.register(defaults: [assistDamage: 100, masterVolume: 1.0, musicVolume: 1.0, effectsVolume: 1.0,
                                                   MenuMusic.enabled: true, MenuMusic.soundsEnabled: true])
+    }
+
+    /// Practice battles have settings of their own, and records only count without help.
+    static func assist(dojo: Bool) -> BSAssist {
+        let defaults = UserDefaults.standard
+        guard !dojo else { return BSAssist(damage: 100, longMercy: false, run: 0, quickRetry: false) }
+        return BSAssist(damage: Int32(defaults.integer(forKey: assistDamage)), longMercy: defaults.bool(forKey: assistMercy),
+                        run: Int32(defaults.integer(forKey: assistRun)), quickRetry: defaults.bool(forKey: assistRetry))
     }
 
     /// The GL context must be current.
@@ -36,6 +48,10 @@ struct SettingsView: View {
     @AppStorage(AppSettings.effectsVolume) private var effects = 1.0
     @AppStorage(AppSettings.integerScale) private var integerScale = false
     @AppStorage(AppSettings.calm) private var calm = false
+    @AppStorage(AppSettings.assistDamage) private var damage = 100
+    @AppStorage(AppSettings.assistMercy) private var mercy = false
+    @AppStorage(AppSettings.assistRun) private var run = 0
+    @AppStorage(AppSettings.assistRetry) private var retry = false
     @AppStorage(AppSettings.playInSilentMode) private var playInSilentMode = false
     @AppStorage(MenuMusic.enabled) private var menuMusic = true
     @AppStorage(MenuMusic.soundsEnabled) private var menuSounds = true
@@ -92,6 +108,7 @@ struct SettingsView: View {
                 PixelToggle(title: "Integer scaling", note: "Sharper, evenly sized pixels, sometimes with a smaller picture.", isOn: $integerScale)
                 PixelToggle(title: "Reduce flashing", note: "Softer flashes and less screen shake.", isOn: $calm)
             }
+            assistBox
             if game == .undertale { gameBox }
             UpdateBox()
             PixelButton(title: "About and licences") { page = .about }
@@ -106,6 +123,20 @@ struct SettingsView: View {
         .onChange(of: [volume, music, effects]) {
             GL.makeCurrent()
             AppSettings.applyVolumes()
+        }
+    }
+
+    private var assistBox: some View {
+        PixelBox(header: "Assist", footer: "For both games. The battle dojo ignores these and has its own.") {
+            PixelPicker(title: "Damage taken", selection: $damage,
+                        options: [(value: 100, name: "Normal"), (value: 75, name: "75%"), (value: 50, name: "Half"),
+                                  (value: 25, name: "25%"), (value: 0, name: "None")])
+            PixelToggle(title: "Longer mercy", note: "Twice as long safe after a hit.", isOn: $mercy)
+            PixelToggle(title: "Short game over", note: "Hurries back to your last save.", isOn: $retry)
+            if game.hasUndertaleFeatures {
+                PixelPicker(title: "Run outside of battles", selection: $run,
+                            options: [(value: 0, name: "Off"), (value: 1, name: "Hold X"), (value: 2, name: "Always")])
+            }
         }
     }
 

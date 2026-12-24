@@ -10,6 +10,7 @@ void Assist_start(void);                  // for each game that starts, a chapte
 void Assist_stop(void);                   // the GL context is current
 void Assist_event(uint32_t event);         // for fights of our own
 int32_t Assist_practice(void);
+int32_t Assist_extraSteps(Runner* runner); // for quickRetry: how many more steps this frame wants
 void Assist_beforeStep(Runner* runner);
 void Assist_afterStep(Runner* runner, bool dojo, bool waiting); // waiting: on the way to a dojo battle, HP is being set up
 void Assist_soften(uint32_t framebuffer, int32_t width, int32_t height); // over the finished picture, when it will be shown

@@ -1,6 +1,8 @@
 #ifdef BS_EXTRAS
 #include "extras_assist.h"
+#include "extras_assist_vm.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,10 +11,12 @@
 #include "bs_bridge.h"
 #include "gml_array.h"
 #include "image/image_decoder.h"
+#include "collision.h"
 #include "instance.h"
 #include "log.h"
 #include "overlay_file_system.h"
 #include "runner.h"
+#include "runner_keyboard.h"
 #include "stb_ds.h"
 #include "stb_image_write.h"
 #include "utils.h"
@@ -20,9 +24,14 @@
 
 static int32_t gPractice;
 static bool gCalm;
+static BSAssist gAssist = { .damage = 100 };
 static uint32_t gEvents;
 
 void bs_set_practice(int32_t practice) { gPractice = practice; }
+void bs_set_assist(BSAssist assist) {
+    gAssist = assist;
+    if (0 > gAssist.damage || gAssist.damage > 100) gAssist.damage = 100;
+}
 void bs_set_calm(bool calm) { gCalm = calm; }
 uint32_t bs_take_events(void) {
     uint32_t events = gEvents;
@@ -72,7 +81,13 @@ static void put(RValue* value, double number) {
 #define PARTY 5  // Undertale: one. DELTARUNE: 1 Kris, 2 Susie, 3 Ralsei, 4 Noelle
 #define ENEMIES 3
 static struct {
-    Name hp, maxhp, monster, monsterhp, shakes[4];
+    Name hp, maxhp, monster, monsterhp, shakes[4], inv, interact, movement, damage, target, battledf;
+    bool undertale;
+    double safe;       // global.inv, the steps left without another hit
+    double owed;       // the part of a point of damage that a gentler hit left over
+    double x, y;       // of the walking hero, a step ago
+    int32_t room;
+    uint32_t hurry;
     double party[PARTY], enemies[ENEMIES];
     bool known, there[ENEMIES];
     uint32_t before;   // the events of the last step
@@ -90,6 +105,12 @@ void Assist_start(void) {
     g.maxhp = (Name) { "maxhp", -1, 0 };
     g.monster = (Name) { "monster", -1, 0 };
     g.monsterhp = (Name) { "monsterhp", -1, 0 };
+    g.inv = (Name) { "inv", -1, 0 };
+    g.damage = (Name) { "damage", -1, 0 };
+    g.target = (Name) { "target", -1, 0 };
+    g.battledf = (Name) { "battledf", -1, 0 };
+    g.interact = (Name) { "interact", -1, 0 };
+    g.movement = (Name) { "movement", -1, 0 };
     g.shakes[0] = (Name) { "hshake", -1, 0 };
     g.shakes[1] = (Name) { "vshake", -1, 0 };
     g.shakes[2] = (Name) { "shakex", -1, 0 };
@@ -104,6 +125,8 @@ void Assist_stop(void) {
     memset(&g, 0, sizeof(g));
 }
 
+static void hurryHero(Runner* runner);
+
 void Assist_afterStep(Runner* runner, bool dojo, bool waiting) {
     Instance* globals = runner->vmContext->globalScopeInstance;
     RValue* hp = find(runner, globals, &g.hp);
@@ -111,6 +134,14 @@ void Assist_afterStep(Runner* runner, bool dojo, bool waiting) {
     RValue* monster = find(runner, globals, &g.monster);
     RValue* monsterhp = find(runner, globals, &g.monsterhp);
     bool known = g.known && !waiting;
+    g.undertale = runner->dataWin->gen8.wadVersion == 16;
+    bool inBattle = strcmp(runner->currentRoom->name, "room_battle") == 0;
+    RValue* inv = cell(find(runner, globals, &g.inv), 0);
+    if (inv != nullptr) {
+        double left = RValue_toReal(*inv);
+        if (gAssist.longMercy && known && left > g.safe && left > 0) put(inv, left *= 2);
+        g.safe = left;
+    }
     uint32_t events = 0;
     repeat(PARTY, i) {
         RValue* now = cell(hp, i);
@@ -119,6 +150,13 @@ void Assist_afterStep(Runner* runner, bool dojo, bool waiting) {
         double number = RValue_toReal(*now), most = RValue_toReal(*max);
         if (known && number < g.party[i]) {
             events |= BS_EVENT_HURT;
+            // UNDERTALE looks for a death only in the next step. DELTARUNE lets a hero fall at once, see Assist_enterScript.
+            if (g.undertale && inBattle && gAssist.damage != 100) {
+                g.owed += (g.party[i] - number) * gAssist.damage / 100;
+                double taken = floor(g.owed);
+                g.owed -= taken;
+                put(now, number = g.party[i] - taken);
+            }
             if (dojo && gPractice == BS_PRACTICE_NO_DAMAGE) put(now, number = g.party[i]);
         }
         // Long before it runs out, because one hit can take a third
@@ -134,9 +172,127 @@ void Assist_afterStep(Runner* runner, bool dojo, bool waiting) {
         g.there[i] = fights;
         g.enemies[i] = number;
     }
+    if (g.undertale && !inBattle) hurryHero(runner);
     g.known = !waiting;
     gEvents |= events & ~g.before; // some drain on every step, which is one hit
     g.before = events;
+}
+
+// DELTARUNE takes the HP and lets a hero fall in one script, so the damage has to be right inside of it.
+enum { SCRIPT_OTHER, SCRIPT_HIT, SCRIPT_OVERWORLD, SCRIPT_GROUP, SCRIPT_RESULT, SCRIPT_SPECIAL };
+
+static int32_t scriptKind(const char* name) {
+    static const struct { const char* end; int32_t kind; } scripts[] = {
+        { "", SCRIPT_HIT }, { "_all_overworld", SCRIPT_OVERWORLD }, { "_all", SCRIPT_GROUP }, { "_all_platmode", SCRIPT_GROUP },
+        { "_calculation", SCRIPT_RESULT }, { "_calculation_plat", SCRIPT_RESULT },
+        { "_proportional", SCRIPT_SPECIAL }, { "_fixed", SCRIPT_SPECIAL }, { "_manual", SCRIPT_SPECIAL }, { "_maxhp", SCRIPT_SPECIAL },
+    };
+    const char* found = strstr(name, "_scr_damage");
+    if (found == nullptr) return SCRIPT_OTHER;
+    repeat(sizeof(scripts) / sizeof(*scripts), i) if (strcmp(found + strlen("_scr_damage"), scripts[i].end) == 0) return scripts[i].kind;
+    return SCRIPT_OTHER;
+}
+
+static RValue* own(Runner* runner, Instance* self, Name* name) {
+    name->wait = 0;
+    return cell(find(runner, self, name), 0);
+}
+
+bool Assist_enterScript(AssistCall* call, VMContext* ctx, const char* name, Instance* self) {
+    call->kind = SCRIPT_OTHER;
+    if (gAssist.damage == 100 || self == nullptr || ctx->runner == nullptr || ctx->runner->dataWin->gen8.wadVersion == 16) return true;
+    call->kind = scriptKind(name);
+    if (call->kind == SCRIPT_OTHER || call->kind == SCRIPT_RESULT) return true;
+    if (gAssist.damage == 0) return false; // as while the party cannot be hit
+    Runner* runner = ctx->runner;
+    Instance* globals = ctx->globalScopeInstance;
+    double part = gAssist.damage / 100.0;
+    call->damage = 0;
+    if (call->kind == SCRIPT_HIT || call->kind == SCRIPT_OVERWORLD) {
+        // Later chapters work a hit out in a script of its own, whose result is made smaller instead
+        if (call->kind == SCRIPT_HIT && shgeti(runner->assetsByName, "scr_damage_calculation") >= 0) return true;
+        RValue* damage = own(runner, self, &g.damage);
+        if (damage == nullptr || 0 >= (call->damage = RValue_toReal(*damage))) return true;
+        double kept = 0; // what the defence takes off, three for each point, is taken off afterwards
+        RValue* target = call->kind == SCRIPT_HIT ? own(runner, self, &g.target) : nullptr;
+        if (target != nullptr && RValue_toReal(*target) >= 0 && 3 > RValue_toReal(*target)) {
+            RValue* defence = cell(find(runner, globals, &g.battledf), RValue_toInt32(*target));
+            if (defence != nullptr) kept = 3 * RValue_toReal(*defence);
+        }
+        put(damage, call->damage > kept ? kept + (call->damage - kept) * part : call->damage);
+    } else if (call->kind == SCRIPT_SPECIAL) {
+        repeat(PARTY, i) {
+            RValue* hp = cell(find(runner, globals, &g.hp), (int32_t) i);
+            call->party[i] = hp != nullptr ? RValue_toReal(*hp) : 0;
+        }
+    }
+    return true;
+}
+
+void Assist_leaveScript(const AssistCall* call, VMContext* ctx, Instance* self, RValue* result) {
+    double part = gAssist.damage / 100.0;
+    if (call->kind == SCRIPT_RESULT) {
+        double full = result->type == RVALUE_UNDEFINED || result->type == RVALUE_STRING ? 0 : RValue_toReal(*result);
+        if (full > 0) put(result, ceil(full * part));
+    } else if ((call->kind == SCRIPT_HIT || call->kind == SCRIPT_OVERWORLD) && call->damage > 0) {
+        RValue* damage = own(ctx->runner, self, &g.damage);
+        if (damage != nullptr) put(damage, call->damage);
+    } else if (call->kind == SCRIPT_SPECIAL) { // a part of the HP: whoever still stands gets some of it back
+        repeat(PARTY, i) {
+            RValue* hp = cell(find(ctx->runner, ctx->globalScopeInstance, &g.hp), (int32_t) i);
+            double now = hp != nullptr ? RValue_toReal(*hp) : 0;
+            if (now > 0 && call->party[i] > now) put(hp, call->party[i] - ceil((call->party[i] - now) * part));
+        }
+    }
+}
+
+// ===[ Running, and a short game over ]===
+
+static Instance* instanceOf(Runner* runner, const char* object) {
+    ptrdiff_t slot = shgeti(runner->assetsByName, (char*) object);
+    if (0 > slot) return nullptr;
+    Instance** list = runner->instancesByObject[runner->assetsByName[slot].value];
+    repeat(arrlen(list), i) if (!list[i]->destroyed && list[i]->active) return list[i];
+    return nullptr;
+}
+
+static bool blocked(Runner* runner, Instance* hero) {
+    ptrdiff_t slot = shgeti(runner->assetsByName, "obj_solidparent");
+    if (0 > slot) return true;
+    InstanceBBox me = Collision_computeBBox(runner, hero);
+    Instance** list = runner->instancesByObject[runner->assetsByName[slot].value];
+    repeat(arrlen(list), i) {
+        if (list[i]->destroyed || !list[i]->active) continue;
+        InstanceBBox wall = Collision_computeBBox(runner, list[i]);
+        if (me.valid && wall.valid && me.right > wall.left && wall.right > me.left && me.bottom > wall.top && wall.bottom > me.top) return true;
+    }
+    return !me.valid;
+}
+
+// Two more pixels in the direction the game just walked, as far as nothing stands there.
+static void hurryHero(Runner* runner) {
+    Instance* hero = instanceOf(runner, "obj_mainchara");
+    if (hero == nullptr) return;
+    double dx = hero->x - g.x, dy = hero->y - g.y;
+    bool stayed = runner->currentRoomIndex == g.room;
+    g.room = runner->currentRoomIndex;
+    RValue* interact = cell(find(runner, runner->vmContext->globalScopeInstance, &g.interact), 0);
+    RValue* movement = cell(find(runner, hero, &g.movement), 0);
+    bool free = interact != nullptr && RValue_toReal(*interact) == 0 && movement != nullptr && RValue_toReal(*movement) == 1;
+    // More than a step: a door or a scene moved the hero
+    if (gAssist.run != 0 && stayed && free && 4 > fabs(dx) && 4 > fabs(dy) && (gAssist.run == 2 || RunnerKeyboard_check(runner->keyboard, 'X'))) {
+        repeat(2, i) {
+            if (dx != 0) { hero->x += dx > 0 ? 1 : -1; if (blocked(runner, hero)) { hero->x -= dx > 0 ? 1 : -1; dx = 0; } }
+            if (dy != 0) { hero->y += dy > 0 ? 1 : -1; if (blocked(runner, hero)) { hero->y -= dy > 0 ? 1 : -1; dy = 0; } }
+        }
+    }
+    g.x = hero->x;
+    g.y = hero->y;
+}
+
+int32_t Assist_extraSteps(Runner* runner) {
+    if (!gAssist.quickRetry || strstr(runner->currentRoom->name, "gameover") == nullptr) { g.hurry = 0; return 0; }
+    return g.hurry++ < 20 ? 0 : 7; // the heart breaks first
 }
 
 // ===[ Calm ]===

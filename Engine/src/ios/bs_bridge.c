@@ -472,6 +472,13 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
         VisualExtras_beginFrame(runner);
     }
     Assist_afterStep(runner, dojoRuns(), bs_dojo_waiting());
+    repeat(dojoRuns() ? 0 : Assist_extraSteps(runner), i) { // Z over and over, until it leads somewhere
+        if (runner->pendingRoom != -1 || runner->shouldExit) break;
+        RunnerKeyboard_beginFrame(runner->keyboard);
+        if (i % 4 == 0) RunnerKeyboard_onKeyDown(runner->keyboard, 'Z');
+        if (i % 4 == 2) RunnerKeyboard_onKeyUp(runner->keyboard, 'Z');
+        Runner_step(runner);
+    }
     // Capped so that a lag spike does not finish an audio fade at once
     runner->audioSystem->vtable->update(runner->audioSystem, deltaSeconds > 0.1f ? 0.1f : deltaSeconds);
 
