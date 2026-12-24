@@ -546,9 +546,9 @@ int main(int argc, char** argv) {
         if (strchr(getenv("DOJO"), ':')) level = atoi(strchr(getenv("DOJO"), ':') + 1);
     }
     if (getenv("ASSIST")) { // damage,longer mercy,run,quick retry
-        int damage = 100, mercy = 0, run = 0, retry = 0;
-        sscanf(getenv("ASSIST"), "%d,%d,%d,%d", &damage, &mercy, &run, &retry);
-        bs_set_assist((BSAssist) { damage, mercy != 0, run, retry != 0 });
+        int damage = 100, mercy = 0, run = 0, retry = 0, skip = 0;
+        sscanf(getenv("ASSIST"), "%d,%d,%d,%d,%d", &damage, &mercy, &run, &retry, &skip);
+        bs_set_assist((BSAssist) { damage, mercy != 0, run, retry != 0, skip != 0 });
     }
     if (getenv("PRACTICE")) bs_set_practice(atoi(getenv("PRACTICE")));
     if (getenv("CALM")) bs_set_calm(true);

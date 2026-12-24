@@ -9,6 +9,7 @@ enum AppSettings {
     static let assistMercy = "assist.mercy"
     static let assistRun = "assist.run"       // 0 off, 1 while X is held, 2 always
     static let assistRetry = "assist.retry"
+    static let assistSkip = "assist.skip"
     static let playInSilentMode = "playInSilentMode"
     static let musicVolume = "musicVolume"
     static let effectsVolume = "effectsVolume"
@@ -21,9 +22,10 @@ enum AppSettings {
     /// Practice battles have settings of their own, and records only count without help.
     static func assist(dojo: Bool) -> BSAssist {
         let defaults = UserDefaults.standard
-        guard !dojo else { return BSAssist(damage: 100, longMercy: false, run: 0, quickRetry: false) }
+        guard !dojo else { return BSAssist(damage: 100, longMercy: false, run: 0, quickRetry: false, skipText: false) }
         return BSAssist(damage: Int32(defaults.integer(forKey: assistDamage)), longMercy: defaults.bool(forKey: assistMercy),
-                        run: Int32(defaults.integer(forKey: assistRun)), quickRetry: defaults.bool(forKey: assistRetry))
+                        run: Int32(defaults.integer(forKey: assistRun)), quickRetry: defaults.bool(forKey: assistRetry),
+                        skipText: defaults.bool(forKey: assistSkip))
     }
 
     /// The GL context must be current.
@@ -52,6 +54,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.assistMercy) private var mercy = false
     @AppStorage(AppSettings.assistRun) private var run = 0
     @AppStorage(AppSettings.assistRetry) private var retry = false
+    @AppStorage(AppSettings.assistSkip) private var skip = false
     @AppStorage(AppSettings.playInSilentMode) private var playInSilentMode = false
     @AppStorage(MenuMusic.enabled) private var menuMusic = true
     @AppStorage(MenuMusic.soundsEnabled) private var menuSounds = true
@@ -132,6 +135,7 @@ struct SettingsView: View {
                         options: [(value: 100, name: "Normal"), (value: 75, name: "75%"), (value: 50, name: "Half"),
                                   (value: 25, name: "25%"), (value: 0, name: "None")])
             PixelToggle(title: "Longer mercy", note: "Twice as long safe after a hit.", isOn: $mercy)
+            PixelToggle(title: "Hold X to skip text", note: "Stops at the next choice.", isOn: $skip)
             PixelToggle(title: "Short game over", note: "Hurries back to your last save.", isOn: $retry)
             if game.hasUndertaleFeatures {
                 PixelPicker(title: "Run outside of battles", selection: $run,

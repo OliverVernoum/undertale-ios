@@ -1,6 +1,7 @@
 #ifdef BS_EXTRAS
 #include "extras_assist.h"
 #include "extras_assist_vm.h"
+#include "extras_touch.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -30,6 +31,7 @@ static uint32_t gEvents;
 void bs_set_practice(int32_t practice) { gPractice = practice; }
 void bs_set_assist(BSAssist assist) {
     gAssist = assist;
+    Touch_skipText(assist.skipText);
     if (0 > gAssist.damage || gAssist.damage > 100) gAssist.damage = 100;
 }
 void bs_set_calm(bool calm) { gCalm = calm; }

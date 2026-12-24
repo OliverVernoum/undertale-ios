@@ -37,6 +37,8 @@ static struct {
     int32_t count;
     Point heart;
     bool hearts;
+    int32_t xHeld;    // steps
+    bool skipping;    // X and Z are being pressed for the player
     int32_t mnfight, choice, interact, menuno; // globals
     bool inBattle; // UNDERTALE's
     // The tap being carried out
@@ -391,8 +393,31 @@ static void think(void) {
     else g.active = false; // not something this menu can choose
 }
 
+static bool gSkipText;
+
+void Touch_skipText(bool on) { gSkipText = on; }
+void Touch_key(int32_t vk, bool down) { if (vk == 'X') g.xHeld = down ? 1 : 0; }
+
+// X finishes a line and Z turns the page, over and over
+static void skipText(void) {
+    if (!gSkipText || g.xHeld == 0) return;
+    if (g.xHeld++ < 12) return;
+    RunnerKeyboardState* keyboard = g.runner->keyboard;
+    int32_t beat = g.xHeld % 4;
+    bool talks = exists("obj_base_writer") || exists("obj_writer");
+    if (beat == 0 && talks && !bs_menu_open()) {
+        RunnerKeyboard_onKeyUp(keyboard, 'X');
+        g.skipping = true;
+    }
+    if (!g.skipping) return;
+    if (beat == 1) RunnerKeyboard_onKeyDown(keyboard, 'X');
+    if (beat == 2 && talks && !bs_menu_open()) RunnerKeyboard_onKeyDown(keyboard, 'Z');
+    if (beat == 3) { RunnerKeyboard_onKeyUp(keyboard, 'Z'); g.skipping = false; }
+}
+
 void Touch_beforeStep(void) {
-    if (g.runner == nullptr || !g.active) return;
+    if (g.runner == nullptr) return;
+    if (!g.active) { skipText(); return; }
     if (g.key == 0 && g.wait == 0) think();
     if (g.key == 0) { if (g.wait > 0) g.wait--; return; }
     // Down for two steps, then up for as long as a menu may need

@@ -538,12 +538,14 @@ void bs_key(int32_t vk, bool down) {
     if (gRunner == nullptr) return; // the keyboard functions range-check vk
     // A hardware keyboard sends its letters both as keys and as text
     if (down && (vk == 'Z' || vk == 'X' || vk == 'C') && bs_wants_text()) return;
+    Touch_key(vk, down);
     if (down) RunnerKeyboard_onKeyDown(gRunner->keyboard, vk);
     else RunnerKeyboard_onKeyUp(gRunner->keyboard, vk);
 }
 
 void bs_release_all_keys(void) {
     if (gRunner == nullptr) return;
+    Touch_key('X', false);
     // simulateRelease because keyDown[] is already past the game's key map
     repeat(GML_KEY_COUNT, vk) {
         if (gRunner->keyboard->keyDown[vk]) RunnerKeyboard_simulateRelease(gRunner->keyboard, (int32_t) vk);

@@ -36,6 +36,7 @@ typedef struct {
     bool longMercy;    // twice as long safe after a hit
     int32_t run;       // UNDERTALE, outside of battles: 0 no, 1 while X is held, 2 always
     bool quickRetry;   // the game over scene hurries by
+    bool skipText;     // X held down goes through what is said, up to the next choice
 } BSAssist;
 void bs_set_assist(BSAssist assist);
 
