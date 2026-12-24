@@ -8,3 +8,5 @@ Bundled/*
 !Bundled/licences.txt
 build/
 *.ipa
+art.res.o
+PC/ui/data/

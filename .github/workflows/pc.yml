@@ -1,0 +1,46 @@
+name: Build PC launcher
+on:
+  push:
+    branches: [pc]
+permissions:
+  contents: write # pushes the launcher without any game to the "pc-build" branch
+concurrency:
+  group: pc
+  cancel-in-progress: true
+jobs:
+  pc:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          python Android/tools/shared.py . PC/ui/data
+          dotnet build PC/Launcher.csproj -c Release -o app 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -40
+          bash PC/art.sh "$PWD/app/art.exe"
+          cp -r PC/ui app/ && cp LICENSE app/LICENSE.txt && cp App/Assets/../../Bundled/licences.txt app/licences.txt && cp PC/README.txt app/
+          ls -la app
+      - name: Test
+        run: |
+          mkdir out
+          python PC/sample.py sample && ./app/art.exe sounds sample/list.txt sample/data.win sample | tee out/art.log; cmp sample/one.snd sample/expected
+          ./app/Launcher.exe --selftest & wait $! || { cat app/selftest.txt; exit 1; }
+          cat app/selftest.txt; rm app/selftest.txt
+      - name: Photograph it
+        run: |
+          export LAUNCHER_FOLDER="$(cygpath -w "$PWD/photo")"
+          mkdir -p "$LOCALAPPDATA/UNDERTALE" && python -c "
+          l = ['0'] * 549; l[0] = 'Chara'; l[1] = '3'; l[547] = '137'; l[548] = '117000'
+          open(r'$(cygpath -w "$LOCALAPPDATA")\UNDERTALE\file0', 'w').write('\n'.join(l))"
+          timeout 90 ./app/Launcher.exe --photograph || echo "it did not close"
+          ls -la photo; cp photo/*.png photo/settings.json out/ || true
+      - name: Save it to the pc-build branch
+        if: always()
+        run: |
+          (cd app && 7z a -bso0 ../out/Launcher.zip .)
+          cd out && git init -q -b pc-build && git add -A
+          git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "PC launcher without a game, $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" pc-build

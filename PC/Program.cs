@@ -1,0 +1,254 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace PC
+{
+    /// <summary>The window. The menus are the page in ui/; here is what a page cannot do: files, Steam, Discord.</summary>
+    internal sealed class Program : Form
+    {
+        /// <summary>Of the app registered at discord.com/developers. It is public. Empty = the player types one in the settings.</summary>
+        private const string DiscordId = "";
+
+        private static readonly string Here = AppDomain.CurrentDomain.BaseDirectory;
+        private static readonly string Own = Environment.GetEnvironmentVariable("LAUNCHER_FOLDER") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UndertaleDeltaruneLauncher");
+        private static readonly string Art = Path.Combine(Own, "art"), Look = Path.Combine(Here, "look"), SettingsFile = Path.Combine(Own, "settings.json"), Backups = Path.Combine(Own, "Backups");
+
+        private readonly WebView2 view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Black };
+        private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 50000000 };
+        private readonly System.Windows.Forms.Timer watch = new System.Windows.Forms.Timer { Interval = 2000 };
+        private Dictionary<string, object> settings = new Dictionary<string, object>();
+        private Discord discord;
+        private string lastGames, lastSaves, mapped, discordStatus = "off";
+        private bool ready, extracting;
+        private int made;
+
+        [STAThread]
+        private static int Main(string[] arguments)
+        {
+            if (arguments.Contains("--selftest")) return SelfTest.Run();
+            using (var only = new Mutex(true, "UndertaleDeltaruneLauncher", out bool first))
+            {
+                if (!first) return 0; // it is open already
+                Application.EnableVisualStyles();
+                Application.Run(new Program(arguments.Contains("--photograph")));
+                GC.KeepAlive(only);
+            }
+            return 0;
+        }
+
+        private Program(bool photograph)
+        {
+            Text = "UNDERTALE and DELTARUNE";
+            BackColor = Color.Black;
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            ClientSize = new Size(1100, 760);
+            MinimumSize = new Size(760, 560);
+            StartPosition = FormStartPosition.CenterScreen;
+            Controls.Add(view);
+            Directory.CreateDirectory(Art);
+            try { if (File.Exists(SettingsFile)) settings = json.Deserialize<Dictionary<string, object>>(File.ReadAllText(SettingsFile)) ?? settings; }
+            catch (Exception e) when (e is IOException || e is ArgumentException || e is InvalidOperationException) { File.Copy(SettingsFile, SettingsFile + ".broken", true); } // begins anew, keeps the old one
+            foreach (var game in Installed.Both) game.Find(Setting("folder." + game.Id));
+            discord = new Discord(now => { try { BeginInvoke((Action) (() => { discordStatus = now; Post(new Dictionary<string, object> { ["discord"] = now }); })); } catch (InvalidOperationException) { } });
+            watch.Tick += (sender, e) => Watch();
+            FormClosed += (sender, e) => discord.Dispose();
+            Load += async (sender, e) => { await Begin(); if (photograph) await Photograph(); };
+        }
+
+        private string Setting(string key) => settings.TryGetValue(key, out var value) ? value as string : null;
+
+        // ===[ The page ]===
+
+        private async Task Begin()
+        {
+            try
+            {
+                var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
+                await view.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, Path.Combine(Own, "browser"), options));
+            }
+            catch (Exception e) when (e is WebView2RuntimeNotFoundException || e is DllNotFoundException || e is System.Runtime.InteropServices.COMException)
+            {
+                if (MessageBox.Show(this, "This needs Microsoft's WebView2, which Windows 11 brings along and Windows 10 usually has too.\n\nOpen Microsoft's page to get it?", Text, MessageBoxButtons.YesNo) == DialogResult.Yes)
+                    Process.Start(new ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/") { UseShellExecute = true });
+                Close();
+                return;
+            }
+            var core = view.CoreWebView2;
+            core.Settings.AreDevToolsEnabled = core.Settings.AreDefaultContextMenusEnabled = core.Settings.IsStatusBarEnabled = core.Settings.IsZoomControlEnabled = core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            core.SetVirtualHostNameToFolderMapping("app.local", Path.Combine(Here, "ui"), CoreWebView2HostResourceAccessKind.Allow);
+            core.SetVirtualHostNameToFolderMapping("art.local", Art, CoreWebView2HostResourceAccessKind.Allow);
+            if (Directory.Exists(Look)) core.SetVirtualHostNameToFolderMapping("look.local", Look, CoreWebView2HostResourceAccessKind.Allow);
+            MapGames();
+            // Nothing but its own page
+            core.NavigationStarting += (sender, e) => e.Cancel = !e.Uri.StartsWith("https://app.local/", StringComparison.Ordinal);
+            core.NewWindowRequested += (sender, e) => e.Handled = true;
+            core.PermissionRequested += (sender, e) => e.State = CoreWebView2PermissionState.Deny;
+            core.WebMessageReceived += (sender, e) => { if (e.Source.StartsWith("https://app.local/", StringComparison.Ordinal)) Asked(json.Deserialize<Dictionary<string, object>>(e.WebMessageAsJson)); };
+            core.Navigate("https://app.local/index.html");
+        }
+
+        /// <summary>The songs are played from the games' own folders.</summary>
+        private void MapGames()
+        {
+            var now = Installed.Undertale.Folder + "|" + Installed.Deltarune.Folder;
+            if (now == mapped) return;
+            mapped = now;
+            if (Installed.Undertale.Folder != null) view.CoreWebView2.SetVirtualHostNameToFolderMapping("ut.local", Installed.Undertale.Folder, CoreWebView2HostResourceAccessKind.Allow);
+            if (Installed.Deltarune.Folder != null) view.CoreWebView2.SetVirtualHostNameToFolderMapping("dr.local", Installed.Deltarune.Folder, CoreWebView2HostResourceAccessKind.Allow);
+        }
+
+        private void Post(object news) { if (ready && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsJson(json.Serialize(news)); }
+        private void Toast(string text) => Post(new Dictionary<string, object> { ["toast"] = text });
+
+        private void Asked(Dictionary<string, object> message)
+        {
+            string Word(string key) => message.TryGetValue(key, out var value) ? value as string : null;
+            var game = Installed.Both.FirstOrDefault(one => one.Id == Word("game"));
+            try
+            {
+                switch (Word("command"))
+                {
+                    case "ready":
+                        ready = true;
+                        lastGames = lastSaves = null;
+                        Post(new Dictionary<string, object> { ["version"] = Assembly.GetExecutingAssembly().GetName().Version.ToString(2), ["settings"] = settings, ["have"] = Have(), ["discord"] = discordStatus, ["builtInId"] = DiscordId != "",
+                            ["look"] = Directory.Exists(Look) ? Directory.GetFiles(Look, "game_*").Select(Path.GetFileName).ToArray() : new string[0], ["games"] = Games(), ["saves"] = Saves() });
+                        watch.Start();
+                        break;
+                    case "set":
+                        settings[Word("key")] = message["value"];
+                        Keep();
+                        break;
+                    case "play": game?.Play(); break;
+                    case "choose": if (game != null) Choose(game); break;
+                    case "backup": if (game != null) Toast("Saved as " + game.BackUp(Backups)); break;
+                    case "show":
+                        var folder = Word("what") == "backups" ? Backups : Installed.Both.FirstOrDefault(one => one.Id == Word("what"))?.SavesFolder;
+                        if (folder == Backups) Directory.CreateDirectory(folder);
+                        if (folder != null && Directory.Exists(folder)) Process.Start("explorer.exe", "\"" + folder + "\""); else Toast("There is no such folder yet.");
+                        break;
+                    case "extract": Extract((IEnumerable) message["jobs"]); break;
+                    case "presence":
+                        var on = !(settings.TryGetValue("discord", out var wanted) && wanted is bool yes && !yes);
+                        discord.Show(on ? DiscordId != "" ? DiscordId : Setting("discordId") ?? "" : null, Word("details"), Word("state"), Convert.ToInt64(message["start"]));
+                        break;
+                    case "icon": WindowIcon(Word("id")); break;
+                }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception) { Toast("That did not work: " + e.Message); }
+        }
+
+        private void Keep()
+        {
+            File.WriteAllText(SettingsFile + ".new", json.Serialize(settings));
+            if (File.Exists(SettingsFile)) File.Replace(SettingsFile + ".new", SettingsFile, null); else File.Move(SettingsFile + ".new", SettingsFile);
+        }
+
+        // ===[ The games ]===
+
+        private static Dictionary<string, object> Games() => Installed.Both.ToDictionary(game => game.Id, game => (object) new Dictionary<string, object> {
+            ["folder"] = game.Folder, ["running"] = game.IsRunning, ["chapters"] = game == Installed.Deltarune ? game.Chapters : new int[0] });
+
+        private static Dictionary<string, object> Saves() => Installed.Both.ToDictionary(game => game.Id, game => (object) game.Saves());
+
+        /// <summary>Every two seconds: is a game running, did it save?</summary>
+        private void Watch()
+        {
+            var games = Games();
+            var text = json.Serialize(games);
+            if (text != lastGames) { lastGames = text; Post(new Dictionary<string, object> { ["games"] = games }); }
+            var stamp = string.Join("|", Installed.Both.SelectMany(game => Directory.Exists(game.SavesFolder) ? new DirectoryInfo(game.SavesFolder).GetFiles().Select(file => file.Name + file.LastWriteTimeUtc.Ticks) : new string[0]));
+            if (stamp != lastSaves) { lastSaves = stamp; Post(new Dictionary<string, object> { ["saves"] = Saves() }); }
+        }
+
+        private void Choose(Installed game)
+        {
+            using (var dialog = new FolderBrowserDialog { Description = "The folder of " + game.Process + ", with data.win in it", ShowNewFolderButton = false, SelectedPath = game.Folder ?? "" })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (!Installed.LooksRight(dialog.SelectedPath, game)) { Toast("That does not look like " + game.Process + ": there is no fitting data.win in it."); return; }
+                game.Find(dialog.SelectedPath);
+                settings["folder." + game.Id] = dialog.SelectedPath;
+                Keep();
+                MapGames();
+                Post(new Dictionary<string, object> { ["settings"] = settings });
+                Watch();
+            }
+        }
+
+        // ===[ Pictures and sounds, once for each version of the games ]===
+
+        private static string[] Have() => Directory.GetFiles(Art).Select(Path.GetFileNameWithoutExtension).ToArray();
+
+        private async void Extract(IEnumerable jobs)
+        {
+            if (extracting) return;
+            extracting = true;
+            var work = jobs.Cast<Dictionary<string, object>>().ToList();
+            try { await Task.Run(() => { foreach (var job in work) Extract(Convert.ToInt32(job["chapter"]), job); }); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception) { Toast("The pictures could not be made: " + e.Message); }
+            extracting = false;
+            Post(new Dictionary<string, object> { ["have"] = Have(), ["made"] = ++made });
+        }
+
+        private static void Extract(int chapter, Dictionary<string, object> job)
+        {
+            var data = Installed.Data(chapter);
+            if (data == null) return;
+            foreach (var kind in new[] { "icons", "sounds" })
+            {
+                var list = job[kind] as string;
+                if (string.IsNullOrEmpty(list)) continue;
+                string done = Path.Combine(Own, "made-" + chapter + "-" + kind + ".txt"), mark = "1 " + new FileInfo(data).Length + "\n" + list, names = Path.Combine(Own, "list.txt");
+                if (File.Exists(done) && File.ReadAllText(done) == mark) continue;
+                File.WriteAllText(names, list);
+                using (var tool = Process.Start(new ProcessStartInfo(Path.Combine(Here, "art.exe"), kind + " \"" + names + "\" \"" + data + "\" \"" + Art + "\"") { UseShellExecute = false, CreateNoWindow = true }))
+                    if (!tool.WaitForExit(120000)) { tool.Kill(); continue; }
+                File.WriteAllText(done, mark); // also when some are missing: not at every start
+            }
+        }
+
+        private void WindowIcon(string id)
+        {
+            var path = string.IsNullOrEmpty(id) || id.Any(letter => !char.IsLetterOrDigit(letter) && letter != '_') ? null : Path.Combine(Art, id + ".png");
+            if (path == null || !File.Exists(path)) { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); return; }
+            using (var picture = new Bitmap(path))
+            using (var large = new Bitmap(64, 64))
+            {
+                using (var draw = Graphics.FromImage(large))
+                {
+                    draw.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                    draw.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                    draw.DrawImage(picture, 0, 0, 64, 64);
+                }
+                Icon = Icon.FromHandle(large.GetHicon()); // shortcut: a handle stays for each change of the icon, a few in a lifetime
+            }
+        }
+
+        // ===[ For the test on a build server ]===
+
+        private async Task Photograph()
+        {
+            await Task.Delay(9000);
+            foreach (var page in new[] { "chooser", "home", "awards", "saves", "settings" })
+            {
+                await view.CoreWebView2.ExecuteScriptAsync("open('" + page + "')");
+                await Task.Delay(2500);
+                using (var file = File.Create(Path.Combine(Own, page + ".png"))) await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
+            }
+            Close();
+        }
+    }
+}

@@ -1,0 +1,568 @@
+'use strict';
+// The menus of the phone apps for the games that are installed on this PC. Everything about files, Steam and Discord is in Program.cs:
+// it posts its state here, and does what `tell` asks. The games are only started, never changed.
+const $ = id => document.getElementById(id);
+const tell = (command, more = {}) => window.chrome?.webview?.postMessage({ command, ...more });
+const pick = list => list[Math.floor(Math.random() * list.length)];
+const capital = name => name[0].toUpperCase() + name.slice(1);
+
+const data = {}; // awards, hosts, walkers, phone, wardrobe, lines, areas: the lists of the phone apps, see Android/tools/shared.py
+const state = { games: { undertale: {}, deltarune: {} }, saves: { undertale: {}, deltarune: {} }, settings: {}, have: [], look: [], version: '' };
+let game = 'undertale', page = null, have = new Set();
+
+function setting(key, otherwise) { return key in state.settings ? state.settings[key] : otherwise; }
+function set(key, value) { state.settings[key] = value; tell('set', { key, value }); }
+const calm = () => setting('calm', false) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function h(tag, props, ...children) {
+    const made = document.createElement(tag);
+    for (const [key, value] of Object.entries(props || {})) {
+        if (key.startsWith('on')) made.addEventListener(key.slice(2), value);
+        else if (key in made && key !== 'style') made[key] = value;
+        else if (value !== undefined) made.setAttribute(key, value);
+    }
+    made.append(...children.flat().filter(child => child != null && child !== false));
+    return made;
+}
+
+// ===[ Saves: SaveSummary.swift ]===
+
+const number = line => { const n = parseFloat(line); return Number.isFinite(n) ? Math.trunc(n) : -1; };
+const place = (which, room) => data.areas[which].find(([from, to]) => room >= from && room <= to)?.[2] ?? '';
+
+function undertaleSave(text) {
+    const l = (text || '').split(/\r\n|\n|\r/);
+    if (l.length < 549) return null;
+    const flag = i => number(l[30 + i]), save = { title: 'Save', name: l[0], level: number(l[1]), gold: number(l[10]), kills: number(l[11]), armour: number(l[29]), room: number(l[547]), seconds: Math.trunc(number(l[548]) / 30), flag };
+    if (Math.min(save.level, save.kills, save.room, save.seconds) < 0) return null;
+    save.place = place('undertale', save.room);
+    // The game's own list of what a genocide run has done, in order; how far it must be in each area.
+    const steps = [flag(202) >= 20, flag(45) === 4, flag(52) === 1, flag(53) === 1, flag(54) === 1, flag(57) === 2, flag(203) >= 16, flag(67) === 1, flag(81) === 1, flag(252) === 1,
+        flag(204) >= 18, flag(251) === 1 && flag(350) === 1, flag(402) === 1, flag(397) === 1, flag(205) >= 40, flag(425) === 1];
+    const first = steps.indexOf(false), done = flag(26) !== 0 ? 0 : first < 0 ? steps.length : first;
+    const needed = { Ruins: 1, Snowdin: 2, Waterfall: 7, Hotland: 12, CORE: 12, 'New Home': 16 }[save.place] ?? 17;
+    save.route = done >= needed ? 'Genocide so far' : save.kills === 0 ? 'No kills' : save.kills + (save.kills === 1 ? ' kill' : ' kills');
+    return save;
+}
+
+function deltaruneSave(text, chapter, slot, settings) {
+    const l = (text || '').split(/\r\n|\n|\r/);
+    while (l.length && !l[l.length - 1].trim()) l.pop();
+    if (l.length <= 100) return null;
+    const save = { chapter, name: l[0], gold: number(l[10]), level: number(l[12]), room: number(l[l.length - 2]), seconds: Math.trunc(number(l[l.length - 1]) / 30), finished: slot > 2 };
+    if (Math.min(save.level, save.room, save.seconds) < 0) return null;
+    save.title = `Chapter ${chapter}, slot ${slot % 3 + 1}${save.finished ? ', finished' : ''}`;
+    save.place = save.finished ? '' : place('deltarune', save.room);
+    let here = false;
+    save.route = '';
+    for (const line of (settings || '').split(/\r\n|\n|\r/)) {
+        if (line.startsWith('[')) here = line === `[G_${chapter}_${slot}]`;
+        if (here && line.startsWith('SideB=') && number(line.slice(6).replace(/"/g, '')) > 0) save.route = 'Weird route';
+    }
+    return save;
+}
+
+function saves(which = game) {
+    const files = state.saves[which];
+    if (which === 'undertale') return [undertaleSave(files.file0)].filter(Boolean);
+    const list = [];
+    for (let chapter = 1; chapter <= 7; chapter++) for (let slot = 0; slot < 6; slot++) list.push(deltaruneSave(files[`filech${chapter}_${slot}`], chapter, slot, files['dr.ini']));
+    return list.filter(Boolean);
+}
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+// ===[ Achievements: what a save can prove. The rest needs the phone app, which sees the fights ]===
+
+// Rooms of the story in order, version 1.08; the True Lab comes after all of them
+const story = room => room >= 4 && room <= 223 || room >= 230 && room <= 240 ? room : room >= 243 && room <= 263 ? 231 : -1;
+const undertaleProof = {
+    ut_ruins: s => story(s.room) >= 6, ut_home: s => story(s.room) >= 32, ut_leave: s => story(s.room) >= 44, ut_snowdin: s => story(s.room) >= 68, ut_waterfall: s => story(s.room) >= 82,
+    ut_hotland: s => story(s.room) >= 137, ut_core: s => story(s.room) >= 189, ut_newhome: s => story(s.room) >= 216, ut_corridor: s => story(s.room) >= 231,
+    ut_temmie: s => s.room === 128, ut_truelab: s => s.room >= 243 && s.room <= 263,
+    ut_toriel_spared: s => s.flag(45) === 5, ut_undyne_friend: s => s.flag(389) === 4, ut_onionsan: s => s.flag(496) >= 7,
+    ut_peace_ruins: s => s.kills === 0 && story(s.room) >= 44, ut_peace_snowdin: s => s.kills === 0 && story(s.room) >= 82, ut_peace_waterfall: s => s.kills === 0 && story(s.room) >= 137,
+    ut_peace_all: s => s.kills === 0 && s.level === 1 && story(s.room) >= 231, ut_quiet_ruins: s => s.flag(202) >= 20 && story(s.room) >= 44,
+    ut_temarmor: s => s.armour === 64, ut_rich: s => s.gold >= 1000,
+    ut_genocide: () => 'system_information_962' in state.saves.undertale,
+};
+const finished = chapter => s => s.finished && s.chapter === chapter;
+const been = (chapter, where, sure = true) => s => s.chapter === chapter && (s.place === where || sure && s.finished);
+const deltaruneProof = {
+    dr_ch1: finished(1), dr_ch2: finished(2), dr_ch3: finished(3), dr_ch4: finished(4), dr_ch5: finished(5), dr_king: finished(1), dr_queen: finished(2), dr_tenna: finished(3), dr_titan: finished(4), dr_flowery: finished(5),
+    dr_castletown: been(1, 'Castle Town'), dr_cyber: been(2, 'Cyber Field'), dr_city: been(2, 'Cyber City'), dr_green: been(3, 'Green Room', false), dr_church: been(4, 'Dark Sanctuary'), dr_garden: been(5, 'Garden'), dr_fcastle: been(5, 'Flower Castle'),
+    dr_rich: s => s.gold >= 5000,
+};
+const secrets = ['ut_tapper', 'ut_dog', 'ut_phone', 'dr_jarona', 'dr_bouquet'];
+const isHere = award => award.id in undertaleProof || award.id in deltaruneProof || secrets.includes(award.id);
+
+function check() {
+    const earned = setting('awards', {});
+    const proven = [];
+    for (const [proof, list] of [[undertaleProof, saves('undertale')], [deltaruneProof, saves('deltarune')]])
+        for (const [id, test] of Object.entries(proof)) if (!earned[id] && list.some(test)) proven.push(id);
+    unlock(proven);
+}
+
+function unlock(ids) {
+    const earned = { ...setting('awards', {}) }, now = data.awards.filter(a => ids.includes(a.id) && !earned[a.id]);
+    if (!now.length) return;
+    for (const award of now) earned[award.id] = new Date().toISOString();
+    set('awards', earned);
+    if (now.length > 3) toast(`${now.length} achievements from your saves`, now[0].id);
+    else for (const award of now) toast(`Achievement: ${award.title}`, award.id);
+}
+
+const toasts = [];
+function toast(text, picture) {
+    toasts.push([text, picture]);
+    if (toasts.length === 1) nextToast();
+}
+function nextToast() {
+    const [text, picture] = toasts[0];
+    $('toast').replaceChildren(...[have.has(picture) && h('img', { src: art(picture) }), text].filter(Boolean));
+    $('toast').classList.add('on');
+    setTimeout(() => { $('toast').classList.remove('on'); setTimeout(() => { toasts.shift(); if (toasts.length) nextToast(); }, 500); }, 3500);
+}
+
+// ===[ Pictures and sounds from the player's games ]===
+
+const art = id => `https://art.local/${id}.png?${state.made || 0}`;
+const soundId = sound => 's' + sound.replace(' ', '_').toLowerCase(); // "5 snd_x"
+const faceIds = face => { const [, sprite, ...frames] = face.split(' '); return frames.map(frame => [`talk_${sprite.toLowerCase()}_${frame}`, `${sprite} ${frame}`]); };
+const faces = face => faceIds(face).map(([id]) => id).filter(id => have.has(id));
+
+function extract() {
+    const jobs = {};
+    const want = (kind, id, spec) => { const [chapter, ...rest] = spec.split(' '); ((jobs[chapter] ??= { icons: new Set(), sounds: new Set() })[kind]).add(`${id} ${rest.join(' ')}`); };
+    const sound = name => name && want('sounds', soundId(name), name);
+    for (const award of data.awards) if (award.icon) want('icons', award.id, award.icon);
+    for (const item of data.wardrobe) if (item.kind === 'icon' && item.value) want('icons', 'icon_' + item.id, item.value);
+    for (const walker of data.walkers) {
+        for (let i = 0; i < walker.frames; i++) want('icons', `walk_${walker.id}_${i}`, `${walker.sprite} ${i}`);
+        (walker.clips || []).forEach(sound);
+    }
+    for (const host of Object.values(data.hosts)) {
+        for (const face of [host.faces, host.reactFaces, host.stand, host.scenery].flatMap(list => list || [])) for (const [id, spec] of faceIds(face)) want('icons', id, face.split(' ')[0] + ' ' + spec);
+        [host.voice, ...host.clips || [], ...host.reactClips || []].forEach(sound);
+    }
+    for (const call of Object.values(data.phone)) call.sounds.forEach(sound);
+    for (const item of data.wardrobe) if (item.kind === 'sounds') (item.value || 'snd_squeak snd_select').split(' ').forEach(name => sound('0 ' + name));
+    ['0 snd_noise', '0 snd_battlefall', '1 snd_noise', '1 snd_weaponpull_fast', '0 snd_phone'].forEach(sound);
+    for (const i of [0, 1]) want('icons', 'dog' + (i + 1), `0 spr_sleepdog ${i}`);
+    tell('extract', { jobs: Object.entries(jobs).map(([chapter, job]) => ({ chapter: +chapter, icons: [...job.icons].sort().join('\n'), sounds: [...job.sounds].sort().join('\n') })) });
+}
+
+const audio = new AudioContext(), buffers = {};
+async function play(sound, loud = 1) {
+    if (!setting('sounds', true) || running()) return false;
+    const id = soundId(sound);
+    if (!have.has(id)) return false;
+    try {
+        buffers[id] ??= fetch(`https://art.local/${id}.snd`).then(found => found.arrayBuffer()).then(bytes => audio.decodeAudioData(bytes));
+        const source = audio.createBufferSource(), gain = audio.createGain();
+        source.buffer = await buffers[id];
+        gain.gain.value = loud * setting('effectsVolume', 80) / 100;
+        source.connect(gain).connect(audio.destination);
+        return new Promise(done => { voice?.stop?.(); if (loud !== 0.99) voice = source; source.onended = () => done(true); source.start(); });
+    } catch { delete buffers[id]; return false; }
+}
+let voice = null; // whoever speaks is cut off by the next letter or clip; a blip (0.99) is not
+const worn = kind => { const list = data.wardrobe.filter(item => item.kind === kind); return list.find(item => item.id === setting('wear.' + kind)) || list[0]; };
+function blip(which) { play('0 ' + (worn('sounds').value || 'snd_squeak snd_select').split(' ')[which], 0.99); }
+
+const music = new Audio();
+music.loop = true;
+let calling = null, fade = 0;
+function song() {
+    if (calling) return calling;
+    const dark = game === 'deltarune' && page !== 'chooser', file = worn(dark ? 'darkSong' : 'song').value;
+    if (dark) return file ? 'mus/' + file : null;
+    return file || 'mus_shop.ogg';
+}
+const songAddress = file => file.startsWith('mus/') ? state.games.deltarune.folder && 'https://dr.local/' + file : state.games.undertale.folder && 'https://ut.local/' + file;
+function tune(quiet = false) {
+    const file = song(), address = !quiet && setting('music', true) && !running() && file ? songAddress(file) : null;
+    clearInterval(fade);
+    if (!address) { music.pause(); music.removeAttribute('src'); return; }
+    const full = setting('musicVolume', 60) / 100;
+    if (music.src === address) { music.volume = full; return; }
+    music.src = address;
+    music.volume = 0;
+    music.play().catch(() => {});
+    fade = setInterval(() => { music.volume = Math.min(full, music.volume + full / 20); if (music.volume >= full) clearInterval(fade); }, 75);
+}
+/** As in phone.json: of the sounds and the songs the first one that is there. */
+async function call(sounds, songs) {
+    calling = songs.find(songAddress) || null;
+    tune();
+    for (const sound of sounds) if (have.has(soundId(sound))) { play(sound); break; }
+}
+
+// ===[ Parts of a page ]===
+
+const back = () => ({ chooser: null, home: 'chooser' })[page] === undefined ? open('home') : page === 'home' && open('chooser');
+
+function item(title, action, { detail, icon, picture, mark, boxed = true, chosen = false, big = false, disabled = false } = {}) {
+    return h('button', { className: `item ${boxed ? 'boxed' : ''} ${chosen ? 'chosen' : ''} ${big ? 'big' : ''}`, disabled, onclick: () => { blip(1); action(); } },
+        picture && have.has(picture) ? h('img', { src: art(picture), alt: '' }) : icon && h('i', { className: 'icon', style: `--i:url(data/own/${icon}.png)` }),
+        h('span', {}, title, detail && h('small', {}, detail)), mark && h('em', {}, mark));
+}
+const toggle = (title, key, otherwise, detail, after) => item(title, () => { set(key, !setting(key, otherwise)); after?.(); render(); }, { boxed: false, detail, mark: setting(key, otherwise) ? '[ON]' : '[OFF]' });
+const box = (...children) => h('div', { className: 'box' }, ...children);
+const note = text => h('div', { className: 'note' }, text);
+
+let typing = 0;
+/** Letters that come one by one, with whoever says them. `next` gives another line, null = leave it. */
+function talk(line, next, { voice: sound, face = () => [], clip = () => '' } = {}) {
+    const words = h('p'), head = h('img', { alt: '', hidden: true }), view = h('button', { className: 'item talk box', onclick: () => { const other = next(line); if (other != null) say(other); } }, head, words);
+    function say(text) {
+        line = text;
+        const pictures = face(line), own = clip(line), mine = ++typing;
+        view.setAttribute('aria-label', line);
+        head.hidden = !pictures.length;
+        head.onload = () => { const unit = Math.max(1, Math.floor(110 / head.naturalWidth)); head.style.width = head.naturalWidth * unit + 'px'; };
+        if (pictures.length) head.src = art(pictures[0]);
+        if (own) play(own);
+        let shown = 0;
+        const rest = h('span', { style: 'visibility:hidden' }); // keeps the box from growing
+        const step = () => {
+            if (mine !== typing || !view.isConnected && shown > 1) return;
+            words.replaceChildren(line.slice(0, shown), rest);
+            rest.textContent = line.slice(shown);
+            if (pictures.length > 1 && shown % 3 === 0) head.src = art(pictures[shown >= line.length ? 0 : shown / 3 % pictures.length]);
+            if (shown >= line.length) { if (pictures.length) head.src = art(pictures[0]); return; }
+            if (sound && !own && shown % 2 && /\p{L}/u.test(line[shown])) play(sound, 0.6);
+            shown++;
+            setTimeout(step, 45);
+        };
+        step();
+    }
+    setTimeout(() => say(line));
+    return view;
+}
+
+/** Somebody from the games who looks after a page, see hosts.json. */
+function host(name, reacts = false) {
+    const guest = data.hosts[name];
+    if (!guest || !faces(guest.faces[0]).length) return null;
+    const find = (line, first, second) => { for (const [lines, list] of [[guest.lines, first], [guest.react, second]]) { const at = lines?.indexOf(line) ?? -1; if (at >= 0 && list?.[at]) return list[at]; } return ''; };
+    return talk(pick(reacts && guest.react || guest.lines), line => pick(guest.lines.filter(other => other !== line)),
+        { voice: guest.voice, face: line => faces(find(line, guest.faces, guest.reactFaces) || guest.faces[0]), clip: line => find(line, guest.clips, guest.reactClips) });
+}
+
+function title(text) {
+    let taps = 0;
+    return h('h1', { onclick: () => { blip(0); if (++taps === 10) unlock(['ut_tapper']); } }, text);
+}
+
+// ===[ The pages ]===
+
+const names = { undertale: 'UNDERTALE', deltarune: 'DELTARUNE' };
+const running = () => state.games.undertale.running ? 'undertale' : state.games.deltarune.running ? 'deltarune' : null;
+const scenes = { chooser: 'cave', home: () => game === 'undertale' ? 'cave' : 'forge', awards: 'snow', wardrobe: 'marsh', garden: 'marsh', saves: 'ruins', settings: 'marsh', phone: 'cave' };
+let flower = 'flowery', reacted = false, dialled = '', heard = '', dogHere = Math.random() < 1 / 30;
+const homeLine = () => {
+    const now = new Date(), day = (now.getMonth() + 1) * 100 + now.getDate(), luck = 1 + Math.floor(Math.random() * 100), dark = game === 'deltarune';
+    if (luck === 33 || luck === 34) return RING;
+    if (luck === 61) return '* (Someone was just here.)';
+    const special = { 1224: '* It is snowing on the menu.\n* Nobody ordered this.', 1225: '* It is snowing on the menu.\n* Nobody ordered this.', 1231: '* The last page of the year.\n* It has been saved.',
+        101: '* A new year.\n* The save files did not notice.', 915: '* Long ago today, someone fell down a hole.', 1031: dark ? '* Long ago tonight, someone else woke up.' : '* Something flaps above the buttons.\n* It only wants to look.' }[day];
+    return special || (now.getHours() < 5 ? '* It is late.\n* The heart is awake if you are.' : pick(data.lines));
+};
+const RING = '* (Ring...)\n* (It comes from inside this box.)';
+const hasGarden = () => data.hosts['garden.aqua'].stand.some(stand => faces(stand).length);
+
+const pages = {
+    chooser: () => [title('GAMES'),
+        ...['undertale', 'deltarune'].map(which => state.games[which].folder
+            ? item(names[which], () => { game = which; set('last', which); open('home'); }, { big: true, detail: running() === which ? 'Running' : setting('last') === which ? 'Last played' : null, chosen: setting('last') === which })
+            : item(names[which], () => tell('choose', { game: which }), { big: true, detail: 'Not found in Steam. Click to choose its folder.' }))],
+
+    home: () => {
+        const other = running();
+        return [title(names[game]), box(
+            item(other ? `${names[other]} is running` : 'Play', begin, { icon: 'icon_play', disabled: !!other }),
+            item('Achievements', () => open('awards'), { icon: 'icon_awards' }),
+            item('Wardrobe', () => open('wardrobe'), { icon: 'icon_wardrobe' }),
+            game === 'deltarune' && hasGarden() && item('Garden', () => { flower = pick(flowers)[0]; open('garden'); }, { icon: 'icon_flower' }),
+            item('Settings', () => open('settings'), { icon: 'icon_settings' }),
+            item('Saves', () => open('saves'), { icon: 'icon_saves' }),
+            item('Games', () => open('chooser'))),
+        talk(homeLine(), line => { if (line === RING) { dialled = ''; heard = '* (A dialling tone.)'; open('phone'); return null; } let next; do next = homeLine(); while (next === line); return next; }),
+        dogHere && have.has('dog1') && dog()];
+    },
+
+    awards: () => {
+        const earned = setting('awards', {}), all = data.awards.filter(a => a.game === game), here = all.filter(isHere), phone = all.filter(a => !isHere(a));
+        const row = award => { const got = earned[award.id], secret = award.hidden && !got; return item(secret ? '???' : award.title, () => {}, { boxed: false, chosen: !!got, detail: secret ? 'A secret' : award.text, picture: got && award.id, icon: got ? 'icon_awards' : 'icon_lock', mark: got ? '*' : null }); };
+        return [title('ACHIEVEMENTS'), item('Back', back), host(game === 'undertale' ? 'awards' : 'awards.deltarune'),
+            box(h('div', { style: 'color:var(--yellow);font-size:28px' }, `${here.filter(a => earned[a.id]).length} of ${here.length}`)),
+            note('These are read from your saves, also from before you had this launcher. Save in the game and they turn up here.'), box(...here.map(row)),
+            h('h2', {}, 'Only in the phone app'), note('It runs the games itself, so it can see fights and hits. A save cannot show those.'), box(...phone.map(row))];
+    },
+
+    wardrobe: () => {
+        const earned = setting('awards', {}), kinds = [['icon', "Window's icon"], ['soul', "Soul's colour"], ['backdrop', 'Backdrop'], ['song', "Song of UNDERTALE's menus"], ['darkSong', "Song of DELTARUNE's menus"], ['sounds', 'Sounds of the menus']];
+        const free = entry => { const award = data.awards.find(a => a.id === entry.award); return !award || earned[award.id] || !isHere(award) ? null : award; };
+        const possible = entry => entry.kind !== 'backdrop' || !entry.value || entry.value === 'black' || lookFor(entry.value);
+        const reacts = reacted;
+        reacted = false;
+        return [title('WARDROBE'), item('Back', back), host(game === 'deltarune' && faces(data.hosts['wardrobe.deltarune'].faces[0]).length ? 'wardrobe.deltarune' : 'wardrobe', reacts),
+            ...kinds.flatMap(([kind, name]) => [h('h2', {}, name), box(...data.wardrobe.filter(entry => entry.kind === kind && possible(entry)).map(entry => {
+                const award = free(entry), mine = worn(kind) === entry;
+                return item(award ? '???' : entry.name, () => { if (award) return; reacted = true; set('wear.' + kind, entry.id); dress(); tune(); render(); if (kind === 'sounds') blip(1); },
+                    { boxed: false, chosen: mine, mark: mine ? '*' : null, detail: award ? `For "${award.title}": ${award.text}` : null, picture: kind === 'icon' && !award && 'icon_' + entry.id, icon: award ? 'icon_lock' : null });
+            }))])];
+    },
+
+    garden: () => {
+        const met = setting('garden.met', {});
+        return [title('GARDEN'), item('Back', back), h('div', { className: 'visit' }, stage(met), host('garden.' + flower)), note(`${Object.keys(met).length} of ${flowers.length} visited`)];
+    },
+
+    saves: () => [title('SAVES'), item('Back', back), host(game === 'undertale' ? 'saves' : 'saves.deltarune'),
+        ...saves().map(save => box(h('div', { className: 'save' }, h('b', {}, save.name), h('b', {}, 'LV ' + save.level), h('b', {}, clock(save.seconds)), save.place && h('div', {}, save.place), h('small', {}, [save.title, save.route].filter(Boolean).join(', '))))),
+        !saves().length && box('No saves yet. They appear here once you save in the game.'),
+        box(item('Back up saves', () => tell('backup', { game }), { icon: 'icon_saves' }), item('Open the backups', () => tell('show', { what: 'backups' })), item('Open the saves', () => tell('show', { what: game }))),
+        note('A backup is a zip with a copy of every save. The phone app can import it. This launcher never changes your saves.')],
+
+    settings: () => {
+        const slider = (name, key, otherwise) => h('label', { className: 'item' }, h('span', {}, name), h('input', { type: 'range', min: 0, max: 100, value: setting(key, otherwise), oninput: event => { set(key, +event.target.value); tune(); } }));
+        return [title('SETTINGS'), item('Back', back), host('settings'),
+            h('h2', {}, 'Sound'), box(slider('Music', 'musicVolume', 60), slider('Effects', 'effectsVolume', 80), toggle('Menu music', 'music', true, null, tune), toggle('Menu sounds', 'sounds', true)),
+            h('h2', {}, 'Picture'), box(toggle('Calm menus', 'calm', false, 'No petals, no snow, nobody walking by.')),
+            h('h2', {}, 'Discord'), box(toggle('Show what I play', 'discord', true, { off: 'Off', none: 'It needs an application ID first, see below.', waiting: 'Discord is not running.', on: 'Connected' }[state.discord] || '', presence),
+                !state.builtInId && h('label', { className: 'item' }, h('span', {}, 'Application ID'), h('input', { type: 'text', value: setting('discordId', ''), placeholder: '17 to 20 digits', maxLength: 20, onchange: event => { set('discordId', event.target.value.replace(/\D/g, '')); presence(); } }))),
+            note('Friends see the game, the area and your LV, or the page of the menus. Never the name in your save.'),
+            h('h2', {}, 'Games'), box(...['undertale', 'deltarune'].map(which => item(names[which], () => tell('choose', { game: which }), { boxed: false, detail: state.games[which].folder || 'Not found. Click to choose its folder.', mark: '>' }))),
+            note(`Version ${state.version}. A fan-made launcher, not by the makers of the games. It needs your own copies and never changes them.`)];
+    },
+
+    phone: () => {
+        const press = key => {
+            if (key === 'C') dialled = '';
+            else if (key !== 'Call') { if (dialled.length < 4) dialled += key; }
+            else if (dialled.length < 4) heard = '* (It wants four digits.)';
+            else {
+                const found = data.phone[dialled], answered = { ...setting('phone', {}) };
+                heard = found?.text || '* It rings for a long time.\n* Nobody picks up.';
+                call(found?.sounds || ['0 snd_phone'], found?.songs || []);
+                if (found) { answered[dialled] = true; set('phone', answered); }
+                if (Object.keys(answered).length >= 3) unlock(['ut_phone']);
+                if (dialled === '5276') unlock(['dr_jarona']);
+                dialled = '';
+            }
+            render();
+        };
+        return [title('PHONE'), item('Hang up', back), box(h('div', { className: 'number' }, dialled.padEnd(4, '-')), h('div', { className: 'keys' }, ...['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'Call'].map(key => item(key, () => press(key))))), box(h('p', { style: 'white-space:pre-wrap;margin:0' }, heard))];
+    },
+};
+
+function dog() {
+    const picture = h('img', { src: art('dog1'), alt: '', height: 60 });
+    const sleeping = setInterval(() => { if (!picture.isConnected) return clearInterval(sleeping); picture.src = art(picture.src.includes('dog1') ? 'dog2' : 'dog1'); }, 700);
+    return h('button', { className: 'dog item', style: 'width:auto', 'aria-label': 'A sleeping dog', onclick: event => { dogHere = false; event.currentTarget.remove(); play('0 snd_pombark'); unlock(['ut_dog']); } }, picture);
+}
+
+// GardenStage in GardenView.swift: where the feet are, in the game's pixels, 320 wide
+const flowers = [['green', 58, 176], ['yellow', 126, 176], ['flowery', 194, 176], ['blue', 262, 176], ['aqua', 42, 252], ['orange', 121, 252], ['seth', 199, 252], ['pink', 278, 252]];
+function stage(met) {
+    const unit = Math.max(1, Math.floor(Math.min((innerWidth - 400) / 324, (innerHeight - 200) / 276))), view = h('div', { className: 'stage', style: `width:${320 * unit + 8}px;height:${276 * unit}px` });
+    const put = (id, x, feet, into = view) => { const picture = h('img', { alt: '', src: art(id) }); picture.onload = () => { const side = picture.naturalWidth * unit; Object.assign(picture.style, { width: side + 'px', left: x * unit - side / 2 + 'px', top: feet * unit - side + 'px' }); }; into.append(picture); };
+    const [tree, field] = data.hosts['garden.flowery'].scenery.map(name => faces(name)[0]);
+    if (tree) put(tree, 160, 172);
+    if (field) put(field, 160, 318);
+    for (const [name, x, feet] of flowers) {
+        const stand = faces(data.hosts['garden.' + name].stand[0]), picture = h('img', { alt: '', src: stand.length ? art(stand[0]) : '' });
+        picture.onload = () => { picture.style.width = picture.naturalWidth * unit + 'px'; };
+        const beat = setInterval(() => { if (!view.isConnected && document.body.contains(picture) === false && beats++ > 2) return clearInterval(beat); if (stand.length > 1) picture.src = art(stand[Math.floor(Date.now() / 500) % stand.length]); }, 500);
+        let beats = 0;
+        view.append(h('button', { className: `item ${met[name] ? 'met' : ''} ${name === flower ? 'chosen' : ''}`, style: `left:${(x - 38) * unit}px;top:${(feet + 14 - 84) * unit}px;width:${76 * unit}px;height:${84 * unit}px`, onclick: () => { blip(1); flower = name; visit(); render(); } }, picture, h('span', {}, capital(name))));
+    }
+    return view;
+}
+function visit() {
+    const met = { ...setting('garden.met', {}), [flower]: true };
+    set('garden.met', met);
+    calling = data.hosts['garden.' + flower].song;
+    tune();
+    if (flowers.every(([name]) => met[name])) unlock(['dr_bouquet']);
+    presence();
+}
+
+// ===[ Showing them ]===
+
+function open(name) {
+    if (page === 'phone' || page === 'garden') calling = null;
+    page = name;
+    $('page').scrollTop = 0;
+    if (name === 'garden') visit();
+    render(true);
+    dress();
+    tune();
+    presence();
+}
+
+function render(fresh = false) {
+    const column = h('div', { className: 'column' + (page === 'garden' ? ' wide' : '') }, ...pages[page]()), old = [...document.querySelectorAll('.item')].indexOf(document.activeElement);
+    typing++;
+    $('page').replaceChildren(column);
+    const all = [...column.querySelectorAll('.item')];
+    (page === 'garden' && fresh && column.querySelector('.stage .chosen') || all[fresh ? (page === 'home' || page === 'chooser' ? 0 : 1) : old] || all[0])?.focus({ preventScroll: !fresh });
+}
+
+const lookFor = name => name.startsWith('wall') ? state.look.includes(`game_wall_area${name.slice(4)}.png`) && `https://look.local/game_wall_area${name.slice(4)}.png`
+    : state.look.includes(`game_scene_${name}.png`) ? `https://look.local/game_scene_${name}.png` : ['cave', 'snow', 'marsh', 'forge'].includes(name) && `data/own/scene_${name}.png`;
+
+function dress() {
+    const soul = worn('soul').value, backdrop = worn('backdrop').value, own = scenes[page], name = backdrop || (typeof own === 'function' ? own() : own);
+    document.documentElement.style.setProperty('--soul', soul && soul !== 'rainbow' ? '#' + soul : '#f01838');
+    document.body.className = [soul === 'rainbow' && 'rainbow', calm() && 'calm'].filter(Boolean).join(' ');
+    const address = name === 'black' ? null : lookFor(name) || lookFor('cave');
+    $('scene').className = name.startsWith('wall') ? 'wall' : '';
+    $('scene').style.backgroundImage = address ? `url(${address})` : 'none';
+    tell('icon', { id: worn('icon').value ? 'icon_' + worn('icon').id : '' });
+}
+
+function begin() {
+    if (running() || !$('start').hidden) return;
+    const from = document.activeElement?.getBoundingClientRect?.(), dark = game === 'deltarune';
+    if (calm() || !from) { tune(true); tell('play', { game }); return; }
+    const overlay = $('start'), heart = overlay.firstElementChild, began = performance.now(), x = from.left - 16, y = from.top + from.height / 2;
+    overlay.hidden = false;
+    tune(true);
+    for (let i = 0; i < 3; i++) setTimeout(() => play(dark ? '1 snd_noise' : '0 snd_noise'), i * 167);
+    setTimeout(() => play(dark ? '1 snd_weaponpull_fast' : '0 snd_battlefall'), 500);
+    const step = () => {
+        const time = (performance.now() - began) / 1000, fall = Math.min(1, Math.max(0, (time - 0.5) / 0.4));
+        heart.style.opacity = time >= 0.5 || Math.floor(time * 10) % 2 === 0 ? 1 : 0;
+        heart.style.left = x + (innerWidth / 2 - x) * fall + 'px';
+        heart.style.top = y + (innerHeight * 0.8 - y) * fall + 'px';
+        if (time < 1.05) return requestAnimationFrame(step);
+        tell('play', { game });
+        setTimeout(() => { overlay.hidden = true; if (!running()) tune(); }, 4000); // Steam takes a moment
+    };
+    step();
+}
+
+// ===[ What moves behind and in front: Liveliness.swift ]===
+
+function season() {
+    if (page === 'garden') return 'blossom';
+    const now = new Date(), day = (now.getMonth() + 1) * 100 + now.getDate();
+    if (day >= 1224 && day <= 1226) return 'snow';
+    if (day === 1231 || day === 101 || day === 1031 && game === 'deltarune') return 'confetti';
+    if (day === 915) return 'petals';
+    return day >= 1025 && day <= 1031 ? 'bats' : null;
+}
+const colours = { snow: ['#fff'], petals: ['#ffd640', '#ffee90'], blossom: ['#ff7898', '#ffb4c8'], bats: ['#a070e0'], confetti: ['#f01838', '#ff8c1e', '#ffe040', '#30d050', '#40d8f0', '#3c6cff', '#d050e0'] };
+const bat = [['#.......#', '##.#.#.##', '#########', '..#####..', '....#....'], ['...#.#...', '..#####..', '.#######.', '##.###.##', '#...#...#']];
+function weather() {
+    const canvas = $('weather'), kind = calm() || document.hidden ? null : season(), w = canvas.width = innerWidth, height = canvas.height = innerHeight, time = Date.now() / 1000 % 100000;
+    if (!kind) return;
+    const draw = canvas.getContext('2d'), square = (x, y, a, b) => draw.fillRect(Math.round(x / 3) * 3, Math.round(y / 3) * 3, a, b);
+    draw.globalAlpha = 0.75;
+    if (kind === 'bats') for (let i = 0; i < 8; i++) {
+        const x = (time * (30 + i * 11 % 25) + i * 131) % (w + 60) - 30, y = height * (0.08 + i * 37 % 80 / 100) + Math.sin(time * 1.5 + i) * 18;
+        draw.fillStyle = colours.bats[0];
+        bat[Math.floor(time * 5 + i) % 2].forEach((line, row) => [...line].forEach((mark, column) => { if (mark === '#') square(x + column * 3, y + row * 3, 3, 3); }));
+    } else for (let i = 0; i < 70; i++) {
+        const y = (time * (18 + i * 7 % 23) + i * 97) % (height + 12) - 12, x = i * 61 % 100 / 100 * w + Math.sin(time * 0.6 + i) * 12, turned = Math.floor(time * 3 + i) % 2 === 0, side = i % 3 ? 3 : 6;
+        draw.fillStyle = colours[kind][i % colours[kind].length];
+        kind === 'snow' ? square(x, y, side, side) : square(x, y, turned ? 6 : 3, turned ? 3 : 6);
+    }
+}
+
+let touched = Date.now(), walking = false;
+async function walkBy() {
+    if (walking || calm() || running() || document.hidden || Date.now() - touched < 20000) return;
+    const rare = Math.random() < 1 / 66, ready = data.walkers.filter(w => w.game === game && !!w.rare === rare && have.has(`walk_${w.id}_0`));
+    if (!ready.length) return;
+    walking = true;
+    const walker = pick(ready), frames = Array.from({ length: walker.frames }, (_, i) => `walk_${walker.id}_${i}`).filter(id => have.has(id)), toRight = Math.random() < 0.5, picture = h('img', { src: art(frames[0]), alt: '' }), began = Date.now();
+    await picture.decode().catch(() => {});
+    const side = picture.naturalWidth * 3;
+    picture.style.width = side + 'px';
+    if (toRight !== !!walker.right) picture.style.transform = 'scaleX(-1)';
+    $('walk').append(picture);
+    if (walker.clips) play(pick(walker.clips));
+    let frame = -1;
+    const step = () => {
+        const time = (Date.now() - began) / 1000, way = time * walker.speed * 1.5 - side, now = Math.floor(time * 6) % frames.length;
+        if (way > innerWidth) { picture.remove(); walking = false; touched = Date.now(); return; }
+        if (now !== frame) picture.src = art(frames[frame = now]);
+        picture.style.left = (toRight ? way : innerWidth - side - way) + 'px';
+        setTimeout(step, 33);
+    };
+    step();
+}
+
+// ===[ Discord: what friends see ]===
+
+let since = Math.floor(Date.now() / 1000), shown = '';
+function presence() {
+    const active = running(), newest = active && saves(active).filter(s => !s.finished).pop();
+    const now = active ? { details: names[active], state: [newest?.chapter && `Chapter ${newest.chapter}`, newest?.place, newest && `LV ${newest.level}`].filter(Boolean).join(', ') || 'Just started' }
+        : { details: 'In the menus', state: page === 'garden' ? `Visiting ${capital(flower)} in the garden` : page === 'wardrobe' ? 'Trying on hearts' : page === 'awards' ? 'Counting achievements' : page === 'phone' ? 'On the phone' : 'Deciding what to play' };
+    if (now.details !== shown) { shown = now.details; since = Math.floor(Date.now() / 1000); }
+    tell('presence', { ...now, start: since });
+}
+
+// ===[ Keys, a controller, and news from Program.cs ]===
+
+function move(dx, dy) {
+    const all = [...document.querySelectorAll('.item:not(:disabled)')], from = document.activeElement?.classList.contains('item') ? document.activeElement.getBoundingClientRect() : null;
+    if (!from) return all[0]?.focus();
+    let best = null, least = Infinity;
+    for (const other of all) {
+        if (other === document.activeElement) continue;
+        const to = other.getBoundingClientRect(), x = to.left + to.width / 2 - from.left - from.width / 2, y = to.top + to.height / 2 - from.top - from.height / 2, ahead = x * dx + y * dy, aside = Math.abs(x * dy) + Math.abs(y * dx);
+        if (ahead > 4 && (dx ? aside < Math.max(from.height, to.height) * 0.6 : true) && ahead + aside * 2 < least) { least = ahead + aside * 2; best = other; }
+    }
+    best?.focus();
+}
+function key(name) {
+    touched = Date.now();
+    if (!$('start').hidden) return true;
+    const way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[name], range = document.activeElement?.querySelector?.('input[type=range]') || document.activeElement?.type === 'range' && document.activeElement;
+    if (range && way?.[0]) { range.value = +range.value + way[0] * 5; range.dispatchEvent(new Event('input')); return true; }
+    if (way) { move(...way); return true; }
+    if (['z', 'Z', 'Enter', ' '].includes(name)) { document.activeElement?.click(); return true; }
+    if (['x', 'X', 'Escape', 'Backspace'].includes(name)) { blip(1); back(); return true; }
+}
+addEventListener('keydown', event => { if (event.target.type !== 'text' && !event.ctrlKey && !event.altKey && key(event.key)) event.preventDefault(); });
+addEventListener('pointerdown', () => { touched = Date.now(); audio.resume(); });
+let over = null;
+addEventListener('mousemove', event => { const now = event.target.closest?.('.item:not(:disabled)'); if (now && now !== over && document.activeElement?.type !== 'text') now.focus({ preventScroll: true }); over = now; });
+addEventListener('focusin', event => { if (event.target.classList.contains('item') && event.relatedTarget?.isConnected) blip(0); });
+document.addEventListener('contextmenu', event => event.preventDefault());
+
+const held = {};
+function pad() {
+    const now = navigator.getGamepads?.().find(Boolean);
+    if (!now || running() || !document.hasFocus()) return;
+    const [x, y] = now.axes, down = { ArrowUp: now.buttons[12]?.pressed || y < -0.5, ArrowDown: now.buttons[13]?.pressed || y > 0.5, ArrowLeft: now.buttons[14]?.pressed || x < -0.5, ArrowRight: now.buttons[15]?.pressed || x > 0.5, Enter: now.buttons[0]?.pressed, Escape: now.buttons[1]?.pressed };
+    for (const [name, is] of Object.entries(down)) { if (is && !held[name]) key(name); held[name] = is; }
+}
+
+function news(change) {
+    const wasRunning = running(), folders = JSON.stringify([state.games.undertale.folder, state.games.deltarune.folder, state.games.deltarune.chapters]);
+    if (change.toast) { toast(change.toast); return; }
+    Object.assign(state, change);
+    if (change.have) have = new Set(change.have);
+    if (folders !== JSON.stringify([state.games.undertale.folder, state.games.deltarune.folder, state.games.deltarune.chapters])) extract();
+    if (!page) { game = setting('last', 'undertale'); if (!state.games[game].folder) game = state.games.undertale.folder ? 'undertale' : 'deltarune'; open('chooser'); }
+    else if (document.activeElement?.type !== 'text' && (change.games || change.have || change.saves && page === 'saves' || change.discord && page === 'settings')) { if (!(page === 'garden' && !change.have)) render(); }
+    if (change.saves) check();
+    if (wasRunning !== running()) { if (!running()) $('start').hidden = true; tune(); }
+    if (change.games || change.saves) presence();
+}
+
+(async () => {
+    await Promise.all(['awards', 'hosts', 'walkers', 'phone', 'wardrobe', 'lines', 'areas'].map(async name => { data[name] = await (await fetch(`data/${name}.json`)).json(); }));
+    window.chrome?.webview?.addEventListener('message', event => news(event.data));
+    setInterval(weather, 66);
+    setInterval(pad, 33);
+    setInterval(walkBy, 1000);
+    tell('ready');
+})();
