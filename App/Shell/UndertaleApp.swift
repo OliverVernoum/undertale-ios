@@ -41,6 +41,7 @@ final class AppModel: ObservableObject {
 
     init() {
         AppSettings.register()
+        bs_set_pack_folder(PackStore.shared.folder.path)
         DojoScratch.removeLeftovers()
         ModLibrary.applyBundledDefaults()
         ControllerManager.shared.start()
@@ -70,6 +71,13 @@ extension AppModel {
             let look = UserDefaults.standard.integer(forKey: "look")
             controls.portraitLook = look == 8 ? -1 : look // a launch argument cannot be negative
             controls.save()
+        }
+        // `-pack file` opens an update file, `-applypack file` also says yes.
+        if let path = UserDefaults.standard.string(forKey: "pack") { UpdatePacks.shared.open(URL(fileURLWithPath: path)) }
+        if let path = UserDefaults.standard.string(forKey: "applypack") {
+            do {
+                UpdatePacks.shared.apply(try UpdatePack.read(Data(contentsOf: URL(fileURLWithPath: path)), build: Updater.build))
+            } catch { Updater.shared.message = error.localizedDescription }
         }
         switch UserDefaults.standard.string(forKey: "screen") {
         case "home": screen = .home
@@ -146,6 +154,7 @@ struct RootView: View {
         }
         .updateDialogs(isActive: !model.showSettings && looks.progress == nil && library.message == nil
             && [.home, .chooser, .deltaruneHome].contains(model.screen))
+        .onOpenURL { UpdatePacks.shared.open($0) }
         .onAppear {
             updateMusic(model.screen)
             library.keepBuiltIn()

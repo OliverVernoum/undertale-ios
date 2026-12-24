@@ -114,6 +114,7 @@ struct SettingsView: View {
             assistBox
             if game == .undertale { gameBox }
             UpdateBox()
+            PackBox()
             PixelButton(title: "About and licences") { page = .about }
         }
         .updateDialogs()

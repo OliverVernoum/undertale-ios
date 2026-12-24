@@ -17,6 +17,9 @@ final class LookMaker: ObservableObject {
     /// Changes with the pictures, so that every screen is drawn again.
     @Published private(set) var look = 0
 
+    /// After an update file changed pictures.
+    func redraw() { look += 1 }
+
     func makeIfNeeded() {
         let game = GameLibrary.dataWin
         guard progress == nil, !Art.isBundled, GameLibrary.shared.hasGame, !GameLibrary.shared.isImporting, !bs_is_running(),

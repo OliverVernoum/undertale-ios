@@ -74,13 +74,18 @@ final class Updater: ObservableObject {
 
 private struct UpdateDialogs: ViewModifier {
     @ObservedObject private var updater = Updater.shared
+    @ObservedObject private var packs = UpdatePacks.shared
     let isActive: Bool
 
     func body(content: Content) -> some View {
         content
-            .pixelDialog(isPresented: Binding(get: { isActive && updater.offering }, set: { if !$0 { updater.offering = false } }),
+            .pixelDialog(isPresented: Binding(get: { isActive && packs.pending != nil }, set: { if !$0 { packs.pending = nil } }),
+                         message: packs.pending.map(packs.question) ?? "", choices: packs.pending.map { pack in
+                             [DialogChoice("Apply") { packs.apply(pack) }, DialogChoice("Cancel")]
+                         } ?? [])
+            .pixelDialog(isPresented: Binding(get: { isActive && packs.pending == nil && updater.offering }, set: { if !$0 { updater.offering = false } }),
                          message: updater.offer, choices: updater.choices)
-            .pixelDialog(isPresented: Binding(get: { isActive && !updater.offering && updater.message != nil },
+            .pixelDialog(isPresented: Binding(get: { isActive && packs.pending == nil && !updater.offering && updater.message != nil },
                                               set: { if !$0 { updater.message = nil } }),
                          message: updater.message ?? "", choices: [DialogChoice("OK")])
     }

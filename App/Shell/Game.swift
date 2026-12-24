@@ -7,6 +7,35 @@ struct ShellError: LocalizedError {
     init(_ message: String) { errorDescription = message }
 }
 
+/// Atomically puts the staged folder at `target`; on failure `target` is left as it was.
+func installFolder(_ staged: URL, at target: URL) throws {
+    let fm = FileManager.default
+    try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+    if fm.fileExists(atPath: target.path) {
+        _ = try fm.replaceItemAt(target, withItemAt: staged)
+    } else {
+        try fm.moveItem(at: staged, to: target)
+    }
+}
+
+/// A fresh empty folder on the same volume as `target`.
+func makeStagingFolder(for target: URL) throws -> URL {
+    let fm = FileManager.default
+    let parent = target.deletingLastPathComponent()
+    try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+    let temp = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: parent, create: true)
+    let staged = temp.appendingPathComponent(target.lastPathComponent, isDirectory: true)
+    try fm.createDirectory(at: staged, withIntermediateDirectories: true)
+    return staged
+}
+
+func excludeFromBackup(_ url: URL) throws {
+    var url = url
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try url.setResourceValues(values)
+}
+
 /// The games the app can hold. UNDERTALE's folders and keys must never change: saves live there.
 enum Game: String, CaseIterable {
     case undertale, deltarune

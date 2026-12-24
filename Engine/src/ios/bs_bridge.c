@@ -234,7 +234,7 @@ static bool startGame(const char* dataWinPath, const char* savesPath, uint32_t h
 
     if (gExtrasOn) {
         ExtrasConsole_start(runner);
-        VisualExtras_start(runner, savesPath);
+        VisualExtras_start(runner, dataWinPath, savesPath);
     }
     Runner_initFirstRoom(runner);
     gRunner = runner;

@@ -13,6 +13,7 @@
 #include "extras.h"
 #include "extras_assist.h"
 #include "extras_mewmew_pck.h"
+#include "extras_pack.h"
 #include "instance.h"
 #include "log.h"
 #include "ma_audio_system.h"
@@ -1409,11 +1410,9 @@ bool ExtrasMewmew_practice(int32_t level) {
 
 void ExtrasMewmew_start(Runner* runner, const char* dataWinPath, const char* savesPath) {
     char path[1024];
-    const char* slash = strrchr(dataWinPath, '/');
-    int32_t folder = slash != nullptr ? (int32_t) (slash - dataWinPath) + 1 : 0;
-    snprintf(path, sizeof(path), "%.*smewmew.pck", folder, dataWinPath);
+    if (!ExtrasPack_path(path, sizeof(path), dataWinPath, "mewmew.pck")) path[0] = 0;
     gPackPath = safeStrdup(path);
-    snprintf(path, sizeof(path), "%.*smewmew_skin.png", folder, dataWinPath);
+    if (!ExtrasPack_path(path, sizeof(path), dataWinPath, "mewmew_skin.png")) path[0] = 0;
     gPicturePath = safeStrdup(path);
     snprintf(path, sizeof(path), "%s/extras_mewmew.ini", savesPath);
     gRecordPath = safeStrdup(path);

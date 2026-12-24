@@ -18,7 +18,10 @@ enum Mod: CaseIterable {
     var url: URL { GameLibrary.gameFolder.appendingPathComponent(fileName) }
     /// Where imports and removals go.
     var importedURL: URL { GameLibrary.importedFolder.appendingPathComponent(fileName) }
-    var isInstalled: Bool { FileManager.default.fileExists(atPath: url.path) }
+    /// From an update file; the engine prefers it.
+    var isInPack: Bool { PackStore.shared.file(fileName) != nil }
+    var isImported: Bool { FileManager.default.fileExists(atPath: url.path) }
+    var isInstalled: Bool { isInPack || isImported }
 }
 
 @MainActor
@@ -42,7 +45,7 @@ final class ModLibrary: ObservableObject {
         }
     }
 
-    private static func enable(_ mod: Mod) {
+    static func enable(_ mod: Mod) {
         let defaults = UserDefaults.standard
         switch mod {
         case .colour:
@@ -69,21 +72,7 @@ final class ModLibrary: ObservableObject {
                 // Removes the staging copy, whether or not it was installed.
                 defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
                 let file = staged.appendingPathComponent(mod.fileName)
-                GL.makeCurrent()
-                var count: Int32 = 0
-                switch mod {
-                case .colour:
-                    count = bs_probe_colour_mod(file.path, GameLibrary.dataWin.path)
-                    guard count > 0 else { throw ShellError("This is not a usable coloured-sprites mod.") }
-                case .mewMew:
-                    guard bs_probe_mewmew(file.path) else { throw ShellError("This is not a usable Mad Mew Mew file.") }
-                case .border:
-                    guard bs_probe_border_mod(file.path) > 0 else { throw ShellError("This is not a usable border mod.") }
-                case .mewPicture:
-                    let header = try Data(contentsOf: file, options: .mappedIfSafe).prefix(4)
-                    guard header.elementsEqual([0x89, 0x50, 0x4E, 0x47]), UIImage(contentsOfFile: file.path) != nil
-                    else { throw ShellError("This is not a usable PNG picture.") }
-                }
+                let count = try Self.check(mod, file)
                 // The import screen can be closed and a game started while the file is copying.
                 guard !bs_is_running() else { throw ShellError("A game is running. Quit it and import again.") }
                 guard !GameLibrary.usesBundled else { throw ShellError("The imported game was removed.") }
@@ -96,6 +85,26 @@ final class ModLibrary: ObservableObject {
                 message = "Import failed: \(importFailureReason(error))"
             }
         }
+    }
+
+    /// Throws if the file is unusable. For the colour mod, how many sprites it recolours.
+    static func check(_ mod: Mod, _ file: URL) throws -> Int32 {
+        GL.makeCurrent()
+        switch mod {
+        case .colour:
+            let count = bs_probe_colour_mod(file.path, GameLibrary.dataWin.path)
+            guard count > 0 else { throw ShellError("This is not a usable coloured-sprites mod.") }
+            return count
+        case .mewMew:
+            guard bs_probe_mewmew(file.path) else { throw ShellError("This is not a usable Mad Mew Mew file.") }
+        case .border:
+            guard bs_probe_border_mod(file.path) > 0 else { throw ShellError("This is not a usable border mod.") }
+        case .mewPicture:
+            let header = try Data(contentsOf: file, options: .mappedIfSafe).prefix(4)
+            guard header.elementsEqual([0x89, 0x50, 0x4E, 0x47]), UIImage(contentsOfFile: file.path) != nil
+            else { throw ShellError("This is not a usable PNG picture.") }
+        }
+        return 0
     }
 
     func remove(_ mod: Mod) {
@@ -156,22 +165,22 @@ struct ModsView: View {
             }
             PixelBox(header: "Colour mod",
                      footer: "From a coloured-sprites mod. Enemies the mod lacks get a simple tint.") {
-                if Mod.colour.isInstalled, !GameLibrary.usesBundled { note("Recolours \(colourCount) sprites") }
+                if Mod.colour.isImported, !GameLibrary.usesBundled { note("Recolours \(colourCount) sprites") }
                 buttons(.colour, choose: "Choose data.win or game.ios")
             }
             .disabled(locked)
             PixelBox(header: "Mad Mew Mew",
                      footer: "The file is only read, never run; if you have a .7z, unpack it on a computer first.") {
-                if Mod.mewMew.isInstalled, !GameLibrary.usesBundled { note("Installed") }
+                if Mod.mewMew.isImported, !GameLibrary.usesBundled { note("Installed") }
                 buttons(.mewMew, choose: "Choose MMMP.exe or .pck")
                 if !GameLibrary.usesBundled {
-                    if Mod.mewPicture.isInstalled { note("Picture added") }
+                    if Mod.mewPicture.isImported { note("Picture added") }
                     buttons(.mewPicture, choose: "Add a picture (PNG)", remove: "Remove picture")
                 }
             }
             .disabled(locked)
             PixelBox(header: "Border mod", footer: "Without this mod, borders are our own designs.") {
-                if Mod.border.isInstalled, !GameLibrary.usesBundled { note("Installed") }
+                if Mod.border.isImported, !GameLibrary.usesBundled { note("Installed") }
                 buttons(.border, choose: "Choose data.win or game.ios")
             }
             .disabled(locked)
@@ -187,14 +196,15 @@ struct ModsView: View {
 
     @ViewBuilder
     private func buttons(_ mod: Mod, choose: String, remove: String = "Remove") -> some View {
+        if mod.isInPack { note("From an update file (see Settings)") }
         if GameLibrary.usesBundled {
-            note(mod.isInstalled ? "Built in" : "Not included")
+            note(mod.isImported ? "Built in" : "Not included")
         } else {
             PixelButton(title: choose) {
                 picking = mod
                 showPicker = true
             }
-            if mod.isInstalled {
+            if mod.isImported {
                 PixelButton(title: remove) { library.remove(mod) }
             }
         }

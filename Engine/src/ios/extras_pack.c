@@ -671,12 +671,25 @@ bool ExtrasPack_hasBorder(int32_t backgroundIndex) {
 
 // ===[ Both ]===
 
-void ExtrasPack_start(DataWin* dataWin, const char* dataWinPath) {
+static char gPackFolder[1024];
+
+void bs_set_pack_folder(const char* path) {
+    if (path == nullptr || strlen(path) >= sizeof(gPackFolder)) path = "";
+    strcpy(gPackFolder, path);
+}
+
+bool ExtrasPack_path(char* path, size_t size, const char* dataWinPath, const char* name) {
+    struct stat known;
+    if (gPackFolder[0] != 0 && (size_t) snprintf(path, size, "%s/%s", gPackFolder, name) < size && stat(path, &known) == 0) return true;
     const char* slash = strrchr(dataWinPath, '/');
     int folder = slash != nullptr ? (int) (slash - dataWinPath) + 1 : 0;
+    return (size_t) snprintf(path, size, "%.*s%s", folder, dataWinPath, name) < size;
+}
+
+void ExtrasPack_start(DataWin* dataWin, const char* dataWinPath) {
     char path[1024];
-    if ((size_t) snprintf(path, sizeof(path), "%.*scolour_mod.win", folder, dataWinPath) < sizeof(path)) startColours(dataWin, dataWinPath, path);
-    if ((size_t) snprintf(path, sizeof(path), "%.*sborder_mod.win", folder, dataWinPath) < sizeof(path)) startBorders(dataWin, path);
+    if (ExtrasPack_path(path, sizeof(path), dataWinPath, "colour_mod.win")) startColours(dataWin, dataWinPath, path);
+    if (ExtrasPack_path(path, sizeof(path), dataWinPath, "border_mod.win")) startBorders(dataWin, path);
 }
 
 void ExtrasPack_beginStep(void) {

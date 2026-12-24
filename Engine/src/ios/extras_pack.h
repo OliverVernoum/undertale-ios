@@ -2,6 +2,7 @@
 #ifndef BS_EXTRAS_PACK_H
 #define BS_EXTRAS_PACK_H
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "data_win.h"
 
@@ -20,4 +21,7 @@ bool ExtrasPack_hasBorder(int32_t backgroundIndex);
 // For the renderer: false if the page is not a border's. Otherwise it is used now, and drawable once its texture has a width.
 typedef struct GLRenderer GLRenderer;
 bool ExtrasPack_borderPage(GLRenderer* gl, uint32_t pageId);
+
+// Where a file the user may supply is: in the folder of update packs if it is there, else beside data.win. False if the path is too long.
+bool ExtrasPack_path(char* path, size_t size, const char* dataWinPath, const char* name);
 #endif

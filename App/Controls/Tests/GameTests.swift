@@ -160,4 +160,43 @@ final class GameTests: XCTestCase {
         XCTAssertNil(try UpdateInfo.newer(than: 1, in: source("50", "http://example.com/a.ipa")))
         XCTAssertThrowsError(try UpdateInfo.newer(than: 1, in: Data("404".utf8)))
     }
+
+    // MARK: Update files
+
+    func testUpdatePacks() throws {
+        func pack(_ name: String, _ version: Int, _ files: [String: Data], minBuild: Int = 0) throws -> UpdatePack {
+            let plist: [String: Any] = ["format": 1, "name": name, "version": version, "files": files, "minBuild": minBuild]
+            return try UpdatePack.read(PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0), build: 44)
+        }
+        let a = Data("a".utf8), b = Data("b".utf8), store = PackStore(root: folder)
+        for name in ["../x.png", "a/b.png", "data.win", "file0", "applied.json", "x.PNG", "x.png\n"] {
+            XCTAssertThrowsError(try pack("P", 1, [name: a]), name)
+        }
+        XCTAssertThrowsError(try pack("P", 1, ["x.png": a], minBuild: 45))
+        XCTAssertThrowsError(try pack("P", 1, [:]))
+        XCTAssertThrowsError(try UpdatePack.read(Data("junk".utf8), build: 44))
+        XCTAssertThrowsError(try pack("P", 1, ["lists.json": Data(#"{"areas": {"1": [1, 2]}}"#.utf8)]))
+        XCTAssertNoThrow(try pack("P", 1, ["lists.json": Data(#"{"areas": {"1": [1, 2, 3]}, "rushes": {"undertale": [{"name": "D", "fights": ["Doggo"]}]}}"#.utf8)]))
+
+        func read(_ name: String) -> Data? { store.file(name).flatMap { try? Data(contentsOf: $0) } }
+        XCTAssertFalse(store.canUndo)
+        try store.install(pack("One", 1, ["x.png": a, "y.png": a])) { _ in }
+        try store.install(pack("Two", 1, ["y.png": b])) { _ in }
+        XCTAssertEqual([read("x.png"), read("y.png")], [a, b])
+        XCTAssertEqual(store.applied, [.init(name: "One", version: 1, files: ["x.png"]), .init(name: "Two", version: 1, files: ["y.png"])])
+        // A new version leaves nothing of the old one behind, and a refused one changes nothing.
+        try store.install(pack("One", 2, ["z.png": a])) { _ in }
+        XCTAssertEqual([read("x.png"), read("y.png"), read("z.png")], [nil, b, a])
+        XCTAssertThrowsError(try store.install(pack("Bad", 1, ["y.png": a])) { _ in throw ShellError("no") })
+        XCTAssertEqual(read("y.png"), b)
+        try store.undo()
+        XCTAssertEqual([read("x.png"), read("z.png")], [a, nil])
+        XCTAssertFalse(store.canUndo)
+        try store.removeAll()
+        XCTAssertEqual(store.applied, [])
+        XCTAssertNil(read("x.png"))
+        try store.undo()
+        XCTAssertEqual(read("x.png"), a)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["Packs"])
+    }
 }

@@ -63,9 +63,9 @@ enum Theme {
 }
 
 /// Pictures made from the user's game (by tools/game_art.py in Bundled/, by LookMaker on the device), else our own in the asset catalog
-/// (App/Assets). Everything is drawn in code when an image is missing.
+/// (App/Assets). An update file's come first. Everything is drawn in code when an image is missing.
 enum Art {
-    static var fromGame: Bool { game("dpad") != nil }
+    static var fromGame: Bool { file("game_dpad.png") != nil }
     static let isBundled = FileManager.default.fileExists(atPath: GameLibrary.bundledFolder.appendingPathComponent("game_dpad.png").path)
     private static var cache: [String: UIImage?] = [:]
 
@@ -82,7 +82,7 @@ enum Art {
 
     private static func game(_ name: String) -> UIImage? {
         if let known = cache[name] { return known }
-        let image = file("game_\(name).png").flatMap { UIImage(contentsOfFile: $0.path) }
+        let image = (PackStore.shared.file("\(name).png") ?? file("game_\(name).png")).flatMap { UIImage(contentsOfFile: $0.path) }
         cache[name] = image
         return image
     }

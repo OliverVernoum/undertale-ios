@@ -14,7 +14,10 @@ final class HandheldView: UIView {
         (224, 164, 60), (108, 108, 188), (72, 112, 222), (200, 44, 104), (142, 142, 196), (52, 204, 140), (52, 148, 216), (212, 56, 100),
         (206, 62, 74), (222, 92, 142), (170, 116, 66), (92, 116, 230), (136, 96, 206), (58, 88, 206), (186, 86, 196), (142, 92, 168), (204, 78, 60), (168, 160, 214),
     ]
-    static func line(_ area: Int) -> (CGFloat, CGFloat, CGFloat) { lines[min(max(area, 1), lines.count) - 1] }
+    static func line(_ area: Int) -> (CGFloat, CGFloat, CGFloat) {
+        let area = min(max(area, 1), lines.count)
+        return PackStore.lists?.areas?[String(area)].map { (CGFloat($0[0]), CGFloat($0[1]), CGFloat($0[2])) } ?? lines[area - 1]
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)

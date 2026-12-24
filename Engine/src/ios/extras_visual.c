@@ -729,7 +729,7 @@ enum { RIP, CRACK }; // cloth, fur and skin tear; armour, bone and ice crack
 // From the wide end to the thin one, in percent of the picture; `wide` counts steps of 2 battle pixels. stage 1: from two thirds of the
 // HP, 2: from one third. A * at the end of a name: whatever follows.
 typedef struct { const char* sprite; uint8_t kind, wide, x0, y0, x1, y1, stage; } Mark;
-static const Mark MARKS[] = {
+static const Mark OWN_MARKS[] = {
     { "spr_torielboss*", RIP, 2, 30, 80, 40, 70, 1 }, { "spr_torielboss*", RIP, 3, 78, 47, 38, 69, 2 }, { "spr_torielboss*", RIP, 2, 66, 85, 60, 77, 2 },
     { "spr_whimsun*", RIP, 2, 62, 60, 52, 70, 1 }, { "spr_whimsun*", RIP, 2, 45, 66, 40, 74, 2 }, { "spr_whimsun*", RIP, 2, 90, 62, 84, 68, 2 },
     { "spr_froglegs", RIP, 2, 32, 60, 22, 76, 1 }, { "spr_froglegs", RIP, 2, 74, 60, 66, 74, 2 }, { "spr_froghead", RIP, 2, 86, 38, 78, 50, 2 },
@@ -771,12 +771,65 @@ static const Mark MARKS[] = {
     { "spr_parsnik_head", CRACK, 1, 80, 38, 72, 54, 1 }, { "spr_parsnik_head", CRACK, 1, 20, 42, 28, 58, 2 },
     { "spr_migospel_body", RIP, 2, 72, 72, 50, 84, 1 }, { "spr_migospel_body", RIP, 2, 28, 78, 42, 90, 2 },
 };
-#define MARK_COUNT ((int32_t) (sizeof(MARKS) / sizeof(*MARKS)))
+
+// An update pack can bring marks.txt, one mark on each line: sprite rip|crack wide x0 y0 x1 y1 stage. A name there takes the place of the
+// same name in the list above; "sprite none" only removes it. # begins a comment. Returns how many lines count, -1 if any of them is wrong.
+static Mark* gMarks = nullptr; // what is in use
+static int32_t readMarks(const char* path, Mark** marks) {
+    FILE* file = fopen(path, "rb");
+    if (file == nullptr) return 0;
+    char line[256];
+    int32_t count = 0;
+    while (count >= 0 && fgets(line, sizeof(line), file) != nullptr) {
+        char name[64], kind[8];
+        int32_t n[6], end = 0;
+        size_t length = strlen(line);
+        bool whole = length + 1 < sizeof(line) || line[length - 1] == '\n';
+        line[strcspn(line, "#\r\n")] = 0;
+        if (whole && line[strspn(line, " \t")] == 0) continue;
+        int32_t fields = sscanf(line, "%63s %7s %d %d %d %d %d %d %n", name, kind, &n[0], &n[1], &n[2], &n[3], &n[4], &n[5], &end);
+        Mark mark = { 0 };
+        bool good = whole && 1000 > count;
+        if (fields == 2 && strcmp(kind, "none") == 0) mark.stage = 255; // never reached
+        else {
+            good = good && fields == 8 && line[end] == 0 && (strcmp(kind, "rip") == 0 || strcmp(kind, "crack") == 0) && n[0] >= 1 && 4 >= n[0] && n[5] >= 1 && 2 >= n[5];
+            for (int32_t i = 1; good && i < 5; i++) good = n[i] >= 0 && 100 >= n[i];
+            if (good) mark = (Mark) { .kind = kind[0] == 'c' ? CRACK : RIP, .wide = (uint8_t) n[0], .x0 = (uint8_t) n[1], .y0 = (uint8_t) n[2], .x1 = (uint8_t) n[3], .y1 = (uint8_t) n[4], .stage = (uint8_t) n[5] };
+        }
+        if (!good) { count = -1; break; }
+        count++;
+        if (marks != nullptr) { mark.sprite = safeStrdup(name); arrput(*marks, mark); }
+    }
+    fclose(file);
+    return count;
+}
+
+int32_t bs_probe_marks(const char* path) { return path != nullptr ? readMarks(path, nullptr) : 0; }
+
+static int32_t gPackMarks = 0; // the first ones, whose names are ours to free
+static void startMarks(const char* dataWinPath) {
+    char path[1024];
+    if (ExtrasPack_path(path, sizeof(path), dataWinPath, "marks.txt") && bs_probe_marks(path) > 0) readMarks(path, &gMarks);
+    gPackMarks = (int32_t) arrlen(gMarks);
+    repeat(sizeof(OWN_MARKS) / sizeof(*OWN_MARKS), i) {
+        bool replaced = false;
+        repeat(gPackMarks, j) replaced = replaced || strcmp(gMarks[j].sprite, OWN_MARKS[i].sprite) == 0;
+        if (!replaced) arrput(gMarks, OWN_MARKS[i]);
+    }
+}
+
+static void stopMarks(void) {
+    repeat(gPackMarks, i) free((char*) gMarks[i].sprite);
+    arrfree(gMarks);
+    gMarks = nullptr;
+    gPackMarks = 0;
+}
+
 #define MOST_MARKS 4
 #define MOST_STEPS 64
 
 // Where a picture's marks lie on it, worked out when it first needs them
-typedef struct { uint8_t count; struct { uint8_t mark, steps, base[3]; uint64_t on; } marks[MOST_MARKS]; } Marked;
+typedef struct { uint8_t count; struct { uint16_t mark; uint8_t steps, base[3]; uint64_t on; } marks[MOST_MARKS]; } Marked;
 static struct { int32_t key; Marked value; }* gMarked = nullptr;
 
 static bool markFits(const Mark* mark, const char* sprite) {
@@ -805,15 +858,15 @@ static const Marked* marksOf(int32_t tpagIndex, float unit) {
     const TexturePageItem* tpag = &gRun->dataWin->tpag.items[tpagIndex];
     const char* name = gTpagSprite[tpagIndex] >= 0 ? gRun->dataWin->sprt.sprites[gTpagSprite[tpagIndex]].name : "";
     uint8_t* pixels = nullptr;
-    repeat(MARK_COUNT, i) {
-        if (marked.count == MOST_MARKS || !markFits(&MARKS[i], name) || (pixels == nullptr && (pixels = readPixels(tpag)) == nullptr)) continue;
+    repeat(arrlen(gMarks), i) {
+        if (marked.count == MOST_MARKS || gMarks[i].stage > 2 || !markFits(&gMarks[i], name) || (pixels == nullptr && (pixels = readPixels(tpag)) == nullptr)) continue;
         float w = tpag->boundingWidth, h = tpag->boundingHeight;
-        float along = fmaxf(fabsf((float) (MARKS[i].x1 - MARKS[i].x0)) * w, fabsf((float) (MARKS[i].y1 - MARKS[i].y0)) * h) / 100 / unit;
+        float along = fmaxf(fabsf((float) (gMarks[i].x1 - gMarks[i].x0)) * w, fabsf((float) (gMarks[i].y1 - gMarks[i].y0)) * h) / 100 / unit;
         int32_t steps = along >= MOST_STEPS ? MOST_STEPS : (int32_t) along + 2, sum[3] = { 0 }, solid = 0;
         uint64_t on = 0;
         repeat(steps, s) {
             float x, y;
-            markStep(&MARKS[i], (int32_t) s, steps, w, h, unit, &x, &y);
+            markStep(&gMarks[i], (int32_t) s, steps, w, h, unit, &x, &y);
             int32_t px = (int32_t) x - tpag->targetX, py = (int32_t) y - tpag->targetY;
             if (0 > px || 0 > py || px >= tpag->sourceWidth || py >= tpag->sourceHeight) continue;
             const uint8_t* p = pixels + (py * tpag->sourceWidth + px) * 4;
@@ -823,7 +876,7 @@ static const Marked* marksOf(int32_t tpagIndex, float unit) {
             repeat(3, c) sum[c] += p[c];
         }
         if (solid == 0) continue;
-        marked.marks[marked.count].mark = (uint8_t) i;
+        marked.marks[marked.count].mark = (uint16_t) i;
         marked.marks[marked.count].steps = (uint8_t) steps;
         repeat(3, c) marked.marks[marked.count].base[c] = (uint8_t) (sum[c] / solid);
         marked.marks[marked.count++].on = on;
@@ -851,7 +904,7 @@ static void drawMarks(const Part* p, int32_t stage, bool painted) {
         } \
     } while (0)
     repeat((int32_t) marked->count, i) {
-        const Mark* mark = &MARKS[marked->marks[i].mark];
+        const Mark* mark = &gMarks[marked->marks[i].mark];
         int32_t steps = marked->marks[i].steps;
         // On black, as Toriel's robe is without colours, the game draws the tear white. In colour it is a paler shade there.
         const uint8_t* base = marked->marks[i].base;
@@ -1315,8 +1368,9 @@ void VisualExtras_beginFrame(Runner* runner) {
     gOnTitle = title;
 }
 
-void VisualExtras_start(Runner* runner, const char* savesPath) {
+void VisualExtras_start(Runner* runner, const char* dataWinPath, const char* savesPath) {
     gRun = runner;
+    startMarks(dataWinPath);
     if (!gDojo.active) gDojo.won = 0;
     gSavesPath = safeStrdup(savesPath);
     gTick = 0;
@@ -1348,6 +1402,7 @@ void VisualExtras_stop(void) {
     gRun->renderer->vtable = gReal;
     shfree(gPackObjects);
     hmfree(gMarked);
+    stopMarks();
     free(gTpagSprite); free(gTpagGrey); free(gTpagCleared); free(gTpagPalette); free(gSavesPath);
     gTpagSprite = nullptr; gTpagGrey = nullptr; gTpagCleared = nullptr; gTpagPalette = nullptr; gSavesPath = nullptr;
     shfree(gGlobals);

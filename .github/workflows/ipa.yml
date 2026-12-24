@@ -61,6 +61,13 @@ jobs:
           v/bin/python tools/game_fonts.py --stand-in && v/bin/python tools/stand_in_art.py && cp Bundled/game_* "$app/Bundled/"
           for n in 1 2 3 4 5; do mkdir -p "$app/Bundled/deltarune/chapter${n}_windows"; echo placeholder > "$app/Bundled/deltarune/chapter${n}_windows/data.win"; done
           echo placeholder > "$app/Bundled/deltarune/data.win"
+          # An update file: a yellow heart, a green frame for area 4 and a rush.
+          mkdir pack && v/bin/python -c "
+          from PIL import Image
+          Image.new('RGBA', (16, 16), (255, 214, 64, 255)).save('pack/cursor_heart.png')
+          open('pack/lists.json', 'w').write('{\"areas\": {\"4\": [40, 220, 90]}, \"rushes\": {\"undertale\": [{\"name\": \"Pack rush\", \"fights\": [\"Toriel\", \"Papyrus\"]}]}}')"
+          echo 'spr_torielboss* crack 2 20 40 60 80 1' > pack/marks.txt
+          python3 tools/make_pack.py pack "$PWD/test.utpack" "Test pack" 2 "Only for this picture."
           for device in "iPhone 16" "iPad (A16)"; do
             xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b >/dev/null
             xcrun simctl install "$device" "$app"
@@ -79,6 +86,11 @@ jobs:
             shot stick -screen controls -stick 1
             shot wide -screen controls -landscape YES
             shot wide-stick -screen controls -landscape YES -stick 1
+            shot pack-ask -screen home -pack "$PWD/test.utpack"
+            shot pack-done -screen home -applypack "$PWD/test.utpack"
+            shot pack-settings -screen settings
+            shot pack-dojo -screen dojo
+            shot pack-hotland -screen controls -look 4
             xcrun simctl spawn "$device" launchctl list | grep -c "$id" || echo "NOT RUNNING at the end on $device"
             xcrun simctl shutdown "$device"
           done

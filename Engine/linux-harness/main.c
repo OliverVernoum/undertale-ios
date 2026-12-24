@@ -526,6 +526,8 @@ int main(int argc, char** argv) {
         printf("%d sprites, %.2fs\n", count, now() - t0);
         return 0;
     }
+    if (argc == 3 && strcmp(argv[1], "marks") == 0) { printf("%d marks\n", bs_probe_marks(argv[2])); return 0; }
+    if (getenv("PACK")) bs_set_pack_folder(getenv("PACK"));
     if (argc == 4 && strcmp(argv[1], "other") == 0) { writeOther(argv[2], argv[3]); return 0; }
     bs_set_mapped_loading(getenv("MAPPED") != NULL);
     if (getenv("BUDGET")) bs_set_texture_budget(strtoull(getenv("BUDGET"), NULL, 10));

@@ -21,7 +21,7 @@ assert not missing, missing
 swift = sorted(str(p) for p in pathlib.Path('App').rglob('*.swift') if 'Tests' not in p.parts)
 tests = ['App/Controls/Tests/KeyQueueTests.swift', 'App/Controls/KeyQueue.swift',
          'App/Controls/Tests/GameTests.swift', 'App/Shell/Game.swift', 'App/Shell/SaveSummary.swift',
-         'App/Shell/DojoRecords.swift', 'App/Shell/UpdateInfo.swift']
+         'App/Shell/DojoRecords.swift', 'App/Shell/UpdateInfo.swift', 'App/Shell/UpdatePack.swift']
 other = ['App/Info.plist', 'App/Shell/Undertale-Bridging-Header.h', 'Engine/src/ios/bs_bridge.h']
 TYPES = {'.swift': 'sourcecode.swift', '.c': 'sourcecode.c.c', '.m': 'sourcecode.c.objc', '.h': 'sourcecode.c.h', '.plist': 'text.plist.xml', '.xcassets': 'folder.assetcatalog', '.ttf': 'file'}
 FRAMEWORKS = ['OpenGLES', 'AVFoundation', 'AudioToolbox', 'CoreAudio', 'Foundation', 'QuartzCore', 'GameController', 'CoreMedia', 'CoreVideo']

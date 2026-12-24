@@ -165,6 +165,11 @@ struct DojoView: View {
         list += [Rush(id: "Every boss", battles: only(.main, .mini, .secret, .genocide)),
                  Rush(id: "Main + secret bosses", battles: only(.main, .secret)), Rush(id: "Regular enemies", battles: only(.regular)),
                  Rush(id: "Lucky five", battles: all.map(\.id), isLucky: true), Rush(id: "Everything", battles: all.map(\.id))]
+        for rush in PackStore.lists?.rushes?[game.rawValue] ?? [] where !list.contains(where: { $0.id == rush.name }) {
+            let fights = rush.fights.compactMap { name in all.first { name == $0.name || name == "\($0.group): \($0.name)" }?.id }
+            // Not with a chapter missing: its record would be for less.
+            if !fights.isEmpty, fights.count == rush.fights.count { list.append(Rush(id: rush.name, battles: fights)) }
+        }
         for group in groups {
             let bosses = all.filter { $0.group == group && $0.kind != .regular }.map(\.id)
             if !bosses.isEmpty { list.append(Rush(id: "\(group) bosses", battles: bosses)) }

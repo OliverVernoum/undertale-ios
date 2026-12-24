@@ -29,34 +29,12 @@ func folderFiles(_ folder: URL) throws -> [URL] {
     }
 }
 
-/// Atomically puts the staged folder at `target`; on failure `target` is left as it was.
-func installFolder(_ staged: URL, at target: URL) throws {
-    let fm = FileManager.default
-    try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-    if fm.fileExists(atPath: target.path) {
-        _ = try fm.replaceItemAt(target, withItemAt: staged)
-    } else {
-        try fm.moveItem(at: staged, to: target)
-    }
-}
-
 /// A full disk is the likely failure with large files, so say it plainly.
 func importFailureReason(_ error: Error) -> String {
     let underlying = (error as NSError).userInfo[NSUnderlyingErrorKey] as? NSError
     let full = (error as? CocoaError)?.code == .fileWriteOutOfSpace
         || (underlying?.domain == NSPOSIXErrorDomain && underlying?.code == Int(ENOSPC))
     return full ? "Not enough free space on this device. Free some space and try again." : error.localizedDescription
-}
-
-/// A fresh empty folder on the same volume as `target`.
-func makeStagingFolder(for target: URL) throws -> URL {
-    let fm = FileManager.default
-    let parent = target.deletingLastPathComponent()
-    try fm.createDirectory(at: parent, withIntermediateDirectories: true)
-    let temp = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: parent, create: true)
-    let staged = temp.appendingPathComponent(target.lastPathComponent, isDirectory: true)
-    try fm.createDirectory(at: staged, withIntermediateDirectories: true)
-    return staged
 }
 
 @MainActor
@@ -291,13 +269,6 @@ final class GameLibrary: ObservableObject {
             let wanted = game == .undertale ? "Undertale 1.08" : "DELTARUNE"
             throw ShellError(part + "This is not \(wanted) (found \"\(gameName)\", WAD \(version)).")
         }
-    }
-
-    private func excludeFromBackup(_ url: URL) throws {
-        var url = url
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try url.setResourceValues(values)
     }
 
     /// Copies the wanted files into a staging folder. Runs off the main thread.

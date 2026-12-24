@@ -125,6 +125,12 @@ bool bs_mewmew_start(const char* dataWinPath, const char* scratchPath, uint32_t 
 // Returns how many border pictures it holds, 0 if unusable. Safe on garbage files. Works when nothing is running.
 int32_t bs_probe_border_mod(const char* modPath);
 
+// Update packs: files in this folder (colour_mod.win, border_mod.win, mewmew.pck, mewmew_skin.png, marks.txt) win over those beside data.win.
+// The folder may be missing. Once, before the first start; NULL = none.
+void bs_set_pack_folder(const char* path);
+// marks.txt: where battle damage shows, see readMarks in extras_visual.c. Returns how many lines it has, -1 if one is wrong.
+int32_t bs_probe_marks(const char* path);
+
 // How Mad Mew Mew looks. RANDOM = one of the others at each fight. DETAILED uses the user's own picture
 // "mewmew_skin.png" beside data.win for her standing pose and colour set 1, adjusted to it, for all others; without the file it is COLOUR_1.
 typedef enum { BS_MEW_RANDOM = 0, BS_MEW_WHITE, BS_MEW_COLOUR_1, BS_MEW_DETAILED } BSMewSkin;
