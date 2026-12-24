@@ -61,6 +61,15 @@ enum AppIcon {
         return Set((icons?["CFBundleAlternateIcons"] as? [String: Any] ?? [:]).keys)
     }()
 
+    /// Once, for an app that came without icons: nobody would look for them.
+    static func offerOnce() {
+        #if !DEBUG
+        guard Art.fromGame, inside.isEmpty, UIApplication.shared.supportsAlternateIcons, !UserDefaults.standard.bool(forKey: "icon.asked") else { return }
+        UserDefaults.standard.set(true, forKey: "icon.asked")
+        Updater.shared.offeringIcons = true
+        #endif
+    }
+
     /// Also at the start: an update may have put the first one back.
     static func apply() {
         let id = Cosmetic.chosen(.icon).id, name = id == "heart" ? nil : id

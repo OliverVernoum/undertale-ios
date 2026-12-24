@@ -30,6 +30,7 @@ struct HomeCorner: View {
         .onAppear {
             Pictures.shared.makeIfNeeded()
             AppIcon.apply()
+            AppIcon.offerOnce()
         }
         if hasDog, Art.image("dog1") != nil { SleepingDog { hasDog = false } }
     }

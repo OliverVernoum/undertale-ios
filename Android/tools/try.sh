@@ -19,6 +19,10 @@ for page in awards wardrobe extras settings saves phone; do open $i; shot $page;
 open 9; sleep 3; shot dog; key BACK; sleep 1
 open 5; for n in $(seq 1 30); do key DPAD_DOWN; done; key DPAD_UP DPAD_CENTER; shot fun; key BACK; sleep 1
 open 6; open 3; shot modfiles; key BACK; for n in $(seq 1 45); do key DPAD_DOWN; done; key DPAD_CENTER; shot about; key BACK BACK; sleep 1
+# Any start after the first: it must not pause itself, see otherSound. The stand-in game cannot run, so the log tells
+adb logcat -c; for n in 1 2 3; do open 1; sleep 4; key DPAD_CENTER; sleep 1; done
+adb logcat -d -s Sound:I | grep -c "focus -" | tee out/sound.log
+open 4; key DPAD_DOWN DPAD_CENTER; shot pin; key BACK; sleep 1; key BACK; sleep 1
 # Z goes down and to the left, the D-pad grows, and both are still there after a restart
 edit() { open 6; open 1; [ $1 = edit ] && shot controls; open 9; shot $1; }
 edit edit

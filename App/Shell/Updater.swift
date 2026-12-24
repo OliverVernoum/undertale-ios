@@ -16,6 +16,7 @@ final class Updater: ObservableObject {
     /// The update is offered on the start screens until it is taken or put off.
     @Published var offering = false
     @Published var message: String?
+    @Published var offeringIcons = false
 
     func checkAtStart() {
         #if !DEBUG
@@ -166,6 +167,10 @@ private struct UpdateDialogs: ViewModifier {
             .pixelDialog(isPresented: Binding(get: { isActive && packs.pending == nil && !updater.offering && updater.message != nil },
                                               set: { if !$0 { updater.message = nil } }),
                          message: updater.message ?? "", choices: [DialogChoice("OK")])
+            .pixelDialog(isPresented: Binding(get: { isActive && packs.pending == nil && !updater.offering && updater.message == nil && updater.offeringIcons },
+                                              set: { if !$0 { updater.offeringIcons = false } }),
+                         message: "Give the app the heart from your own game as its icon?\nThis gets the app once more with your icons in it. Choose AltStore or SideStore in the list and install it over this one: saves and games stay. After that you can change the icon in the Wardrobe.",
+                         choices: [DialogChoice("Put my icons in") { updater.putIconsIn() }, DialogChoice("Not now, it is in the Wardrobe")])
     }
 }
 

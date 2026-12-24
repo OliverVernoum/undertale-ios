@@ -31,7 +31,7 @@ final class Pictures {
             String list = String.join("\n", part.getValue()), mark = data.length() + " " + list.hashCode();
             if (data.isFile() && !mark.equals(main.store.prefs.getString("pictures." + part.getKey(), ""))) work.add(new String[] { part.getKey(), mark, list, data.getPath() });
         }
-        if (work.isEmpty()) return;
+        if (work.isEmpty()) { offer(); return; }
         working = true;
         folder.mkdirs();
         // On the GL thread, so that no game can start in between
@@ -41,7 +41,7 @@ final class Pictures {
             android.util.Log.i("Pictures", part[0] + ": " + made);
             main.store.set("pictures." + part[0], part[1]);
         });
-        main.gl.queueEvent(() -> main.runOnUiThread(() -> { working = false; cache.clear(); main.refreshIfIdle(); }));
+        main.gl.queueEvent(() -> main.runOnUiThread(() -> { working = false; cache.clear(); main.refreshIfIdle(); offer(); }));
     }
 
     private static void want(Map<String, TreeSet<String>> wanted, String name, String icon) {
@@ -60,6 +60,13 @@ final class Pictures {
     private boolean isPinned() {
         for (android.content.pm.ShortcutInfo known : shortcuts().getPinnedShortcuts()) if (known.getId().equals("icon")) return true;
         return false;
+    }
+
+    /** Once, as soon as there is a game: nobody would look for it. */
+    private void offer() {
+        if (main.store.on("icon.asked") || !main.store.has(false) || !canPin() || isPinned() || main.inGame || main.isBusy()) return;
+        main.store.set("icon.asked", true);
+        main.ask("Put the heart from your game on your home screen?\n\nIt opens the game and stays through updates. In the Wardrobe you can change it to a save point or a face.", "Add the heart", this::putIcon);
     }
 
     /** Changes the icon that is there, or asks to put one there. */

@@ -118,7 +118,7 @@ public final class MainActivity extends Activity {
         if (store.on("updates.look", true)) updates.look(true);
         // Only in the build for the emulator, see tools/try.sh
         File clip = new File(store.folder(false), "test-small.mp4");
-        if (clip.isFile()) store.set("test.dog", true);
+        if (clip.isFile()) { store.set("test.dog", true); store.set("icon.asked", true); }
         if (clip.isFile() && getIntent().hasExtra("report")) try { android.util.Log.i("ReportTest", report().length() + " letters"); } catch (IOException e) { android.util.Log.e("ReportTest", "failed", e); }
         if (clip.isFile() && getIntent().hasExtra("photo")) {
             android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(640, 480, android.graphics.Bitmap.Config.ARGB_8888);
@@ -340,13 +340,19 @@ public final class MainActivity extends Activity {
         gl.requestRender();
     }
 
+    // Always this one: Android tells an earlier listener that it lost the sound to a new one, and the game would pause at once
+    private final AudioManager.OnAudioFocusChangeListener otherSound = focus -> {
+        android.util.Log.i("Sound", "focus " + focus);
+        if (focus < 0 && inGame) pause();
+    };
+
     void resume() {
         stack.clear();
         menus.removeAllViews();
         page = null;
         keys.clear();
         pad.layoutGame();
-        getSystemService(AudioManager.class).requestAudioFocus(focus -> { if (focus < 0 && inGame) pause(); }, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+        getSystemService(AudioManager.class).requestAudioFocus(otherSound, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         gl.queueEvent(() -> game.setActive(true));
         gl.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
