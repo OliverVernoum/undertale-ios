@@ -358,7 +358,7 @@ final class Menus {
     Page settings() {
         Page page = page("SETTINGS", "snow").box(null);
         page.button("Controls", null, () -> main.open(this::controls));
-        page.toggle("Joystick", "Instead of the D-pad.", () -> store.movement() != 0, on -> store.set("controls.style", on ? 1 : 0), null);
+        if (main.touch) page.toggle("Joystick", "Instead of the D-pad.", () -> store.movement() != 0, on -> store.set("controls.style", on ? 1 : 0), null);
         if (!main.deltarune && store.has(false)) page.button("Mod files", "icon_mods", null, () -> {
             if (main.inGame) main.say("Quit the game to change this."); else main.open(this::mods);
         });

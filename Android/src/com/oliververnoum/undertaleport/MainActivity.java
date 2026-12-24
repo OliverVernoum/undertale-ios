@@ -49,7 +49,8 @@ public final class MainActivity extends Activity {
         game = new Game(this);
         pages = new Menus(this);
         updates = new Updates(this);
-        touch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+        touch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+            && getSystemService(android.app.UiModeManager.class).getCurrentModeType() != android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 

@@ -1,1 +1,4 @@
-The app looks for updates by itself. UNDERTALE can be added from a zip too.
+The same pages as on iPhone, in the same order.
+New: a challenge every day, harder rules in the Battle Dojo, photos from the pause menu, and a few surprises.
+Saves: what is in them, and backups to go back to. Mods can be added from files. A floating joystick.
+Buttons and backgrounds are now made from your own UNDERTALE.
