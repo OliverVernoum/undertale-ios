@@ -542,10 +542,10 @@ int main(int argc, char** argv) {
     if (getenv("VOLUME")) bs_set_master_volume((float) atof(getenv("VOLUME")));
     volumes(-1);
 
-    int title = 0, coloured = 0, backdrops = 0, damaged = 0, signs = 0, dojo[256], dojoCount = 0, level = 1;
+    int title = 0, coloured = 0, backdrops = 0, damaged = 0, signs = 0, info = 0, dojo[256], dojoCount = 0, level = 1;
     int coloursAt = getenv("COLOURS_AT") ? atoi(getenv("COLOURS_AT")) : -1;
-    if (getenv("VISUAL")) sscanf(getenv("VISUAL"), "%d,%d,%d,%d,%d", &title, &coloured, &backdrops, &damaged, &signs);
-    BSExtras extras = { .title = title, .coloredSprites = coloured, .battleBackgrounds = backdrops, .damagedSprites = damaged, .attackSigns = signs != 0, .madMewMew = true };
+    if (getenv("VISUAL")) sscanf(getenv("VISUAL"), "%d,%d,%d,%d,%d,%d", &title, &coloured, &backdrops, &damaged, &signs, &info);
+    BSExtras extras = { .title = title, .coloredSprites = coloured, .battleBackgrounds = backdrops, .damagedSprites = damaged, .attackSigns = signs != 0, .itemInfo = info != 0, .madMewMew = true };
     bs_set_extras(extras);
     if (getenv("FUN")) bs_set_fun_value(atoi(getenv("FUN")));
     if (getenv("DRDOJO")) parseBattles(getenv("DRDOJO"));

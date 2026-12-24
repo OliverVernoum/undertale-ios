@@ -82,6 +82,7 @@ typedef struct {
     bool battleBackgrounds;
     bool damagedSprites;
     bool attackSigns;         // blue attacks (stand still) get stripes across, orange ones (keep moving) stripes along: not by colour alone
+    bool itemInfo;            // Undertale's battles: what the chosen item does, from the game's own INFO text
     bool madMewMew;           // her door in the Dog Shrine; needs consoleContent and mewmew.pck
 } BSExtras;
 

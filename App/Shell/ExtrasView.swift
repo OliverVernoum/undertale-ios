@@ -9,6 +9,7 @@ enum Extras {
     static let backgrounds = "extras.battleBackgrounds"
     static let damaged = "extras.damagedSprites"
     static let signs = "extras.attackSigns"
+    static let itemInfo = "extras.itemInfo"
     static let mewSkin = "extras.mewSkin"
     static let fun = "extras.funValue"
     static let mewMew = "extras.madMewMew"
@@ -40,11 +41,12 @@ enum Extras {
                         battleBackgrounds: defaults.bool(forKey: backgrounds),
                         damagedSprites: defaults.bool(forKey: damaged),
                         attackSigns: defaults.bool(forKey: signs),
+                        itemInfo: defaults.bool(forKey: itemInfo),
                         madMewMew: mewMewOn)
     }
 
     static func reset() {
-        for key in [border, title, console, colored, backgrounds, damaged, signs, fun] {
+        for key in [border, title, console, colored, backgrounds, damaged, signs, itemInfo, fun] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         UserDefaults.standard.set(false, forKey: mewMew)
@@ -63,6 +65,7 @@ struct ExtrasView: View {
     @AppStorage(Extras.backgrounds) private var backgrounds = false
     @AppStorage(Extras.damaged) private var damaged = false
     @AppStorage(Extras.signs) private var signs = false
+    @AppStorage(Extras.itemInfo) private var itemInfo = false
     @AppStorage(Extras.mewMew) private var mewMew = true
     @AppStorage(Extras.mewSkin) private var mewSkin = -1 // not chosen yet
     @AppStorage(Extras.fun) private var fun = 0 // 0 = the save's own
@@ -182,6 +185,7 @@ struct ExtrasView: View {
             PixelToggle(title: "Battle backgrounds", isOn: $backgrounds)
             PixelToggle(title: "Damaged sprites", note: "Tears and cracks as an enemy weakens.", isOn: $damaged)
             PixelToggle(title: "Attack signs", note: "Blue attacks get stripes across: stand still. Orange ones get stripes along: keep moving.", isOn: $signs)
+            PixelToggle(title: "Item info", note: "Battles show what the chosen item does.", isOn: $itemInfo)
         }
     }
 

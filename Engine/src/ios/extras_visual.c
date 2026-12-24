@@ -32,6 +32,7 @@ static uint32_t hash32(uint32_t v) {
     v ^= v >> 16; v *= 0x7FEB352Du; v ^= v >> 15; v *= 0x846CA68Bu; return v ^ (v >> 16);
 }
 static float hashUnit(uint32_t v) { return (float) (hash32(v) & 0xFFFF) / 65536.0f; }
+static uint32_t gInfoDrawn;           // the step that last showed what an item does
 static bool startsWith(const char* s, const char* prefix) { return strncmp(s, prefix, strlen(prefix)) == 0; }
 
 // 0xRRGGBB, scaled by k -> the renderer's BGR
@@ -1018,7 +1019,7 @@ static void updateWear(void) {
 }
 
 void VisualExtras_beginInstance(Runner* runner, Instance* inst) {
-    if (gRun != runner || (!gExtras.coloredSprites && !gExtras.damagedSprites && !gExtras.attackSigns && !gBackdrop && gTitleArea == AREA_NONE) || 0 > inst->objectIndex) return;
+    if (gRun != runner || (!gExtras.coloredSprites && !gExtras.damagedSprites && !gExtras.attackSigns && !gExtras.itemInfo && !gBackdrop && gTitleArea == AREA_NONE) || 0 > inst->objectIndex) return;
     memset(&gNow, 0, sizeof(gNow));
     gNow.object = runner->dataWin->objt.objects[inst->objectIndex].name;
     if (inRoom("room_introimage")) {
@@ -1037,7 +1038,51 @@ void VisualExtras_beginInstance(Runner* runner, Instance* inst) {
     gNow.on = gNow.stage > 0 || gExtras.coloredSprites || gBackdrop;
 }
 
-void VisualExtras_endInstance(MAYBE_UNUSED Runner* runner) {
+// ===[ What an item does, in battle ]===
+
+// From the game's own INFO text: * "Nice Cream" - Heals 15 HP&* Instead of ...  Its second half fits on the empty line under the items.
+static bool itemEffect(int32_t item, char* out, size_t size) {
+    VMContext* ctx = gRun->vmContext;
+    BuiltinFunc findValue = VM_findBuiltin(ctx, "ds_map_find_value");
+    int32_t map = shget(gGlobals, "text_data_en"), language = shget(gGlobals, "language");
+    if (findValue == nullptr || 0 > map || 0 > language) return false;
+    RValue chosen = Instance_getSelfVar(ctx->globalScopeInstance, language);
+    if (chosen.type == RVALUE_STRING && chosen.string != nullptr && strcmp(chosen.string, "en") != 0) return false;
+    char key[32];
+    snprintf(key, sizeof(key), "item_desc_%d_0", item);
+    RValue args[2] = { Instance_getSelfVar(ctx->globalScopeInstance, map), RValue_makeString(key) };
+    RValue found = findValue(ctx, args, 2);
+    const char* text = found.type == RVALUE_STRING && found.string != nullptr ? strchr(found.string, '"') : nullptr;
+    if (text != nullptr) text = strchr(text + 1, '"');
+    if (text != nullptr) {
+        text++;
+        text += strspn(text, " -*&\n");
+        snprintf(out, size, "%.*s", (int) strcspn(text, "&^/\n"), text);
+    }
+    RValue_free(&found);
+    return text != nullptr && out[0] != 0;
+}
+
+static void drawItemEffect(void) {
+    double page = globalReal("bmenuno", -1);
+    if (gInfoDrawn == gTick || page < 3 || page >= 4 || globalReal("myfight", -1) != 0 || globalReal("mnfight", -1) != 0) return;
+    int32_t place = (int32_t) (globalReal("bmenucoord", 3) + (page - 3) * 8), item = (int32_t) globalReal("item", place), font = assetId("fnt_main");
+    char text[18]; // up to PAGE 1
+    if (0 >= item || 0 > font || !itemEffect(item, text, sizeof(text))) return;
+    gInfoDrawn = gTick;
+    Renderer* r = gRun->renderer;
+    int32_t wasFont = r->drawFont, wasHalign = r->drawHalign, wasValign = r->drawValign;
+    r->drawFont = font;
+    r->drawHalign = r->drawValign = 0;
+    for (int32_t i = 0; text[i] != 0; i++) { // on the grid of the menu's own letters
+        char letter[2] = { text[i], 0 };
+        if (letter[0] != ' ') gReal->drawTextColor(r, letter, 100 + 16.0f * (float) i, 334, 1, 1, 0, 0xA0A0A0, 0xA0A0A0, 0xA0A0A0, 0xA0A0A0, 1, -1);
+    }
+    r->drawFont = wasFont; r->drawHalign = wasHalign; r->drawValign = wasValign;
+}
+
+void VisualExtras_endInstance(Runner* runner) {
+    if (gRun == runner && gExtras.itemInfo && gNow.object != nullptr && strstr(gNow.object, "WRITER") != nullptr && inRoom("room_battle")) drawItemEffect();
     gNow.on = gNow.title = gNow.attack = false;
 }
 
