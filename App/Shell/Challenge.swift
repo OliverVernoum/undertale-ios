@@ -72,17 +72,25 @@ struct ChallengeLog: Codable, Equatable {
 }
 
 /// Numbers that somebody picks up, from App/Assets/phone.json.
+struct PhoneCall: Decodable, Equatable {
+    let text: String
+    /// Of both, the first one the player's games have. "1 snd_bell": the chapter of DELTARUNE, 0 for UNDERTALE. "mus/man.ogg" is DELTARUNE's.
+    var sounds: [String] = []
+    var songs: [String] = []
+
+    static let nobody = PhoneCall(text: "* It rings for a long time.\n* Nobody picks up.", sounds: ["0 snd_phone"])
+}
+
 enum Phone {
-    static let numbers: [String: String] = Bundle.main.url(forResource: "phone", withExtension: "json")
-        .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
-    static let nobody = "* It rings for a long time.\n* Nobody picks up."
+    static let numbers: [String: PhoneCall] = Bundle.main.url(forResource: "phone", withExtension: "json")
+        .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: PhoneCall].self, from: $0) } ?? [:]
     private static let key = "phone.answered"
 
     /// What is heard, and whether that makes three that answered.
-    static func call(_ number: String, in defaults: UserDefaults = .standard, numbers: [String: String] = numbers) -> (line: String, three: Bool) {
-        guard let line = numbers[number] else { return (nobody, false) }
+    static func call(_ number: String, in defaults: UserDefaults = .standard, numbers: [String: PhoneCall] = numbers) -> (call: PhoneCall, three: Bool) {
+        guard let call = numbers[number] else { return (.nobody, false) }
         let known = Set(defaults.stringArray(forKey: key) ?? []).union([number])
         defaults.set(known.sorted(), forKey: key)
-        return (line, known.count >= 3)
+        return (call, known.count >= 3)
     }
 }

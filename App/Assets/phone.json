@@ -1,10 +1,10 @@
 {
-  "0915": "* Ring... ring...\n* A voice from very far down asks if this is the top.",
-  "1225": "* Bells. Somebody is tuning a guitar.\n* \"It's December,\" says a girl's voice.\n* You do not think she means the month.",
-  "1031": "* Heavy breathing.\n* It is a snowman. It is embarrassed.",
-  "0066": "* ...\n* The line hums a tune you almost know.",
-  "0364": "* Barking.\n* Then the sound of a dog taking notes.\n* It would like you to call 6369.",
-  "6369": "* A cat picks up.\n* She is furious.\n* She will not say about what.",
-  "4263": "* The game answers.\n* It asks you to stop calling and start playing.",
-  "3333": "* Three threes, and one more for luck.\n* A deck of cards giggles and hangs up."
+  "0915": {"text": "* Ring... ring...\n* A voice from very far down asks if this is the top.", "sounds": ["0 snd_phone"], "songs": ["mus_fallendown2.ogg"]},
+  "1225": {"text": "* Bells. Somebody is tuning a guitar.\n* \"It's December,\" says a girl's voice.\n* You do not think she means the month.", "sounds": ["0 snd_bell"], "songs": ["mus/noelle_normal.ogg", "mus_snowy.ogg"]},
+  "1031": {"text": "* Heavy breathing.\n* It is a snowman. It is embarrassed.", "sounds": ["0 snd_spooky"], "songs": ["mus_spoopy.ogg"]},
+  "0066": {"text": "* ...\n* The line hums a tune you almost know.", "sounds": [], "songs": ["mus_smile.ogg"]},
+  "0364": {"text": "* Barking.\n* Then the sound of a dog taking notes.\n* It would like you to call 6369.", "sounds": ["0 snd_pombark"], "songs": ["mus_dogroom.ogg"]},
+  "6369": {"text": "* A cat picks up.\n* She is furious.\n* She will not say about what.", "sounds": ["0 snd_catsalad"], "songs": ["mus_dummybattle.ogg"]},
+  "4263": {"text": "* The game answers.\n* It asks you to stop calling and start playing.", "sounds": ["0 snd_save"], "songs": ["mus_menu0.ogg"]},
+  "3333": {"text": "* Three threes, and one more for luck.\n* A deck of cards giggles and hangs up.", "sounds": ["1 snd_joker_laugh0", "0 snd_hurtlaugh"], "songs": ["mus/joker.ogg"]}
 }

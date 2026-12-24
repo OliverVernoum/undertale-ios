@@ -518,6 +518,7 @@ int main(int argc, char** argv) {
         printf("look %d after %d steps, %.1f s, GL error %x\n", percent, steps, now() - t0, glGetError());
         return percent != 100;
     }
+    if (argc == 4 && strcmp(argv[1], "call") == 0) { printf("%s\n", bs_menu_call_load(argv[2], argv[3]) ? "sound" : "NO SOUND"); return 0; } // call data.win snd_name
     if (argc == 5 && strcmp(argv[1], "icons") == 0) { // icons list.txt data.win out
         static char list[65536];
         FILE* file = fopen(argv[2], "rb");

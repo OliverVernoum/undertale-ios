@@ -182,14 +182,14 @@ final class Store {
     // ===[ The phone ]===
 
     /** What is heard. `three` is told when it makes three that answered. */
-    String call(String number, Runnable three) {
-        String line = phone.optString(number, null);
-        if (line == null) return "* It rings for a long time.\n* Nobody picks up.";
+    JSONObject call(String number, Runnable three) {
+        JSONObject call = phone.optJSONObject(number);
+        if (call == null) try { return new JSONObject("{\"text\": \"* It rings for a long time.\\n* Nobody picks up.\", \"sounds\": [\"0 snd_phone\"], \"songs\": []}"); } catch (JSONException e) { throw new IllegalStateException(e); }
         JSONObject known = json("phone.answered");
         try { known.put(number, true); } catch (JSONException e) { throw new IllegalStateException(e); }
         set("phone.answered", known.toString());
         if (known.length() >= 3) three.run();
-        return line;
+        return call;
     }
 
     // ===[ Achievements ]===

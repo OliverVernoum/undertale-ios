@@ -16,6 +16,7 @@ adb shell cmd window set-ignore-orientation-request false 2>/dev/null
 open() { for n in $(seq 1 14); do key DPAD_UP; done; for n in $(seq 1 $1); do key DPAD_DOWN; done; key DPAD_CENTER; }
 i=3 # after Back, Play and the dojo
 for page in awards wardrobe extras settings saves phone; do open $i; shot $page; key BACK; sleep 1; i=$((i + 1)); done
+open 8; for n in 1 2 3 4; do key DPAD_CENTER; done; key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; shot call; key BACK; sleep 1
 open 9; sleep 3; shot dog; key BACK; sleep 1
 open 5; for n in $(seq 1 30); do key DPAD_DOWN; done; key DPAD_UP DPAD_CENTER; shot fun; key BACK; sleep 1
 open 6; open 3; shot modfiles; key BACK; for n in $(seq 1 45); do key DPAD_DOWN; done; key DPAD_CENTER; shot about; key BACK BACK; sleep 1

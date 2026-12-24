@@ -147,7 +147,8 @@ void bs_set_mewmew_skin(int32_t skin); // any time; takes effect at the next fig
 bool bs_menu_music_start(const char* oggPath, float volume); // loops an .ogg from the game folder
 void bs_menu_music_volume(float volume);
 bool bs_menu_sounds_load(const char* dataWinPath, const char* move, const char* select); // once per game folder, before the music: two sounds of the game by name
-typedef enum { BS_MENU_MOVE = 0, BS_MENU_SELECT = 1 } BSMenuSound;
+bool bs_menu_call_load(const char* dataWinPath, const char* sound); // the sound of a phone call, also from a chapter of DELTARUNE; ends the music, so start that after
+typedef enum { BS_MENU_MOVE = 0, BS_MENU_SELECT = 1, BS_MENU_CALL = 2 } BSMenuSound;
 void bs_menu_sound(BSMenuSound sound, float volume);         // works without music too
 void bs_menu_audio_stop(void);
 

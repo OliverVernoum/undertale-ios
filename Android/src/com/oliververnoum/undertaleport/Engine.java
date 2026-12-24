@@ -52,6 +52,7 @@ final class Engine {
     static native boolean menuSounds(String data, String move, String select);
     static native boolean menuMusic(String path, float volume);
     static native void menuVolume(float volume);
+    static native boolean callSound(String data, String sound);
     static native void menuSound(int sound, float volume);
     static native void rules(boolean noItems);
     static native void takePhoto(String path);

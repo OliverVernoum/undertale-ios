@@ -17,6 +17,8 @@ final class MenuMusic {
     private var appActive = true
     private var interrupted = false
     private var playing: String?
+    /// Of a phone call, in place of the menu's.
+    private var callSong: String?
     private var silentMode = false
     private var sessionActive = false
     /// The data.win the blips were last read from, and which they are.
@@ -77,6 +79,7 @@ final class MenuMusic {
 
     /// The chosen one, or the game's shop. In DELTARUNE's menus only a chosen one.
     private var song: String? {
+        if let callSong { return callSong }
         if songAllowed {
             let file = Cosmetic.chosen(.song).value, folder = GameLibrary.gameFolder
             let chosen = folder.appendingPathComponent(file.isEmpty ? "mus_shop.ogg" : file)
@@ -84,6 +87,24 @@ final class MenuMusic {
         }
         let file = Cosmetic.chosen(.darkSong).value
         return file.isEmpty ? nil : GameLibrary.dataWin(for: .deltarune).deletingLastPathComponent().appendingPathComponent("mus/" + file).path
+    }
+
+    func call(_ call: PhoneCall) {
+        guard allowed else { return }
+        let dark = GameLibrary.dataWin(for: .deltarune).deletingLastPathComponent()
+        callSong = call.songs.lazy.map { ($0.contains("/") ? dark : GameLibrary.gameFolder).appendingPathComponent($0).path }.first { FileManager.default.fileExists(atPath: $0) }
+        stop() // loading closes the device
+        let heard = call.sounds.contains { sound in
+            let parts = sound.split(separator: " ").map(String.init)
+            return bs_menu_call_load((parts[0] == "0" ? GameLibrary.dataWin : dark.appendingPathComponent("chapter\(parts[0])_windows/data.win")).path, parts[1])
+        }
+        update()
+        if heard { blip(BS_MENU_CALL) }
+    }
+
+    func hangUp() {
+        callSong = nil
+        update()
     }
 
     /// Starts, stops or adjusts to match the current state. Safe to call at any time.

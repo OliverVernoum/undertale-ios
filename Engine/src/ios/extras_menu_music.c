@@ -16,7 +16,7 @@ static ma_decoder gMusic;
 static bool gHaveMusic;
 static _Atomic float gMusicVolume;
 
-static struct { float* pcm; ma_uint64 frames; _Atomic uint64_t at; _Atomic float volume; } gBlips[2];
+static struct { float* pcm; ma_uint64 frames; _Atomic uint64_t at; _Atomic float volume; } gBlips[3];
 
 static void fill(ma_device* device, void* output, const void* input, ma_uint32 frames) {
     (void) device; (void) input;
@@ -26,7 +26,7 @@ static void fill(ma_device* device, void* output, const void* input, ma_uint32 f
         float volume = gMusicVolume;
         for (ma_uint32 i = 0; i < frames * 2; i++) out[i] *= volume;
     }
-    for (int b = 0; b < 2; b++) {
+    for (int b = 0; b < 3; b++) {
         uint64_t at = gBlips[b].at, left = at < gBlips[b].frames ? gBlips[b].frames - at : 0, n = left < frames ? left : frames;
         float volume = gBlips[b].volume;
         for (uint64_t i = 0; i < n * 2; i++) out[i] += gBlips[b].pcm[at * 2 + i] * volume;
@@ -62,7 +62,7 @@ void bs_menu_audio_stop(void) {
     gOpen = false;
     if (gHaveMusic) ma_decoder_uninit(&gMusic);
     gHaveMusic = false;
-    for (int b = 0; b < 2; b++) gBlips[b].at = UINT64_MAX;
+    for (int b = 0; b < 3; b++) gBlips[b].at = UINT64_MAX;
 }
 
 bool bs_menu_music_start(const char* oggPath, float volume) {
@@ -86,10 +86,10 @@ void bs_menu_music_volume(float volume) { gMusicVolume = clampVolume(volume); }
 static bool readAt(FILE* file, uint64_t offset, void* out, size_t size) { return fseeko(file, (off_t) offset, SEEK_SET) == 0 && fread(out, 1, size, file) == size; }
 static bool u32At(FILE* file, uint64_t offset, uint32_t* out) { return readAt(file, offset, out, 4); } // little endian, like every target
 
-bool bs_menu_sounds_load(const char* dataWinPath, const char* move, const char* select) {
-    const char* const names[2] = { move, select }; // BSMenuSound order
+// `names` in BSMenuSound order; null = leave that one alone
+static bool load(const char* dataWinPath, const char* const names[3]) {
     if (gOpen) bs_menu_audio_stop();
-    for (int b = 0; b < 2; b++) { ma_free(gBlips[b].pcm, NULL); gBlips[b].pcm = NULL; gBlips[b].frames = 0; gBlips[b].at = UINT64_MAX; }
+    for (int b = 0; b < 3; b++) if (names[b] != NULL) { ma_free(gBlips[b].pcm, NULL); gBlips[b].pcm = NULL; gBlips[b].frames = 0; gBlips[b].at = UINT64_MAX; }
     FILE* file = bs_probe(dataWinPath, NULL, 0) != 0 ? fopen(dataWinPath, "rb") : NULL; // the probe has walked the chunk table
     if (file == NULL) return false;
 
@@ -104,8 +104,8 @@ bool bs_menu_sounds_load(const char* dataWinPath, const char* move, const char* 
         char text[32];
         if (!u32At(file, sounds + 4 + 4 * (uint64_t) i, &entry) || !u32At(file, entry, &name) || !readAt(file, name, text, sizeof(text))) break;
         text[sizeof(text) - 1] = 0;
-        for (int b = 0; b < 2; b++) {
-            if (gBlips[b].pcm != NULL || strcmp(text, names[b]) != 0) continue;
+        for (int b = 0; b < 3; b++) {
+            if (names[b] == NULL || gBlips[b].pcm != NULL || strcmp(text, names[b]) != 0) continue;
             if (!u32At(file, (uint64_t) entry + 32, &index) || index >= fileCount || !u32At(file, files + 4 + 4 * (uint64_t) index, &data) || !u32At(file, data, &size) || size > 1000000) continue;
             void* wav = malloc(size + 1);
             if (wav != NULL && readAt(file, (uint64_t) data + 4, wav, size)) {
@@ -118,11 +118,16 @@ bool bs_menu_sounds_load(const char* dataWinPath, const char* move, const char* 
         }
     }
     fclose(file);
-    return gBlips[0].pcm != NULL && gBlips[1].pcm != NULL;
+    bool all = true;
+    for (int b = 0; b < 3; b++) all = all && (names[b] == NULL || gBlips[b].pcm != NULL);
+    return all;
 }
 
+bool bs_menu_sounds_load(const char* dataWinPath, const char* move, const char* select) { return load(dataWinPath, (const char* const[3]) { move, select, NULL }); }
+bool bs_menu_call_load(const char* dataWinPath, const char* sound) { return load(dataWinPath, (const char* const[3]) { NULL, NULL, sound }); }
+
 void bs_menu_sound(BSMenuSound sound, float volume) {
-    if ((unsigned) sound > 1 || gBlips[sound].pcm == NULL || !openDevice()) return;
+    if ((unsigned) sound > 2 || gBlips[sound].pcm == NULL || !openDevice()) return;
     gBlips[sound].volume = clampVolume(volume);
     gBlips[sound].at = 0;
 }

@@ -281,7 +281,7 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(ChallengeLog.load(.undertale, in: defaults), ChallengeLog(last: 13, streak: 1, total: 3))
         XCTAssertEqual(ChallengeLog.load(.deltarune, in: defaults).total, 0)
 
-        let numbers = ["0001": "a", "0002": "b", "0003": "c"]
+        let numbers = ["0001", "0002", "0003"].reduce(into: [:]) { $0[$1] = PhoneCall(text: $1) }
         XCTAssertEqual(["0001", "0001", "9999", "0002"].map { Phone.call($0, in: defaults, numbers: numbers).three }, [false, false, false, false])
         XCTAssertTrue(Phone.call("0003", in: defaults, numbers: numbers).three)
     }

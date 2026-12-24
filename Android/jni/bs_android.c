@@ -224,5 +224,11 @@ F(jboolean, menuSounds)(ARGS, jstring data, jstring move, jstring select) {
 }
 F(jboolean, menuMusic)(ARGS, jstring path, jfloat volume) { STR(path); bool ok = bs_menu_music_start(c_path, volume); END(path); return ok; }
 F(void, menuVolume)(ARGS, jfloat volume) { bs_menu_music_volume(volume); }
+F(jboolean, callSound)(ARGS, jstring data, jstring sound) {
+    STR(data); STR(sound);
+    bool ok = bs_menu_call_load(c_data, c_sound);
+    END(data); END(sound);
+    return ok;
+}
 F(void, menuSound)(ARGS, jint sound, jfloat volume) { bs_menu_sound((BSMenuSound) sound, volume); }
 F(void, menuStop)(ARGS) { bs_menu_audio_stop(); }

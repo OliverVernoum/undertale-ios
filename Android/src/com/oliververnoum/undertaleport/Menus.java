@@ -32,6 +32,7 @@ final class Menus {
 
     /** The same buttons in the same order as HomeParts.swift. */
     Page home() {
+        main.music.call(null);
         boolean dr = main.deltarune;
         Page page = page(dr ? "DELTARUNE" : "UNDERTALE", dr ? "forge" : "cave").box(null);
         page.button("Play", "icon_play", null, () -> { Game.Run run = new Game.Run(); run.deltarune = dr; main.play(run); });
@@ -61,7 +62,9 @@ final class Menus {
             else if (number.length() < 4) heard = "* (It wants four digits.)";
             else {
                 boolean[] enough = new boolean[1];
-                heard = store.call(number, () -> enough[0] = true);
+                JSONObject call = store.call(number, () -> enough[0] = true);
+                heard = call.optString("text");
+                main.music.call(call);
                 three = enough[0];
                 number = "";
             }

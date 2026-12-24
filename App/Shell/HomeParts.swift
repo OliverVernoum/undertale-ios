@@ -89,6 +89,7 @@ struct PhoneView: View {
             }
             PixelBox { Text(line).font(Theme.font(.body)) }
         }
+        .onDisappear { MenuMusic.shared.hangUp() }
     }
 
     private func press(_ key: String) {
@@ -97,7 +98,8 @@ struct PhoneView: View {
         case "Call":
             guard number.count == 4 else { return line = "* (It wants four digits.)" }
             let answer = Phone.call(number)
-            line = answer.line
+            line = answer.call.text
+            MenuMusic.shared.call(answer.call)
             number = ""
             if answer.three { AwardCenter.shared.findSecret("ut_phone") }
         default: if number.count < 4 { number += key }
