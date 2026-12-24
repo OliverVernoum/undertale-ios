@@ -3,7 +3,8 @@
 id=com.oliververnoum.undertaleport
 shot() { sleep 2; adb exec-out screencap -p > "out/$1.png"; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; sleep 0.4; done; }
-adb install -r test.apk && adb logcat -c
+# The first pages without the question of the updater
+adb install -r test.apk && adb logcat -c; adb shell svc wifi disable; adb shell svc data disable
 adb shell am start -W -n $id/.MainActivity; sleep 6
 adb shell settings put secure immersive_mode_confirmations confirmed
 key BACK; adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity; sleep 5; shot chooser
@@ -32,3 +33,20 @@ adb logcat -d > out/logcat.txt; grep -E "FATAL|AndroidRuntime|Butterscotch|DEBUG
 # A small update without games: they are still there
 adb shell settings put system user_rotation 0
 adb install -r update.apk; adb shell am start -W -n $id/.MainActivity; sleep 5; shot updated
+# The app updates itself
+press() { # the button of Android with one of these words
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull -q /sdcard/ui.xml ui.xml >/dev/null
+  at=$(python3 -c "
+import re,sys
+for n in re.findall(r'<node [^>]*>', open('ui.xml').read()):
+    t=re.search(r' text=\"([^\"]*)\"',n).group(1); b=list(map(int,re.findall(r'\d+',re.search(r'bounds=\"([^\"]*)\"',n).group(1))))
+    if t.lower() in sys.argv[1:]: print((b[0]+b[2])//2,(b[1]+b[3])//2); break" "$@"); echo "press $* at $at"; [ -n "$at" ] && adb shell input tap $at
+}
+adb shell svc wifi enable; adb shell svc data enable; sleep 12
+adb shell appops set $id REQUEST_INSTALL_PACKAGES allow
+adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity; sleep 10; shot self-ask
+key DPAD_DOWN DPAD_UP DPAD_CENTER; sleep 20; shot self-android
+press update install; sleep 15
+{ echo "had 0.$GITHUB_RUN_NUMBER"; adb shell dumpsys package $id | grep versionName; } | tee out/self.log
+adb shell am start -W -n $id/.MainActivity; sleep 5; shot self-done
+adb logcat -d > out/logcat.txt

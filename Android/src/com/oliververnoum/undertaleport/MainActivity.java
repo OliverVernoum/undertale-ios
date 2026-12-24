@@ -20,6 +20,7 @@ public final class MainActivity extends Activity {
     Store store;
     Art art;
     Music music;
+    Updates updates;
     Game game;
     GLSurfaceView gl;
     Pad pad;
@@ -40,10 +41,11 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         try { android.system.Os.setenv("TMPDIR", getCacheDir().getPath(), true); } catch (android.system.ErrnoException e) { throw new IllegalStateException(e); }
         store = new Store(getApplicationContext());
-        art = new Art(getAssets(), new File(getFilesDir(), "walls"));
+        art = new Art(getAssets(), new File(getFilesDir(), "walls"), new File(getFilesDir(), "art"));
         music = new Music(this);
         game = new Game(this);
         pages = new Menus(this);
+        updates = new Updates(this);
         touch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -107,6 +109,7 @@ public final class MainActivity extends Activity {
         pad.controls = touch;
         LinkedHashMap<String, Long> missing = store.missing();
         if (missing.isEmpty()) home(); else unpack(missing);
+        if (store.on("updates.look", true)) updates.look(true);
         // Only in the build for the emulator, see tools/try.sh
         File clip = new File(store.folder(false), "test-small.mp4");
         if (clip.isFile()) gl.queueEvent(() -> android.util.Log.i("VideoTest", Engine.videoTest(clip.getPath(), new File(store.folder(false), "test-large.mp4").getPath())));
@@ -135,10 +138,12 @@ public final class MainActivity extends Activity {
         work("Getting the games ready. This happens once.", all, more -> { store.unpack(missing, more); return null; });
     }
 
-    private interface Work { String run(GameZip.Progress more) throws IOException; }
+    boolean isBusy() { return busy; }
+
+    interface Work { String run(GameZip.Progress more) throws IOException; }
 
     /** Something long with files, off the UI thread. It returns what to say at the end. `all` 0 = unknown. */
-    private void work(String title, long all, Work work) {
+    void work(String title, long all, Work work) {
         open(() -> new Page(this, "ONE MOMENT", "cave", false).box(null).text(title, Art.WHITE).note("Keep the app open."));
         TextView progress = new TextView(this);
         progress.setTypeface(art.font);
@@ -170,7 +175,10 @@ public final class MainActivity extends Activity {
         }, "files").start();
     }
 
-    void pickGame() {
+    private boolean adding; // to DELTARUNE
+
+    void pickGame(boolean dr) {
+        adding = dr;
         startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 3);
     }
@@ -179,8 +187,10 @@ public final class MainActivity extends Activity {
         ArrayList<Uri> files = new ArrayList<>();
         if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) files.add(data.getClipData().getItemAt(i).getUri());
         else if (data.getData() != null) files.add(data.getData());
-        work("Adding DELTARUNE.", 0, more -> {
-            for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { GameZip.add(in, store.folder(true), part -> Engine.probe(part.getPath()), more); }
+        boolean dr = adding;
+        work("Adding " + (dr ? "DELTARUNE." : "UNDERTALE."), 0, more -> {
+            for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { GameZip.add(in, store.folder(dr), dr, part -> Engine.probe(part.getPath()), more); }
+            if (!dr) return "UNDERTALE is ready. You can delete the file you picked.";
             return "DELTARUNE has these chapters now: " + store.chapters() + ". You can delete the files you picked.";
         });
     }

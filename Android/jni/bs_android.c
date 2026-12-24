@@ -92,7 +92,9 @@ F(void, init)(ARGS) {
 
 F(jstring, probe)(ARGS, jstring path) { STR(path); char name[64]; int32_t wad = bs_probe(c_path, name, sizeof(name)); END(path);
     for (char* c = name; *c; c++) if (*c & 0x80) *c = '?'; // Java accepts no broken UTF-8
-    return (*env)->NewStringUTF(env, wad != 0 ? name : ""); }
+    char said[80] = "";
+    if (wad != 0) snprintf(said, sizeof(said), "%d %s", (int) wad, name);
+    return (*env)->NewStringUTF(env, said); }
 
 F(jboolean, start)(ARGS, jstring data, jstring saves, jint fbo) {
     STR(data); STR(saves);

@@ -26,7 +26,11 @@ python3 "$here/tools/wardrobe.py" "$root/App/Shell/Wardrobe.swift" > "$work/asse
 javac -nowarn -source 8 -target 8 -bootclasspath "$jar:$tools/core-lambda-stubs.jar" -d "$work/classes" $(find "$here/src" -name '*.java')
 "$tools/d8" --release --min-api 24 --lib "$jar" --output "$work/dex" $(find "$work/classes" -name '*.class')
 "$tools/aapt2" compile --dir "$here/res" -o "$work/res.zip"
-"$tools/aapt2" link -I "$jar" --manifest "$here/AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code "${VERSION:-1}" --version-name "0.${VERSION:-1}" -A "$work/assets" -o "$out" "$work/res.zip"
-cd "$work/dex" && zip -q "$out" classes.dex && cd "$work/apk" && zip -qr0 "$out" lib
-ls -l "$out"
+pack() { # version, file
+  "$tools/aapt2" link -I "$jar" --manifest "$here/AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 34 \
+    --version-code "$1" --version-name "0.$1" -A "$work/assets" -o "$2" "$work/res.zip"
+  (cd "$work/dex" && zip -q "$2" classes.dex && cd "$work/apk" && zip -qr0 "$2" lib)
+  ls -l "$2"
+}
+pack "${VERSION:-1}" "$out"
+[ -z "${NEXT:-}" ] || pack "$((VERSION + 1))" "$(realpath -m "$NEXT")" # for the test of updating

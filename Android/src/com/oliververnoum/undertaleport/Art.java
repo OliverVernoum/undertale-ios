@@ -17,12 +17,14 @@ final class Art {
     static int line(int area) { return 0xFF000000 | LINES[Math.min(Math.max(area, 1), LINES.length) - 1]; }
 
     private final AssetManager assets;
-    private final File walls;
+    private final File walls, kept;
     private final HashMap<String, Bitmap> cache = new HashMap<>();
     final Typeface font, titleFont;
 
-    Art(AssetManager assets, File walls) {
+    Art(AssetManager assets, File walls, File kept) {
         this.assets = assets;
+        this.kept = kept;
+        keep();
         this.walls = walls;
         walls.mkdirs();
         Typeface own = Typeface.createFromAsset(assets, "PixelType.ttf");
@@ -31,7 +33,22 @@ final class Art {
     }
 
     private Typeface face(String name, Typeface otherwise) {
-        try { return Typeface.createFromAsset(assets, name); } catch (RuntimeException e) { return otherwise; }
+        File own = new File(kept.getParentFile(), name);
+        try { return own.isFile() ? Typeface.createFromFile(own) : Typeface.createFromAsset(assets, name); } catch (RuntimeException e) { return otherwise; }
+    }
+
+    /** The look of the player's game stays when an update comes without it. */
+    private void keep() {
+        try {
+            for (String name : assets.list("art")) {
+                File file = new File(kept, name);
+                byte[] bytes;
+                try (InputStream in = assets.open("art/" + name)) { bytes = Store.read(in); }
+                if (file.length() == bytes.length) continue;
+                kept.mkdirs();
+                try (OutputStream out = new FileOutputStream(file)) { out.write(bytes); }
+            }
+        } catch (IOException e) { android.util.Log.w("Art", e); } // drawn ones do too
     }
 
     File wallFile(int area) { return new File(walls, area + ".png"); }
@@ -58,7 +75,7 @@ final class Art {
     }
 
     private Bitmap load(String name) {
-        try (InputStream in = assets.open("art/" + name + ".png")) { return BitmapFactory.decodeStream(in, null, options()); } catch (IOException e) { return null; }
+        return BitmapFactory.decodeFile(new File(kept, name + ".png").getPath(), options());
     }
 
     /** The grey one of New Home in DELTARUNE's colour. */

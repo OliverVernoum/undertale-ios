@@ -51,6 +51,7 @@ def build(args):
                     continue
                 add(new, f'assets/data/{game}/{name}', path)
                 listing.append(f'{os.path.getsize(path)} {new.getinfo(f"assets/data/{game}/{name}").CRC:08x} {game}/{name}')
+        if args.url: add(new, 'assets/update-url.txt', data=args.url.encode())
         add(new, 'assets/files.txt', data='\n'.join(listing).encode())
 
 
@@ -106,6 +107,7 @@ if __name__ == '__main__':
     for name in ('input', 'output', 'key', 'cert'): p.add_argument(name)
     for name in ('--game', '--deltarune', '--icon'): p.add_argument(name)
     p.add_argument('--art', help='Bundled: only the look, for a small update that leaves the games on the phone')
+    p.add_argument('--url', help='for the test: where this one looks for updates')
     p.add_argument('--abis', type=lambda s: s.split(','))
     args = p.parse_args()
     build(args); sign(args.output, args.key, args.cert)

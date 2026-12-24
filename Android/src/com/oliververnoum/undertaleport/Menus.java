@@ -22,8 +22,9 @@ final class Menus {
             any = true;
             page.button(dr ? "DELTARUNE" : "UNDERTALE", null, () -> { main.deltarune = dr; main.open(this::home); });
         }
-        page.button(store.has(true) ? "Add to DELTARUNE" : "Add DELTARUNE", "From its zip files, one or several", main::pickGame);
-        if (!any) page.text("This copy of the app has no game in it.", Art.WHITE);
+        page.button(store.has(true) ? "Add to DELTARUNE" : "Add DELTARUNE", "From its zip files, one or several", () -> main.pickGame(true));
+        if (!store.has(false)) page.button("Add UNDERTALE", "From a zip of your own copy, version 1.08 for Windows", () -> main.pickGame(false));
+        if (!any) page.text("The app has no games in it. Zip the game folder of your own copy on a computer, bring it here, and add it.", Art.WHITE);
         return page.box(null).text(line, Art.WHITE);
     }
 
@@ -293,6 +294,8 @@ final class Menus {
             .toggle("Short game over", "Hurries back to your last save.", "assist.retry", false, null);
         if (!main.deltarune) page.pick("Run outside of battles", "assist.run", 0, new int[] { 0, 1, 2 }, new String[] { "Off", "Hold X", "Always" });
         page.note("Assist is for both games. The battle dojo ignores it and has its own.");
+        page.box("App").text("Version 0." + main.updates.version(), Art.WHITE).toggle("Look for updates", "When the app opens, on GitHub.", "updates.look", true, null)
+            .button("Look now", null, () -> main.updates.look(false));
         page.box("About").text("Unofficial, for the owner of the games only. UNDERTALE and DELTARUNE are by Toby Fox. The engine is Butterscotch (AGPL-3.0), "
             + "changed by this project: github.com/OliverVernoum/undertale-ios", Art.GREY);
         return page.end("Back");
