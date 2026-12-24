@@ -698,37 +698,158 @@ static void drawPiece(const Part* p, float left, float top, float w, float h, ui
         topColor, topColor, bottomColor, bottomColor, p->alpha);
 }
 
-// Dark cuts and small chips, more of them near the sides so that faces stay readable. They are drawn with the sprite's own
-// texture, so only its own pixels darken.
-static void drawCuts(const Part* p, int32_t stage) {
-    float scale = fabsf(p->ys) > 0.01f ? fabsf(p->ys) : 1;
-    float unit = ceilf(2 / scale); // one step = 2 battle pixels
-    float small = p->w < p->h ? p->w : p->h;
-    if (24 > small * scale) return;
-    #define NICK(nx, ny, nw) do { \
-        float left_ = floorf((nx) / unit) * unit, top_ = floorf((ny) / unit) * unit; \
-        if (left_ >= 0 && top_ >= 0 && left_ + (nw) * unit <= p->w && top_ + unit <= p->h) drawPiece(p, left_, top_, (nw) * unit, unit, 0x140C0C, 0x140C0C); \
-    } while (0)
-    int32_t cuts = (stage == 1 ? 2 : 5) + (small * scale > 110 ? 2 * stage : 0), chips = stage == 1 ? 6 : 18;
-    repeat(cuts, i) {
-        uint32_t seed = hash32(gNow.seed + (uint32_t) i * 977u);
-        float length = small * (0.26f + 0.24f * hashUnit(seed + 1)), lean = 0.45f + 0.6f * hashUnit(seed + 2);
-        if (seed & 1) lean = -lean;
-        float side = 0.06f + 0.26f * hashUnit(seed + 3);
-        float x = p->w * (i & 1 ? 1 - side : side) - lean * length / 2, y = p->h * (0.08f + 0.68f * hashUnit(seed + 4));
-        int32_t steps = (int32_t) (length / unit);
+// ===[ Wear. After the game's own pictures of it: Toriel's robe, torn once from the hip, and the cut across Undyne's armour. A mark is
+// one clean line that runs out thin, on what is worn or on the body, never on a face, and always in the same place. ]===
+
+enum { RIP, CRACK }; // cloth, fur and skin tear; armour, bone and ice crack
+// From the wide end to the thin one, in percent of the picture; `wide` counts steps of 2 battle pixels. stage 1: from two thirds of the
+// HP, 2: from one third. A * at the end of a name: whatever follows.
+typedef struct { const char* sprite; uint8_t kind, wide, x0, y0, x1, y1, stage; } Mark;
+static const Mark MARKS[] = {
+    { "spr_torielboss*", RIP, 2, 30, 80, 40, 70, 1 }, { "spr_torielboss*", RIP, 3, 78, 47, 38, 69, 2 }, { "spr_torielboss*", RIP, 2, 66, 85, 60, 77, 2 },
+    { "spr_whimsun*", RIP, 2, 62, 60, 52, 70, 1 }, { "spr_whimsun*", RIP, 2, 45, 66, 40, 74, 2 }, { "spr_whimsun*", RIP, 2, 90, 62, 84, 68, 2 },
+    { "spr_froglegs", RIP, 2, 32, 60, 22, 76, 1 }, { "spr_froglegs", RIP, 2, 74, 60, 66, 74, 2 }, { "spr_froghead", RIP, 2, 86, 38, 78, 50, 2 },
+    { "spr_moldsmal", RIP, 2, 70, 25, 58, 50, 1 }, { "spr_moldsmal", RIP, 2, 35, 30, 25, 55, 2 }, { "spr_moldsmal", RIP, 2, 56, 60, 48, 80, 2 },
+    { "spr_loox*", RIP, 2, 20, 58, 30, 72, 1 }, { "spr_loox*", RIP, 2, 84, 50, 74, 64, 2 },
+    { "spr_vegetoid*", CRACK, 1, 72, 30, 78, 42, 1 }, { "spr_vegetoid*", CRACK, 1, 24, 32, 20, 46, 2 }, { "spr_vegetoid*", RIP, 2, 58, 86, 50, 94, 2 },
+    { "spr_migosp*", RIP, 2, 66, 66, 50, 76, 1 }, { "spr_migosp*", RIP, 2, 40, 72, 34, 82, 2 },
+    { "spr_dummybattle", RIP, 2, 70, 64, 56, 74, 1 }, { "spr_dummybattle", RIP, 3, 42, 64, 52, 78, 2 },
+    { "spr_snowdrake_body", RIP, 2, 62, 80, 54, 88, 1 }, { "spr_snowdrake_body", RIP, 2, 46, 78, 50, 88, 2 },
+    { "spr_icecap*", CRACK, 1, 52, 20, 48, 45, 1 }, { "spr_icecap*", CRACK, 1, 78, 45, 68, 60, 2 }, { "spr_icecap*", CRACK, 1, 20, 50, 32, 62, 2 },
+    { "spr_jerry*", RIP, 2, 58, 28, 52, 42, 1 }, { "spr_jerry*", RIP, 2, 24, 62, 32, 72, 2 },
+    { "spr_gyftrotbody", RIP, 2, 86, 66, 76, 76, 1 }, { "spr_gyftrotbody", RIP, 2, 66, 68, 60, 78, 2 },
+    { "spr_lesserdoge*", CRACK, 1, 14, 45, 26, 60, 1 }, { "spr_lesserdoge*", RIP, 2, 78, 56, 58, 68, 2 }, { "spr_lesserdoge*", CRACK, 1, 30, 72, 22, 84, 2 },
+    { "spr_movedogebody", RIP, 2, 64, 58, 50, 68, 1 }, { "spr_movedogebody", RIP, 2, 42, 60, 38, 70, 2 },
+    { "spr_mandogax", CRACK, 1, 76, 56, 66, 67, 1 }, { "spr_womandogax", CRACK, 1, 26, 56, 34, 67, 1 },
+    { "spr_greatdog*", CRACK, 1, 62, 42, 54, 56, 1 }, { "spr_greatdog*", RIP, 2, 66, 58, 42, 72, 2 }, { "spr_greatdog*", CRACK, 1, 20, 26, 30, 38, 2 },
+    { "spr_papyrusboss*", CRACK, 1, 54, 36, 46, 45, 1 }, { "spr_papyrusboss*", CRACK, 1, 70, 34, 76, 41, 2 }, { "spr_papyrusboss*", CRACK, 1, 45, 66, 49, 74, 2 }, { "spr_papyrusboss*", RIP, 2, 44, 22, 38, 29, 2 },
+    { "spr_glyde_body", RIP, 2, 30, 60, 18, 70, 1 }, { "spr_glyde_body", RIP, 2, 56, 78, 44, 88, 2 }, { "spr_glyde_body", RIP, 2, 12, 36, 24, 44, 2 },
+    { "spr_aaronbody", RIP, 2, 58, 44, 44, 54, 1 }, { "spr_aaronbody", RIP, 2, 80, 62, 70, 72, 2 },
+    { "spr_tembody", RIP, 2, 60, 74, 46, 86, 1 }, { "spr_tembody", RIP, 2, 34, 76, 40, 86, 2 },
+    { "spr_woshbody", CRACK, 1, 66, 60, 60, 74, 1 }, { "spr_woshbody", CRACK, 1, 36, 50, 42, 64, 2 }, { "spr_woshbody", CRACK, 1, 56, 78, 48, 84, 2 },
+    { "spr_shyren_hide", RIP, 2, 40, 45, 34, 60, 1 }, { "spr_shyren_hide", RIP, 2, 64, 30, 58, 48, 2 },
+    { "spr_undyneb_armor", CRACK, 1, 32, 46, 42, 66, 1 }, { "spr_undyneb_armor", RIP, 3, 22, 12, 64, 88, 2 },
+    { "spr_undyneb_pants", RIP, 2, 18, 46, 34, 66, 2 },
+    { "spr_spiderb_pants", RIP, 2, 78, 32, 62, 44, 1 }, { "spr_spiderb_pants", RIP, 2, 26, 34, 38, 48, 2 }, { "spr_spiderb_shirt", RIP, 2, 86, 60, 68, 74, 2 },
+    { "spr_tsunderplane", CRACK, 1, 50, 46, 60, 54, 1 }, { "spr_tsunderplane", CRACK, 1, 68, 24, 74, 38, 2 }, { "spr_tsunderplane", RIP, 2, 30, 74, 42, 68, 2 },
+    { "spr_vulkinbody", CRACK, 1, 88, 62, 76, 78, 1 }, { "spr_vulkinbody", CRACK, 1, 26, 60, 36, 78, 2 }, { "spr_vulkinbody", CRACK, 1, 64, 82, 50, 90, 2 },
+    { "spr_baraarmor", CRACK, 1, 60, 58, 52, 82, 1 }, { "spr_baraarmor", RIP, 2, 80, 50, 34, 84, 2 }, { "spr_baraarmor", CRACK, 1, 16, 30, 22, 52, 2 },
+    { "spr_finalfroggit_body", RIP, 2, 80, 20, 72, 52, 1 }, { "spr_finalfroggit_body", RIP, 2, 18, 30, 26, 60, 2 },
+    { "spr_whimsalot_body", RIP, 2, 48, 12, 38, 42, 1 }, { "spr_whimsalot_body", RIP, 2, 22, 12, 28, 46, 2 },
+    { "spr_whimsalot_head", CRACK, 1, 80, 38, 70, 56, 1 }, { "spr_barafalchion", CRACK, 1, 64, 30, 40, 38, 2 }, { "spr_finalknight_helmet", CRACK, 1, 72, 38, 62, 56, 2 },
+    { "spr_astigmatism_anim*", RIP, 2, 84, 45, 76, 60, 1 }, { "spr_astigmatism_anim*", RIP, 2, 14, 30, 26, 42, 2 }, { "spr_astigmatism_anim*", RIP, 2, 58, 86, 42, 92, 2 },
+    { "spr_finalknight_body", RIP, 2, 82, 40, 64, 60, 1 }, { "spr_finalknight_body", RIP, 2, 34, 70, 48, 86, 2 }, { "spr_finalknight_body", CRACK, 1, 40, 20, 46, 32, 2 },
+    { "spr_wizard_dress", RIP, 2, 66, 58, 50, 84, 1 }, { "spr_wizard_dress", RIP, 2, 30, 62, 38, 84, 2 }, { "spr_wizard_hat", RIP, 2, 58, 48, 46, 64, 2 },
+    { "spr_asgoreb_armor", CRACK, 1, 86, 18, 76, 34, 1 }, { "spr_asgoreb_armor", CRACK, 1, 18, 18, 28, 34, 2 }, { "spr_asgoreb_armor", RIP, 2, 62, 58, 38, 84, 2 },
+    { "spr_asgoreb_dress", RIP, 2, 64, 28, 54, 62, 2 }, { "spr_asgoreb_cape", RIP, 2, 84, 66, 78, 95, 1 }, { "spr_asgoreb_cape", RIP, 2, 16, 60, 24, 92, 2 },
+    { "spr_moldessa_stem", RIP, 2, 62, 30, 48, 46, 1 }, { "spr_moldessa_stem", RIP, 2, 42, 50, 52, 64, 2 },
+    { "spr_parsnik_head", CRACK, 1, 80, 38, 72, 54, 1 }, { "spr_parsnik_head", CRACK, 1, 20, 42, 28, 58, 2 },
+    { "spr_migospel_body", RIP, 2, 72, 72, 50, 84, 1 }, { "spr_migospel_body", RIP, 2, 28, 78, 42, 90, 2 },
+};
+#define MARK_COUNT ((int32_t) (sizeof(MARKS) / sizeof(*MARKS)))
+#define MOST_MARKS 4
+#define MOST_STEPS 64
+
+// Where a picture's marks lie on it, worked out when it first needs them
+typedef struct { uint8_t count; struct { uint8_t mark, steps, base[3]; uint64_t on; } marks[MOST_MARKS]; } Marked;
+static struct { int32_t key; Marked value; }* gMarked = nullptr;
+
+static bool markFits(const Mark* mark, const char* sprite) {
+    // These show their wounds themselves
+    if (strstr(sprite, "kneel") != nullptr || strstr(sprite, "reallyhurt") != nullptr || strstr(sprite, "murdered") != nullptr || strstr(sprite, "suicide") != nullptr) return false;
+    size_t length = strlen(mark->sprite);
+    return mark->sprite[length - 1] == '*' ? strncmp(sprite, mark->sprite, length - 1) == 0 : strcmp(sprite, mark->sprite) == 0;
+}
+
+// Step `s` of a mark, in pixels of the whole picture. A crack swerves.
+static void markStep(const Mark* mark, int32_t s, int32_t steps, float w, float h, float unit, float* x, float* y) {
+    float t = steps > 1 ? (float) s / (float) (steps - 1) : 0, dx = (float) (mark->x1 - mark->x0) / 100 * w, dy = (float) (mark->y1 - mark->y0) / 100 * h;
+    *x = (float) mark->x0 / 100 * w + dx * t;
+    *y = (float) mark->y0 / 100 * h + dy * t;
+    if (mark->kind != CRACK || s == 0) return;
+    static const int8_t swerve[] = { 0, 1, 2, 1, 0, -1, 0, 1, 0, -1, -2, -1 };
+    float off = (float) swerve[(s + mark->x0) % 12] * unit;
+    if (fabsf(dx) >= fabsf(dy)) *y += off;
+    else *x += off;
+}
+
+static const Marked* marksOf(int32_t tpagIndex, float unit) {
+    ptrdiff_t slot = hmgeti(gMarked, tpagIndex);
+    if (slot >= 0) return &gMarked[slot].value;
+    Marked marked = { 0 };
+    const TexturePageItem* tpag = &gRun->dataWin->tpag.items[tpagIndex];
+    const char* name = gTpagSprite[tpagIndex] >= 0 ? gRun->dataWin->sprt.sprites[gTpagSprite[tpagIndex]].name : "";
+    uint8_t* pixels = nullptr;
+    repeat(MARK_COUNT, i) {
+        if (marked.count == MOST_MARKS || !markFits(&MARKS[i], name) || (pixels == nullptr && (pixels = readPixels(tpag)) == nullptr)) continue;
+        float w = tpag->boundingWidth, h = tpag->boundingHeight;
+        float along = fmaxf(fabsf((float) (MARKS[i].x1 - MARKS[i].x0)) * w, fabsf((float) (MARKS[i].y1 - MARKS[i].y0)) * h) / 100 / unit;
+        int32_t steps = along >= MOST_STEPS ? MOST_STEPS : (int32_t) along + 2, sum[3] = { 0 }, solid = 0;
+        uint64_t on = 0;
         repeat(steps, s) {
-            int32_t wide = steps > 6 && s > steps / 4 && s < steps * 3 / 4 ? stage + 1 : 1; // thin ends
-            NICK(x + lean * (float) s * unit, y + (float) s * unit, (float) wide);
+            float x, y;
+            markStep(&MARKS[i], (int32_t) s, steps, w, h, unit, &x, &y);
+            int32_t px = (int32_t) x - tpag->targetX, py = (int32_t) y - tpag->targetY;
+            if (0 > px || 0 > py || px >= tpag->sourceWidth || py >= tpag->sourceHeight) continue;
+            const uint8_t* p = pixels + (py * tpag->sourceWidth + px) * 4;
+            if (p[3] < 128) continue;
+            on |= 1ull << s;
+            solid++;
+            repeat(3, c) sum[c] += p[c];
+        }
+        if (solid == 0) continue;
+        marked.marks[marked.count].mark = (uint8_t) i;
+        marked.marks[marked.count].steps = (uint8_t) steps;
+        repeat(3, c) marked.marks[marked.count].base[c] = (uint8_t) (sum[c] / solid);
+        marked.marks[marked.count++].on = on;
+    }
+    free(pixels);
+    hmput(gMarked, tpagIndex, marked);
+    return &hmgetp(gMarked, tpagIndex)->value;
+}
+
+static void drawMarks(const Part* p, int32_t stage, bool painted) {
+    const TexturePageItem* tpag = &gRun->dataWin->tpag.items[p->tpag];
+    float unit = fabsf(p->ys) > 1.5f ? 1 : 2; // one step = 2 battle pixels, also while a monster squashes and stretches
+    const Marked* marked = marksOf(p->tpag, unit);
+    // This piece within the whole picture
+    float ox = (float) tpag->targetX + p->left, oy = (float) tpag->targetY + p->top;
+    #define DAB(dx, dy, dw, dh) do { \
+        float l_ = floorf((dx) / unit) * unit - ox, t_ = floorf((dy) / unit) * unit - oy, r_ = l_ + (dw) * unit, b_ = t_ + (dh) * unit; \
+        if (0 > l_) l_ = 0; \
+        if (0 > t_) t_ = 0; \
+        if (r_ > p->w) r_ = p->w; \
+        if (b_ > p->h) b_ = p->h; \
+        if (r_ > l_ && b_ > t_) { \
+            if (light) gReal->drawRectangle(gRun->renderer, p->x + l_ * p->xs, p->y + t_ * p->ys, p->x + r_ * p->xs, p->y + b_ * p->ys, lit, p->alpha, false); \
+            else drawPiece(p, l_, t_, r_ - l_, b_ - t_, 0x201418, 0x201418); \
+        } \
+    } while (0)
+    repeat((int32_t) marked->count, i) {
+        const Mark* mark = &MARKS[marked->marks[i].mark];
+        int32_t steps = marked->marks[i].steps;
+        // On black, as Toriel's robe is without colours, the game draws the tear white. In colour it is a paler shade there.
+        const uint8_t* base = marked->marks[i].base;
+        bool light = (painted ? 220 : 520) > base[0] * 3 + base[1] * 6 + base[2];
+        uint32_t lit = painted ? (uint32_t) (base[0] + 62) | (uint32_t) (base[1] + 62) << 8 | (uint32_t) (base[2] + 70) << 16 : 0xFFFFFF;
+        if (mark->stage > stage || (light && p->angle != 0)) continue;
+        float w = tpag->boundingWidth, h = tpag->boundingHeight;
+        bool flat = fabsf((float) (mark->x1 - mark->x0)) * w >= fabsf((float) (mark->y1 - mark->y0)) * h;
+        repeat(steps, s) {
+            if ((marked->marks[i].on >> s & 1) == 0) continue;
+            float x, y, t = (float) s / (float) steps;
+            markStep(mark, (int32_t) s, steps, w, h, unit, &x, &y);
+            float wide = mark->kind == CRACK ? 1 : ceilf((float) mark->wide * (1 - t * t));
+            DAB(x, y, flat ? 1 : wide, flat ? wide : 1);
+            // One short branch, from the middle of a crack
+            int32_t b = (int32_t) s - steps / 2;
+            if (mark->kind == CRACK && stage == 2 && b > 0 && steps / 4 >= b) {
+                markStep(mark, steps / 2, steps, w, h, unit, &x, &y);
+                DAB(x + (flat ? 1.0f : (mark->x0 % 2 ? 1.0f : -1.0f)) * (float) b * unit, y + (float) b * unit * (flat ? 1.0f : 0.5f), 1, 1);
+            }
         }
     }
-    repeat(chips, i) {
-        uint32_t seed = hash32(gNow.seed + 5000u + (uint32_t) i * 131u);
-        float x = p->w * hashUnit(seed), y = p->h * hashUnit(seed + 1);
-        NICK(x, y, 2);
-        if (seed & 2) NICK(x + unit, y + unit, 1);
-    }
-    #undef NICK
+    #undef DAB
 }
 
 // The one place where an enemy's sprite gets its look: every sprite draw of an instance in a battle passes through here,
@@ -757,13 +878,7 @@ static bool drawStyled(Part p) {
     int32_t stage = gNow.stage;
     if (palette == nullptr && stage == 0) return false;
 
-    gNow.seed = hash32(hash32((uint32_t) gNow.slot * 31u + (uint32_t) gNow.drawn++) + (uint32_t) strlen(gNow.object));
-    if (stage == 2) { // a small shiver now and then
-        uint32_t beat = hash32((gTick / 2) * 7u + (uint32_t) gNow.slot);
-        if (beat % 5 == 0) { float dx = beat & 64 ? 1 : -1; p.x += dx; p.px += dx; }
-    }
-    float fade = stage == 0 ? 0 : stage == 1 ? 0.12f : 0.28f; // towards grey
-    #define SHADE(percent) mulColor(p.color, palette == nullptr ? bgr(0xFFFFFF, 1 - fade * 0.6f) : mixColor(paletteAt(palette, percent), 0xB0B0B0, fade))
+    #define SHADE(percent) mulColor(p.color, palette == nullptr ? bgr(0xFFFFFF, 1) : paletteAt(palette, percent))
     float full = tpag->boundingHeight > 0 ? tpag->boundingHeight : 1;
     float from = 100 * (tpag->targetY + p.top) / full, to = 100 * (tpag->targetY + p.top + p.h) / full; // this piece within the whole picture
     if (palette == nullptr) {
@@ -782,7 +897,7 @@ static bool drawStyled(Part p) {
         }
     }
     #undef SHADE
-    if (stage > 0 && !gNow.dust) drawCuts(&p, stage);
+    if (stage > 0 && !gNow.dust) drawMarks(&p, stage, covered || palette != nullptr);
     return true;
 }
 
@@ -1107,6 +1222,7 @@ void VisualExtras_stop(void) {
     if (gRun == nullptr) return;
     gRun->renderer->vtable = gReal;
     shfree(gPackObjects);
+    hmfree(gMarked);
     free(gTpagSprite); free(gTpagGrey); free(gTpagCleared); free(gTpagPalette); free(gSavesPath);
     gTpagSprite = nullptr; gTpagGrey = nullptr; gTpagCleared = nullptr; gTpagPalette = nullptr; gSavesPath = nullptr;
     shfree(gGlobals);
