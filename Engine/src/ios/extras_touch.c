@@ -39,7 +39,7 @@ static struct {
     bool hearts;
     int32_t xHeld;    // steps
     bool skipping;    // X and Z are being pressed for the player
-    int32_t mnfight, choice, interact, menuno; // globals
+    int32_t mnfight, interact, menuno; // globals
     bool inBattle; // UNDERTALE's
     // The tap being carried out
     bool active;
@@ -182,7 +182,6 @@ void Touch_start(Runner* runner) {
     g.mnfight = globalId(data, "mnfight");
     g.interact = globalId(data, "interact");
     g.menuno = globalId(data, "menuno");
-    g.choice = globalId(data, "choice");
     g.tpagCount = data->tpag.count;
     g.kinds = safeCalloc(g.tpagCount, 1);
     repeat((uint32_t) data->sprt.count, i) {
@@ -327,19 +326,15 @@ static void think(void) {
     // A soul that dodges is no cursor
     if (g.inBattle && global(g.mnfight) != 0) now = nullptr;
 
-    if (target != nullptr && g.hearts && (exists("obj_choicer_neo") || exists("obj_choicer_old")) && global(g.choice) == -1) {
-        // DELTARUNE's choices: the heart starts between them
-        if (g.presses > 3) { g.active = false; return; }
-        float dx = (target->x0 + target->x1) / 2 - g.heart.x, dy = ((target->y0 + target->y1) / 2 - g.heart.y) * 0.75f;
-        press(fabsf(dx) > fabsf(dy) ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP));
-        return;
-    }
-    if (target != nullptr && g.hearts && exists("DEVICE_CHOICE") && 0.04f > fabsf((target->y0 + target->y1) / 2 - g.heart.y)) { // YES and NO, with the heart in the middle
+    bool list = !exists("obj_choicer_neo") && !exists("obj_choicer_old");
+    // DELTARUNE's choices: the heart starts between them. DEVICE_CHOICE also has lists, which are menus like any other.
+    if (target != nullptr && g.hearts && (!list || (exists("DEVICE_CHOICE") && 0.04f > fabsf((target->y0 + target->y1) / 2 - g.heart.y)))) {
         if (apart(g.heart, g.last) > 0.004f && g.settling++ < 40) { g.last = g.heart; return; }
         g.settling = 0;
-        if (0.06f > distance(target, g.heart)) press('Z');
-        else if (g.presses < 3) press((target->x0 + target->x1) / 2 > g.heart.x ? RIGHT : LEFT);
-        else g.active = false;
+        if (0.06f > distance(target, g.heart)) { press('Z'); return; }
+        if (g.presses > 2) { g.active = false; return; }
+        float dx = (target->x0 + target->x1) / 2 - g.heart.x, dy = ((target->y0 + target->y1) / 2 - g.heart.y) * 0.75f;
+        press(list || fabsf(dx) > fabsf(dy) ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP));
         return;
     }
     if (now == nullptr) { // no menu: go on, talk, or strike; or a page of the menu without a choice, like STAT: close it
