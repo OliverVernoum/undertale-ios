@@ -4,16 +4,17 @@ id=com.oliververnoum.undertaleport
 shot() { sleep 2; adb exec-out screencap -p > "out/$1.png"; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; sleep 0.4; done; }
 adb install -r test.apk && adb logcat -c
-adb shell am start -W -n $id/.MainActivity; sleep 6; shot chooser
+adb shell am start -W -n $id/.MainActivity; sleep 6
+adb shell settings put secure immersive_mode_confirmations confirmed
+key BACK; adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity; sleep 5; shot chooser
 key DPAD_DOWN DPAD_UP DPAD_CENTER; shot home
 key DPAD_DOWN DPAD_CENTER; shot spoilers
 key DPAD_UP DPAD_CENTER; sleep 1; shot dojo
-key BACK; shot back
-i=1
-for page in awards wardrobe extras settings saves; do
-  key DPAD_DOWN; for n in $(seq 1 8); do key DPAD_UP; done; for n in $(seq 1 $((++i))); do key DPAD_DOWN; done
-  key DPAD_CENTER; shot $page; key BACK; sleep 1
-done
+open 1; shot dojo-start; key BACK; sleep 1; shot back
+adb shell cmd window set-ignore-orientation-request false 2>/dev/null
+open() { for n in 1 2 3 4 5 6 7 8 9; do key DPAD_UP; done; for n in $(seq 1 $1); do key DPAD_DOWN; done; key DPAD_CENTER; }
+i=2
+for page in awards wardrobe extras settings saves; do open $i; shot $page; key BACK; sleep 1; i=$((i + 1)); done
 for n in $(seq 1 9); do key DPAD_UP; done
 key DPAD_CENTER; sleep 5; shot play
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot landscape

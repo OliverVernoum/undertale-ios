@@ -118,6 +118,7 @@ final class Page extends FrameLayout {
         row.setPadding(px(boxed ? 10 : 6), px(boxed ? 11 : 9), px(10), px(boxed ? 11 : 9));
         if (boxed) row.setBackground(new Frame(Art.ORANGE, 0xFF000000));
         row.setFocusable(true);
+        if (android.os.Build.VERSION.SDK_INT >= 26) row.setDefaultFocusHighlightEnabled(false); // the heart shows it
         row.setClickable(true);
         row.setContentDescription(title + (detail != null ? ", " + detail : "") + (mark != null ? ", " + mark : ""));
         row.setOnFocusChangeListener((view, focused) -> { if (focused) { if (heartAt != null && heartAt != view) main.music.blip(0); point(view); } });
