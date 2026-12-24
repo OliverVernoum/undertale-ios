@@ -1,6 +1,6 @@
-# Undertale and DELTARUNE on iPhone and iPad
+# Undertale and DELTARUNE on iPhone, iPad and Android
 
-An unofficial app that runs your own copies of Undertale 1.08 and DELTARUNE (chapters 1 to 5, Windows version) on iOS 17 and newer.
+An unofficial app that runs your own copies of Undertale 1.08 and DELTARUNE (chapters 1 to 5, Windows version) on iOS 17 and newer, and on Android 7 and newer.
 
 **The app comes without any game files.** You need to own the games and import your own folders. Not made or endorsed by Toby Fox; please buy the games at [undertale.com](https://undertale.com) and [deltarune.com](https://deltarune.com).
 
@@ -9,6 +9,10 @@ A test version. What is known to work, and what is not tested yet, is in [RELEAS
 
 ## Install
 There is no App Store version. Install the `.ipa` with a sideloading tool that signs it with your own Apple ID, such as AltStore or SideStore. With a free Apple ID it has to be refreshed every 7 days.
+
+**Android:** open [app.apk](https://raw.githubusercontent.com/OliverVernoum/undertale-ios/android-app/app.apk) on the phone and allow the installation. The app finds later versions itself. Add your games from zip files of their folders. It has the same pages as the iPhone app.
+
+**Fire TV (a test, not tried on a real one yet):** the same file works on sticks with Fire OS 6 to 8, with the remote or a controller. Newer sticks with Vega OS cannot install it.
 
 ## Updates
 The app looks for a new version when it starts, and in Settings. It hands it to SideStore or AltStore, which installs it over the old one. Never delete the app to update: that also deletes saves and imported games. You can also add this source to either of them: `https://raw.githubusercontent.com/OliverVernoum/undertale-ios/ipa/source.json` Smaller changes (pictures, colours, damage marks, dojo rushes, achievements, mods) can also come as a `.utpack` file: open it with the app, or in Settings. `tools/make_pack.py` makes one.
@@ -27,6 +31,7 @@ Tap the games' own menus, or use touch controls with a D-pad or a joystick, cont
 Open `Undertale.xcodeproj` in Xcode 16 or newer, choose your team under Signing & Capabilities, and press Cmd+R. `bash tools/build_ipa.sh` makes an unsigned `.ipa`.
 
 - `App/`: the app. `Engine/src/ios`: the bridge between the app and the engine. `Engine/sources.txt`: engine files compiled for iOS.
+- `Android/`: the Android app, built by `Android/build.sh` with the Android SDK and NDK.
 - `tools/make_xcodeproj.py` regenerates the project after adding files (this resets signing).
 - `Engine/linux-harness` runs a game without the app, for tests on Linux.
 
