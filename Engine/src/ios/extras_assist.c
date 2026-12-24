@@ -27,6 +27,7 @@ static int32_t gPractice;
 static bool gCalm;
 static BSAssist gAssist = { .damage = 100 };
 static uint32_t gEvents;
+static bool gHurt; // in this step
 
 void bs_set_practice(int32_t practice) { gPractice = practice; }
 void bs_set_assist(BSAssist assist) {
@@ -47,9 +48,8 @@ int32_t Assist_practice(void) { return gPractice; }
 // ===[ The game's variables, by name ]===
 
 // Several variables can share a name, and arrays of the global scope are filed as "self": the one the instance has is meant.
-typedef struct { const char* name; int32_t id; int32_t wait; } Name;
 
-static RValue* find(Runner* runner, Instance* inst, Name* name) {
+static RValue* find(Runner* runner, Instance* inst, AssistName* name) {
     if (name->id >= 0) {
         RValue* value = IntRValueHashMap_findSlot(&inst->selfVars, name->id);
         if (value != nullptr) return value;
@@ -83,7 +83,7 @@ static void put(RValue* value, double number) {
 #define PARTY 5  // Undertale: one. DELTARUNE: 1 Kris, 2 Susie, 3 Ralsei, 4 Noelle
 #define ENEMIES 3
 static struct {
-    Name hp, maxhp, monster, monsterhp, shakes[4], inv, interact, movement, damage, target, battledf;
+    AssistName hp, maxhp, monster, monsterhp, shakes[4], inv, interact, movement, damage, target, battledf;
     bool undertale;
     double safe;       // global.inv, the steps left without another hit
     double owed;       // the part of a point of damage that a gentler hit left over
@@ -103,20 +103,20 @@ void Assist_start(void) {
     GLint alpha = g.alpha;
     memset(&g, 0, sizeof(g));
     g.program = program; g.small = small; g.smallFramebuffer = framebuffer; g.alpha = alpha;
-    g.hp = (Name) { "hp", -1, 0 };
-    g.maxhp = (Name) { "maxhp", -1, 0 };
-    g.monster = (Name) { "monster", -1, 0 };
-    g.monsterhp = (Name) { "monsterhp", -1, 0 };
-    g.inv = (Name) { "inv", -1, 0 };
-    g.damage = (Name) { "damage", -1, 0 };
-    g.target = (Name) { "target", -1, 0 };
-    g.battledf = (Name) { "battledf", -1, 0 };
-    g.interact = (Name) { "interact", -1, 0 };
-    g.movement = (Name) { "movement", -1, 0 };
-    g.shakes[0] = (Name) { "hshake", -1, 0 };
-    g.shakes[1] = (Name) { "vshake", -1, 0 };
-    g.shakes[2] = (Name) { "shakex", -1, 0 };
-    g.shakes[3] = (Name) { "shakey", -1, 0 };
+    g.hp = (AssistName) { "hp", -1, 0 };
+    g.maxhp = (AssistName) { "maxhp", -1, 0 };
+    g.monster = (AssistName) { "monster", -1, 0 };
+    g.monsterhp = (AssistName) { "monsterhp", -1, 0 };
+    g.inv = (AssistName) { "inv", -1, 0 };
+    g.damage = (AssistName) { "damage", -1, 0 };
+    g.target = (AssistName) { "target", -1, 0 };
+    g.battledf = (AssistName) { "battledf", -1, 0 };
+    g.interact = (AssistName) { "interact", -1, 0 };
+    g.movement = (AssistName) { "movement", -1, 0 };
+    g.shakes[0] = (AssistName) { "hshake", -1, 0 };
+    g.shakes[1] = (AssistName) { "vshake", -1, 0 };
+    g.shakes[2] = (AssistName) { "shakex", -1, 0 };
+    g.shakes[3] = (AssistName) { "shakey", -1, 0 };
     gEvents = 0;
 }
 
@@ -176,6 +176,7 @@ void Assist_afterStep(Runner* runner, bool dojo, bool waiting) {
     }
     if (g.undertale && !inBattle) hurryHero(runner);
     g.known = !waiting;
+    gHurt = (events & ~g.before & BS_EVENT_HURT) != 0;
     gEvents |= events & ~g.before; // some drain on every step, which is one hit
     g.before = events;
 }
@@ -195,7 +196,7 @@ static int32_t scriptKind(const char* name) {
     return SCRIPT_OTHER;
 }
 
-static RValue* own(Runner* runner, Instance* self, Name* name) {
+static RValue* own(Runner* runner, Instance* self, AssistName* name) {
     name->wait = 0;
     return cell(find(runner, self, name), 0);
 }
@@ -248,6 +249,15 @@ void Assist_leaveScript(const AssistCall* call, VMContext* ctx, Instance* self, 
     }
 }
 
+bool Assist_global(Runner* runner, AssistName* name, int32_t index, double* number) {
+    RValue* value = cell(find(runner, runner->vmContext->globalScopeInstance, name), index);
+    if (value != nullptr) *number = RValue_toReal(*value);
+    return value != nullptr;
+}
+
+bool Assist_wasHurt(void) { return gHurt; }
+bool Assist_eases(void) { return gAssist.damage != 100 || gAssist.longMercy; }
+
 // ===[ Running, and a short game over ]===
 
 static Instance* instanceOf(Runner* runner, const char* object) {
@@ -257,6 +267,8 @@ static Instance* instanceOf(Runner* runner, const char* object) {
     repeat(arrlen(list), i) if (!list[i]->destroyed && list[i]->active) return list[i];
     return nullptr;
 }
+
+bool Assist_isThere(Runner* runner, const char* object) { return instanceOf(runner, object) != nullptr; }
 
 static bool blocked(Runner* runner, Instance* hero) {
     ptrdiff_t slot = shgeti(runner->assetsByName, "obj_solidparent");
@@ -299,7 +311,7 @@ int32_t Assist_extraSteps(Runner* runner) {
 
 // ===[ Calm ]===
 
-static void still(Runner* runner, const char* object, Name* x, Name* y) {
+static void still(Runner* runner, const char* object, AssistName* x, AssistName* y) {
     ptrdiff_t slot = shgeti(runner->assetsByName, (char*) object);
     if (0 > slot) return;
     Instance** list = runner->instancesByObject[runner->assetsByName[slot].value];

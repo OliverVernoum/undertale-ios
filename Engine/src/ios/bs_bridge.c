@@ -30,6 +30,7 @@
 #include "extras_dr_dojo.h"
 #include "extras_look.h"
 #include "extras_assist.h"
+#include "extras_awards.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -241,6 +242,7 @@ static bool startGame(const char* dataWinPath, const char* savesPath, uint32_t h
     gRunner = runner;
     if (gExtrasOn) ExtrasMewmew_start(runner, dataWinPath, savesPath);
     Touch_start(runner);
+    Awards_start(savesPath);
     return true;
 }
 
@@ -373,6 +375,7 @@ static void stopGame(void) {
     gRunner = nullptr;
     gAudioDevice = nullptr;
     Touch_stop();
+    Awards_stop();
     Assist_stop();
     ExtrasMewmew_stop(runner);
     ExtrasConsole_stop();
@@ -473,6 +476,11 @@ static BSFrameResult stepAndDraw(int32_t widthPx, int32_t heightPx, float deltaS
         VisualExtras_beginFrame(runner);
     }
     Assist_afterStep(runner, dojoRuns(), bs_dojo_waiting());
+    #ifdef BS_TOUCH_LOG // the harness has its battles from the dojo
+    Awards_afterStep(runner);
+    #else
+    if (!dojoRuns()) Awards_afterStep(runner);
+    #endif
     repeat(dojoRuns() ? 0 : Assist_extraSteps(runner), i) { // Z over and over, until it leads somewhere
         if (runner->pendingRoom != -1 || runner->shouldExit) break;
         RunnerKeyboard_beginFrame(runner->keyboard);
@@ -531,6 +539,14 @@ static BSFrameResult stepAndDraw(int32_t widthPx, int32_t heightPx, float deltaS
     Runner_handlePendingRoomChange(runner);
     if (roomChange) DrDojo_roomChanged(runner);
     return present ? BS_FRAME_PRESENT : BS_FRAME_SKIP_PRESENT;
+}
+
+void bs_award_sound(void) {
+    if (gRunner == nullptr) return;
+    repeat((uint32_t) gRunner->dataWin->sond.count, i) {
+        const char* name = gRunner->dataWin->sond.sounds[i].name;
+        if (name != nullptr && strcmp(name, "snd_item") == 0) { gRunner->audioSystem->vtable->playSound(gRunner->audioSystem, (int32_t) i, 10, false); return; }
+    }
 }
 
 BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSeconds) {

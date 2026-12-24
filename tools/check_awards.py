@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Checks App/Assets/awards.json (or a pack's): python3 tools/check_awards.py [awards.json] [folder with rooms.txt and dr/rooms1.txt ... of the user's games]"""
+import json, pathlib, re, sys
+
+root = pathlib.Path(__file__).resolve().parent.parent
+path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'App/Assets/awards.json'
+awards = json.loads(path.read_text())
+ids = [a['id'] for a in awards]
+assert len(ids) == len(set(ids)) and all(re.fullmatch('[a-z0-9_]{1,60}', i) for i in ids)
+fights = {'undertale': (root / 'Engine/src/ios/extras_visual.c').read_text(), 'deltarune': (root / 'Engine/src/ios/extras_dr_dojo.c').read_text()}
+rushes = re.findall(r'Rush\(id: "([^"\\]+)"', (root / 'App/Shell/DojoView.swift').read_text())
+known = {}
+if len(sys.argv) > 2:
+    data = pathlib.Path(sys.argv[2])
+    text = {'undertale': (data / 'rooms.txt').read_text(errors='replace'), 'deltarune': '\n'.join((data / f'dr/rooms{c}.txt').read_text(errors='replace') for c in range(1, 6))}
+    known = {g: (set(re.findall(r'^\[\d+\] (\S+)', t, re.M)), set(re.findall(r'\bobj_\w+', t))) for g, t in text.items()}
+for a in awards:
+    assert a['game'] in fights and a['title'] and a['text'] and sum(k in a for k in ('when', 'dojo', 'wins')) == 1, a
+    if 'dojo' in a: assert a['dojo'] in rushes or f'"{a["dojo"]}"' in fights[a['game']], a
+    for term in a.get('when', '').split('&'):
+        name, value = (re.split('[=<>]+', term, maxsplit=1) + [''])[:2]
+        if name == 'beat':
+            for n in value.split('|'): assert re.search(rf'\b(REGULAR|MINI|MAIN|SECRET|GENOCIDE)( \}})?, {n}, ', fights[a['game']]), a
+        if known and name in ('room', 'object'):
+            for n in value.split('|'): assert n in known[a['game']][name == 'object'], (n, a)
+print(len(awards), 'achievements are fine', '(with the games)' if known else '')

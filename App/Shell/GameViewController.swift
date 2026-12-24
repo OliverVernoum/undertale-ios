@@ -65,6 +65,7 @@ final class GameViewController: UIViewController {
     private var dojoHits = 0
     private var fastTouched = false
     private var menuTouch: MenuTouch?
+    private let toast = AwardToast()
     private var lastSoundSpeed: Int32 = 0
     private var settings = ControlsSettings.load()
     private let hurtHaptic = UIImpactFeedbackGenerator(style: .heavy)
@@ -106,6 +107,7 @@ final class GameViewController: UIViewController {
         previewPicture.isHidden = preview == nil
         view.addSubview(previewPicture)
         view.addSubview(controls)
+        toast.appeared = { bs_award_sound() }
 
         loadingLabel.text = editOnly || preview != nil ? "" : "Loading…"
         loadingLabel.textColor = .white
@@ -136,6 +138,7 @@ final class GameViewController: UIViewController {
         fastButton.addAction(UIAction { [weak self] _ in self?.fastTouched = false },
                              for: [.touchUpInside, .touchUpOutside, .touchCancel])
         view.addSubview(fastButton)
+        view.addSubview(toast)
 
         subscribe()
         #if DEBUG
@@ -158,6 +161,9 @@ final class GameViewController: UIViewController {
         #if DEBUG
         if preview != nil, UserDefaults.standard.bool(forKey: "landscape") {
             view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+        }
+        if preview != nil, UserDefaults.standard.bool(forKey: "toast") {
+            for _ in 0..<12 { toast.show(Array(AwardCenter.shared.all.prefix(1))) }
         }
         #endif
         updateRunState()
@@ -536,6 +542,7 @@ final class GameViewController: UIViewController {
             InputHub.shared.flush()
             let result = bs_step_and_draw(gameView.pixelWidth, gameView.pixelHeight, Float(step))
             feel(bs_take_events())
+            takeAwards()
             if result == BS_FRAME_EXIT {
                 keepDojoResult()
                 leave(error: Self.engineError) // nil after an ordinary exit
@@ -581,6 +588,14 @@ final class GameViewController: UIViewController {
         }
     }
 
+    private func takeAwards() {
+        var ids: [String] = []
+        while let id = bs_take_award() { ids.append(String(cString: id)) }
+        guard !ids.isEmpty else { return }
+        let new = AwardCenter.shared.unlock(ids: ids)
+        if UserDefaults.standard.object(forKey: AwardCenter.popUps) as? Bool ?? true { toast.show(new) }
+    }
+
     private func keepDojoResult() {
         guard let dojo else { return }
         let won = game == .deltarune ? bs_dr_dojo_won() : bs_dojo_won()
@@ -612,6 +627,7 @@ final class GameViewController: UIViewController {
         dojoSteps = 0
         dojoHits = 0
         bs_set_practice(Int32(dojo?.practice.rawValue ?? 0))
+        bs_set_awards(dojo == nil ? AwardCenter.shared.watched(in: game) : "")
         // DELTARUNE is many times larger. Undertale's extras draw into its pages, so they stay loaded.
         let large = game == .deltarune
         bs_set_mapped_loading(large)

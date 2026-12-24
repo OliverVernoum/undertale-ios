@@ -37,7 +37,7 @@ func excludeFromBackup(_ url: URL) throws {
 }
 
 /// The games the app can hold. UNDERTALE's folders and keys must never change: saves live there.
-enum Game: String, CaseIterable {
+enum Game: String, CaseIterable, Decodable {
     case undertale, deltarune
 
     var name: String { self == .undertale ? "UNDERTALE" : "DELTARUNE" }

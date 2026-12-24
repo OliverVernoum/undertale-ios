@@ -199,4 +199,63 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(read("x.png"), a)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["Packs"])
     }
+
+    // MARK: The icon of an update
+
+    func testIpaIcon() throws {
+        XCTAssertEqual(IpaIcon.crc(Data("123456789".utf8)), 0xCBF43926)
+        // An archive of nothing but a table with no files, then one with an app
+        let empty = Data([0x50, 0x4B, 5, 6] + [UInt8](repeating: 0, count: 18))
+        XCTAssertThrowsError(try IpaIcon.add([:], to: empty))
+        XCTAssertThrowsError(try IpaIcon.add([:], to: Data("junk".utf8)))
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIconName": "AppIcon", "CFBundleVersion": "46"], format: .xml, options: 0)
+        let packed = try (plist as NSData).compressed(using: .zlib) as Data, name = Data("Payload/A.app/Info.plist".utf8)
+        func le(_ value: Int, _ bytes: Int) -> Data { Data((0..<bytes).map { UInt8(value >> (8 * $0) & 255) }) }
+        func join(_ parts: Data...) -> Data { parts.reduce(into: Data()) { $0.append($1) } }
+        let common = join(le(20, 2), le(0, 2), le(8, 2), le(0, 4), le(IpaIcon.crc(plist), 4), le(packed.count, 4), le(plist.count, 4), le(name.count, 2), le(0, 2))
+        let local = join(le(0x04034B50, 4), common, name, packed)
+        let record = join(le(0x02014B50, 4), le(20, 2), common, le(0, 6), le(0, 4), le(0, 4), name)
+        let ipa = join(local, record, le(0x06054B50, 4), le(0, 4), le(1, 2), le(1, 2), le(record.count, 4), le(local.count, 4), le(0, 2))
+
+        let png = Data("png".utf8), made = try IpaIcon.add(["GameIcon60x60@2x.png": png], to: ipa)
+        let entries = try IpaIcon.read(made).0
+        XCTAssertEqual(entries.map(\.name), ["Payload/A.app/GameIcon60x60@2x.png", "Payload/A.app/Info.plist"])
+        XCTAssertEqual(try IpaIcon.contents(of: entries[0], in: made), png)
+        let info = try XCTUnwrap(PropertyListSerialization.propertyList(from: IpaIcon.contents(of: entries[1], in: made), format: nil) as? [String: Any])
+        XCTAssertNil(info["CFBundleIconName"])
+        XCTAssertNotNil(info["CFBundleIcons"])
+        XCTAssertEqual(info["CFBundleVersion"] as? String, "46")
+    }
+
+    // MARK: Achievements
+
+    func testAwards() throws {
+        func list(_ json: String) throws -> [Award] { try Award.read(Data(json.utf8)) }
+        let one = #"{"id": "a", "game": "undertale", "title": "A", "text": "", "when": "kills=0&room=room_tundra1"}"#
+        let sans = #"{"id": "s", "game": "undertale", "title": "S", "text": "", "dojo": "Sans", "noHit": true}"#
+        let two = #"{"id": "t", "game": "deltarune", "title": "T", "text": "", "wins": 2}"#
+        let awards = try list("[\(one), \(sans), \(two)]")
+        XCTAssertThrowsError(try list("[\(one), \(one)]"))
+        XCTAssertThrowsError(try list(#"[{"id": "a", "game": "undertale", "title": "A", "text": ""}]"#))
+        XCTAssertThrowsError(try list(#"[{"id": "a b", "game": "undertale", "title": "A", "text": "", "wins": 1}]"#))
+        XCTAssertThrowsError(try list(#"[{"id": "a", "game": "undertale", "title": "A", "text": "", "when": "gold=1\nb gold=2"}]"#))
+        XCTAssertEqual(Award.merge([awards, try list(two.replacingOccurrences(of: "\"T\"", with: "\"New\"").wrapped)]).map(\.title), ["A", "S", "New"])
+
+        var records = ["undertale|New Home: Sans|LV 1": DojoRecord(wins: 1), "deltarune|Chapter 1: King": DojoRecord(wins: 3),
+                       "deltarune|Main boss rush|heal": DojoRecord(streak: 0, wins: 0)]
+        XCTAssertEqual(awards.map { $0.isEarned(by: records) }, [false, false, false])
+        records["undertale|New Home: Sans|LV 1"]?.noHit = true
+        records["deltarune|Main boss rush|heal"]?.wins = 1
+        XCTAssertEqual(awards.map { $0.isEarned(by: records) }, [false, true, true])
+
+        let name = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertEqual(AwardBook.unlock([awards[0]], in: defaults).map(\.id), ["a"])
+        XCTAssertEqual(AwardBook.unlock(awards, in: defaults).map(\.id), ["s", "t"])
+        XCTAssertEqual(Set(AwardBook.unlocked(in: defaults).keys), ["a", "s", "t"])
+    }
+}
+
+private extension String {
+    var wrapped: String { "[\(self)]" }
 }

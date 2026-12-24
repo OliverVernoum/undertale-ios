@@ -44,12 +44,13 @@ struct UpdatePack: Decodable {
             throw ShellError("\(pack.name) needs a newer version of the app. Update the app first.")
         }
         if let lists = pack.files[lists] { _ = try Lists.read(lists) }
+        if let awards = pack.files[Award.file] { _ = try Award.read(awards) }
         return pack
     }
 
     /// Also keeps every file inside the folder.
     private static func isKnown(_ file: String) -> Bool {
-        file == marks || file == lists || mods.contains(file)
+        file == marks || file == lists || file == Award.file || mods.contains(file)
             || file.range(of: "^[a-z0-9_]{1,60}\\.png$", options: .regularExpression) != nil
     }
 }

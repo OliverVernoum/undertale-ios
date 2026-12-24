@@ -22,6 +22,7 @@ struct DeltaruneHomeView: View {
     @State private var pickingFolder = false
     @State private var pickingMusic = false
     @State private var showSaves = false
+    @State private var showAwards = false
 
     var body: some View {
         // Always passed: the screen keeps the first closure it sees for the controller.
@@ -41,6 +42,8 @@ struct DeltaruneHomeView: View {
                 PixelButton(title: "Settings", icon: "icon_settings") { model.showSettings = true }
                     .disabled(library.isImporting)
                 PixelButton(title: "Saves", icon: "icon_saves") { showSaves = true }
+                    .disabled(library.isImporting)
+                PixelButton(title: "Achievements") { showAwards = true }
                     .disabled(library.isImporting)
                 if let progress = library.progress {
                     Text("Copying… \(Int(progress * 100))%").font(Theme.font(.body))
@@ -73,6 +76,7 @@ struct DeltaruneHomeView: View {
             }
         }
         .sheet(isPresented: $showSaves) { SavesView(game: .deltarune) }
+        .background(Color.clear.sheet(isPresented: $showAwards) { AwardsView(game: .deltarune) })
     }
 
     private func back() {

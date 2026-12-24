@@ -16,4 +16,11 @@ void Assist_afterStep(Runner* runner, bool dojo, bool waiting); // waiting: on t
 void Assist_soften(uint32_t framebuffer, int32_t width, int32_t height); // over the finished picture, when it will be shown
 int32_t Assist_lookArea(const Runner* runner); // a BSLookArea, 0 = part of none
 bool Assist_saveWall(Runner* runner, int32_t area, const char* path); // mapped loading only
+
+// The game's variables, by name: start with { name, -1, 0 }
+typedef struct { const char* name; int32_t id; int32_t wait; } AssistName;
+bool Assist_global(Runner* runner, AssistName* name, int32_t index, double* number); // false if there is no such number
+bool Assist_isThere(Runner* runner, const char* object); // active in this room
+bool Assist_wasHurt(void); // in the step before
+bool Assist_eases(void);   // hits are made easier to take
 #endif

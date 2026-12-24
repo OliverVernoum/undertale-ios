@@ -527,6 +527,13 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 3 && strcmp(argv[1], "marks") == 0) { printf("%d marks\n", bs_probe_marks(argv[2])); return 0; }
+    if (getenv("AWARDS")) { // a file with lines "id condition"
+        static char list[65536];
+        FILE* file = fopen(getenv("AWARDS"), "rb");
+        list[fread(list, 1, sizeof(list) - 1, file)] = 0;
+        fclose(file);
+        bs_set_awards(list);
+    }
     if (getenv("PACK")) bs_set_pack_folder(getenv("PACK"));
     if (argc == 4 && strcmp(argv[1], "other") == 0) { writeOther(argv[2], argv[3]); return 0; }
     bs_set_mapped_loading(getenv("MAPPED") != NULL);
@@ -593,6 +600,7 @@ int main(int argc, char** argv) {
                 if (f == frame && n >= 3) bs_tap(x / 640, y / 480, (BSTap) kind);
                 if (f == frame && n == 2) bs_swipe((int) x);
             }
+            for (const char* id; (id = bs_take_award()) != NULL;) printf("AWARD %d %s\n", frame, id);
             const char* spawn = getenv("SPAWN"); // frame:object, as its script would; a choice gets four words
             if (gGame && spawn && atoi(spawn) == frame) {
                 static const char* const words[] = { "Yes", "No", "Maybe", "Never" };

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// iOS lets no app replace itself, so this finds a new version and hands it to the sideloading app that installed this one.
 @MainActor
@@ -53,12 +54,62 @@ final class Updater: ObservableObject {
         }
     }
 
+    /// The heart of the player's own game, drawn as tools/game_icon.py does. Nil without a game.
+    static func gameIcons() -> [String: Data]? {
+        guard let heart = Art.file("game_cursor_heart.png").flatMap({ UIImage(contentsOfFile: $0.path) }) else { return nil }
+        let sizes = ["GameIcon60x60@2x.png": 120, "GameIcon60x60@3x.png": 180, "GameIcon76x76@2x~ipad.png": 152]
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return sizes.mapValues { size in
+            let side = size * 7 / 10 / 16 * 16 // whole pixels stay square
+            return UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format).pngData { context in
+                UIColor.black.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: size, height: size))
+                context.cgContext.interpolationQuality = .none
+                heart.draw(in: CGRect(x: (size - side) / 2, y: (size - side) / 2, width: side, height: side))
+            }
+        }
+    }
+
+    /// Fetches the update, gives it the game's own heart as its icon, and lets the player hand it to AltStore or SideStore.
+    func installWithGameIcon(_ icons: [String: Data]) {
+        guard let available, !isChecking else { return }
+        isChecking = true
+        message = "Getting the update. Then choose AltStore or SideStore in the list."
+        Task {
+            defer { isChecking = false }
+            do {
+                let (data, response) = try await URLSession.shared.data(from: available.downloadURL)
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw ShellError("The update server did not answer.") }
+                let file = FileManager.default.temporaryDirectory.appendingPathComponent("Undertale-\(available.version).ipa")
+                try await Task.detached { try IpaIcon.add(icons, to: data).write(to: file) }.value
+                message = nil
+                share(file)
+            } catch {
+                message = "Could not get the update: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func share(_ file: URL) {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else { return }
+        while let next = top.presentedViewController { top = next }
+        let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = top.view
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1)
+        top.present(sheet, animated: true)
+    }
+
     /// For any other sideloading tool.
     func download() {
         if let url = available?.downloadURL { UIApplication.shared.open(url) }
     }
 
     var choices: [DialogChoice] {
+        // The direct ways bring the app's own icon; they are quicker, and the way out should the list not show the other app.
+        (Self.gameIcons().map { icons in [DialogChoice("Update, keep the game's icon") { self.installWithGameIcon(icons) }] } ?? []) +
         [DialogChoice("Update with SideStore") { self.install(with: "SideStore", scheme: "sidestore") },
          DialogChoice("Update with AltStore") { self.install(with: "AltStore", scheme: "altstore") },
          DialogChoice("Download the file") { self.download() },

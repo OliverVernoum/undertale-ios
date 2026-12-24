@@ -217,6 +217,12 @@ void bs_set_calm(bool calm);
 enum { BS_EVENT_HURT = 1, BS_EVENT_HIT = 2 };
 uint32_t bs_take_events(void);
 
+// Achievements. One on each line: its id, a space, and the condition, see extras_awards.c. NULL or "" = none. Before the start; not watched in the dojos.
+void bs_set_awards(const char* list);
+const char* bs_take_award(void); // the id of one that was just earned, each once; NULL = no more
+void bs_award_sound(void); // the game's own, for getting an item
+bool bs_check_award(const char* condition); // is it written correctly?
+
 // Between battles of a dojo and before the first: nothing is shown and the clock of a record stands still.
 bool bs_dojo_waiting(void);
 

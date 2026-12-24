@@ -18,7 +18,7 @@ final class AppModel: ObservableObject {
     enum Screen: Equatable {
         case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun)
         // Only reached by the DEBUG launch argument, for screenshots.
-        case page(SettingsView.Page), preview(pause: Bool), saves
+        case page(SettingsView.Page), preview(pause: Bool), saves, awards
     }
 
     @Published var screen = Screen.home
@@ -62,7 +62,7 @@ final class AppModel: ObservableObject {
 
 #if DEBUG
 extension AppModel {
-    /// `-screen home|chooser|deltarune-home|deltarune-dojo|deltarune-saves|deltarune-controls|extras|settings|controls|controls-settings|dojo|mods|about|saves|pause` opens that screen without a game.
+    /// `-screen home|chooser|deltarune-home|deltarune-dojo|deltarune-saves|deltarune-controls|extras|settings|controls|controls-settings|dojo|mods|about|saves|awards|pause` opens that screen without a game.
     func applyLaunchScreen() {
         // Always written, so one screenshot's style does not carry over to the next.
         if UserDefaults.standard.string(forKey: "screen") != nil {
@@ -74,6 +74,10 @@ extension AppModel {
         }
         // `-pack file` opens an update file, `-applypack file` also says yes.
         if let path = UserDefaults.standard.string(forKey: "pack") { UpdatePacks.shared.open(URL(fileURLWithPath: path)) }
+        // `-iconipa in.ipa` writes in.ipa.new with the game's icon.
+        if let path = UserDefaults.standard.string(forKey: "iconipa"), let icons = Updater.gameIcons() {
+            do { try IpaIcon.add(icons, to: Data(contentsOf: URL(fileURLWithPath: path))).write(to: URL(fileURLWithPath: path + ".new")) } catch { print(error) }
+        }
         if let path = UserDefaults.standard.string(forKey: "applypack") {
             do {
                 UpdatePacks.shared.apply(try UpdatePack.read(Data(contentsOf: URL(fileURLWithPath: path)), build: Updater.build))
@@ -90,6 +94,7 @@ extension AppModel {
         case "mods": screen = .page(.mods)
         case "about": screen = .page(.about)
         case "saves": screen = .saves
+        case "awards": screen = .awards
         case "controls-settings": screen = .page(.controls)
         case "controls": screen = .preview(pause: false)
         case "pause": screen = .preview(pause: true)
@@ -144,6 +149,8 @@ struct RootView: View {
                 SettingsView(page: page) { model.screen = model.homeScreen }
             case .saves:
                 SavesView(game: model.game)
+            case .awards:
+                AwardsView(game: model.game)
             case .preview(let pause):
                 game(preview: pause ? .pause : .controls)
             }
@@ -202,6 +209,8 @@ struct RootView: View {
                 model.dojoResult = GameViewController.dojoResult.flatMap {
                     DojoRecords.finish($0, title: dojo.title, practice: dojo.isPractice)
                 }
+                let new = AwardCenter.shared.checkDojo().map { "Achievement: \($0.title)" }
+                if !new.isEmpty { model.dojoResult = ([model.dojoResult].compactMap { $0 } + new).joined(separator: "\n") }
             }
             model.screen = dojo != nil && errorMessage == nil ? .dojo : model.homeScreen
             library.message = errorMessage
@@ -218,6 +227,7 @@ struct HomeView: View {
     @ObservedObject var library: GameLibrary
     @State private var pickingFolder = false
     @State private var showSaves = false
+    @State private var showAwards = false
 
     var body: some View {
         PixelScreen(title: "UNDERTALE", scene: .cave) {
@@ -227,6 +237,7 @@ struct HomeView: View {
                     PixelButton(title: "Battle Dojo", icon: "icon_dojo") { model.screen = .dojo }
                     PixelButton(title: "Settings", icon: "icon_settings") { model.showSettings = true }
                     PixelButton(title: "Saves", icon: "icon_saves") { showSaves = true }
+                    PixelButton(title: "Achievements") { showAwards = true }
                     if library.hasImported {
                         PixelButton(title: "Re-import game folder") { pickingFolder = true }
                     }
@@ -257,6 +268,7 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showSaves) { SavesView() }
+        .background(Color.clear.sheet(isPresented: $showAwards) { AwardsView(game: .undertale) })
     }
 
     @ViewBuilder private var otherGame: some View {

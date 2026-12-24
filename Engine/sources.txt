@@ -51,6 +51,7 @@ src/ios/extras_dr_dojo.c
 src/ios/extras_look.c
 src/ios/extras_assist.c
 src/ios/extras_touch.c
+src/ios/extras_awards.c
 src/ios/ma_audio_ios.m
 src/physics/physics.c
 src/physics/physics_box2d_timer.c

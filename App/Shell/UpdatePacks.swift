@@ -55,6 +55,7 @@ final class UpdatePacks: ObservableObject {
         applied = PackStore.shared.applied
         canUndo = PackStore.shared.canUndo
         PackStore.reload()
+        AwardCenter.shared.reload()
         Art.reload()
         LookMaker.shared.redraw()
     }
@@ -65,6 +66,10 @@ final class UpdatePacks: ObservableObject {
             _ = try ModLibrary.check(mod, file)
         } else if name == UpdatePack.marks {
             guard bs_probe_marks(file.path) > 0 else { throw ShellError("\(name) is damaged.") }
+        } else if name == Award.file {
+            for award in try Award.read(Data(contentsOf: file)) {
+                guard award.when.map({ bs_check_award($0) }) ?? true else { throw ShellError("\(award.id) in \(name) is damaged.") }
+            }
         } else if file.pathExtension == "png" {
             guard let image = UIImage(contentsOfFile: file.path)?.cgImage, max(image.width, image.height) <= 4096
             else { throw ShellError("\(name) is not a usable picture.") }

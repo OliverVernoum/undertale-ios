@@ -11,7 +11,7 @@ A test version. What is known to work, and what is not tested yet, is in [RELEAS
 There is no App Store version. Install the `.ipa` with a sideloading tool that signs it with your own Apple ID, such as AltStore or SideStore. With a free Apple ID it has to be refreshed every 7 days.
 
 ## Updates
-The app looks for a new version when it starts, and in Settings. It hands it to SideStore or AltStore, which installs it over the old one. Never delete the app to update: that also deletes saves and imported games. You can also add this source to either of them: `https://raw.githubusercontent.com/OliverVernoum/undertale-ios/ipa/source.json` Smaller changes (pictures, colours, damage marks, dojo rushes, mods) can also come as a `.utpack` file: open it with the app, or in Settings. `tools/make_pack.py` makes one.
+The app looks for a new version when it starts, and in Settings. It hands it to SideStore or AltStore, which installs it over the old one. Never delete the app to update: that also deletes saves and imported games. You can also add this source to either of them: `https://raw.githubusercontent.com/OliverVernoum/undertale-ios/ipa/source.json` Smaller changes (pictures, colours, damage marks, dojo rushes, achievements, mods) can also come as a `.utpack` file: open it with the app, or in Settings. `tools/make_pack.py` makes one.
 
 ## Add your games
 1. Copy the game folder from Steam on a Windows PC to the Files app on the device. In Steam: right-click the game, Manage, Browse local files.
@@ -21,7 +21,7 @@ The app looks for a new version when it starts, and in Settings. It hands it to 
 Saves are in Files, On My iPhone, in the app's folder. Copy your PC saves there to continue on the phone.
 
 ## Extras
-Tap the games' own menus, or use touch controls with a D-pad or a joystick, controller and keyboard support, a portrait layout, save backups, and a Battle Dojo for single fights and boss rushes in both games. Mods are not included; some can be imported. Optional: assist settings (less damage, longer mercy, skipping text), battle damage on Undertale's enemies, what each item does in battle, and stripes that tell blue and orange attacks apart.
+Tap the games' own menus, or use touch controls with a D-pad or a joystick, controller and keyboard support, a portrait layout, save backups, and a Battle Dojo for single fights and boss rushes in both games. Mods are not included; some can be imported. Achievements for both games, kept on the device. Optional: assist settings (less damage, longer mercy, skipping text), battle damage on Undertale's enemies, what each item does in battle, and stripes that tell blue and orange attacks apart.
 
 ## Build it yourself
 Open `Undertale.xcodeproj` in Xcode 16 or newer, choose your team under Signing & Capabilities, and press Cmd+R. `bash tools/build_ipa.sh` makes an unsigned `.ipa`.

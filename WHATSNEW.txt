@@ -1,1 +1,1 @@
-Touch feels like touch: a tap picks a choice at once, without the heart walking there. Hold and slide to look first. A tap also finishes a line that is still being typed. New: .utpack update files change pictures, colours, damage marks and mods without a new install; open them from Files or in Settings.
+New: achievements for both games, 79 in all, on the start screen of each. A small box tells you while you play. Old saves count for what they have done. Update files can add more. Updates can keep the heart from your own game as the app's icon.

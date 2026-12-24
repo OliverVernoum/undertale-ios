@@ -1,0 +1,125 @@
+import SwiftUI
+import UIKit
+
+@MainActor
+final class AwardCenter: ObservableObject {
+    static let shared = AwardCenter()
+    static let popUps = "awards.popUps"
+
+    @Published private(set) var all: [Award] = []
+    @Published private(set) var unlocked = AwardBook.unlocked()
+
+    private init() { reload() }
+
+    /// Also after an update file changed the list.
+    func reload() {
+        let files = [Bundle.main.url(forResource: "awards", withExtension: "json"), PackStore.shared.file(Award.file)]
+        all = Award.merge(files.compactMap { $0.flatMap { try? Data(contentsOf: $0) }.flatMap { try? Award.read($0) } })
+        checkDojo()
+    }
+
+    /// For bs_set_awards: what this game can still earn.
+    func watched(in game: Game) -> String {
+        all.filter { $0.game == game && unlocked[$0.id] == nil }.compactMap { award in award.when.map { "\(award.id) \($0)" } }.joined(separator: "\n")
+    }
+
+    func unlock(ids: [String]) -> [Award] { unlock(all.filter { ids.contains($0.id) }) }
+
+    @discardableResult
+    func checkDojo() -> [Award] {
+        let records = DojoRecords.all()
+        return unlock(all.filter { $0.isEarned(by: records) })
+    }
+
+    private func unlock(_ awards: [Award]) -> [Award] {
+        let new = AwardBook.unlock(awards)
+        if !new.isEmpty { unlocked = AwardBook.unlocked() }
+        return new
+    }
+}
+
+struct AwardsView: View {
+    let game: Game
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var center = AwardCenter.shared
+    @AppStorage(AwardCenter.popUps) private var popUps = true
+
+    // Explicit: the memberwise initializer would be private because of the properties above.
+    init(game: Game) { self.game = game }
+
+    var body: some View {
+        let awards = center.all.filter { $0.game == game }
+        let count = awards.filter { center.unlocked[$0.id] != nil }.count
+        PixelScreen(title: "ACHIEVEMENTS", backTitle: "Done", back: { dismiss() }, scene: game == .undertale ? .ruins : .forge) {
+            PixelBox(footer: "They count in the story and in the dojo. Assist and practice do not count for fights without a hit. Loading an old save also counts what it has done.") {
+                Text("\(count) of \(awards.count)").font(Theme.font(.title2)).foregroundStyle(Color(Theme.yellow))
+                PixelToggle(title: "Tell me while I play", isOn: $popUps)
+            }
+            PixelBox {
+                ForEach(awards, id: \.id) { row($0) }
+            }
+        }
+    }
+
+    // A button without an action, so that a controller can scroll through them.
+    private func row(_ award: Award) -> some View {
+        let date = center.unlocked[award.id], secret = date == nil && award.hidden == true
+        return PixelButton(title: secret ? "???" : award.title, detail: secret ? "A secret." : award.text,
+                           mark: date.map { $0.formatted(date: .numeric, time: .omitted) }, boxed: false, selected: date != nil,
+                           spoken: [secret ? "Secret" : award.title, secret ? nil : award.text, date == nil ? "locked" : "unlocked"]
+                               .compactMap { $0 }.joined(separator: ", ")) {}
+    }
+}
+
+/// Slides over the top of the game for a moment, one after the other. Touches go through.
+@MainActor
+final class AwardToast: UIView {
+    private let heading = UILabel(), title = UILabel()
+    private var waiting: [(String, String)] = []
+    /// Called for each as it appears.
+    var appeared: () -> Void = {}
+
+    init() {
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        alpha = 0
+        backgroundColor = .black
+        layer.borderColor = UIColor.white.cgColor
+        layer.borderWidth = 3
+        heading.font = Theme.uiFont(16)
+        heading.textColor = Theme.yellow
+        title.font = Theme.uiFont(20)
+        title.textColor = .white
+        title.adjustsFontSizeToFitWidth = true
+        title.minimumScaleFactor = 0.6
+        for label in [heading, title] {
+            label.textAlignment = .center
+            addSubview(label)
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    func show(_ awards: [Award]) {
+        guard !awards.isEmpty else { return }
+        // An old save can bring many at once.
+        waiting += awards.count > 3 ? [("Achievements", "\(awards.count) new ones, see the menu")] : awards.map { ("Achievement", $0.title) }
+        if alpha == 0 { showNext() }
+    }
+
+    private func showNext() {
+        guard !waiting.isEmpty, let host = superview else { return }
+        (heading.text, title.text) = waiting.removeFirst()
+        let safe = host.safeAreaLayoutGuide.layoutFrame
+        let width = min(max(heading.intrinsicContentSize.width, title.intrinsicContentSize.width) + 32, safe.width - 24)
+        frame = CGRect(x: safe.midX - width / 2, y: safe.minY + 8, width: width, height: 64)
+        heading.frame = CGRect(x: 12, y: 8, width: width - 24, height: 20)
+        title.frame = CGRect(x: 12, y: 30, width: width - 24, height: 26)
+        appeared()
+        UIAccessibility.post(notification: .announcement, argument: "\(heading.text ?? ""): \(title.text ?? "")")
+        UIView.animate(withDuration: 0.2) { self.alpha = 1 } completion: { _ in
+            UIView.animate(withDuration: 0.3, delay: 3) { self.alpha = 0 } completion: { _ in self.showNext() }
+        }
+    }
+}
