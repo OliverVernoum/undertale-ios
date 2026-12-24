@@ -19,7 +19,7 @@ for page in awards wardrobe extras settings saves; do open $i; shot $page; key B
 edit() { open 6; key DPAD_CENTER; shot $1; }
 edit edit
 adb shell input swipe 933 1497 560 1900 900; shot edit-moved
-adb shell input tap 250 1500; for n in 1 2 3; do adb shell input tap "$(python3 -c "print(355)")" 200; done; shot edit-larger
+adb shell input tap 250 1500; for n in 1 2 3; do adb shell input tap 370 290; done; shot edit-larger
 key BACK; sleep 1; shot edit-done
 adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity; sleep 5; key DPAD_DOWN DPAD_UP DPAD_CENTER; sleep 1
 edit edit-kept; key BACK BACK; sleep 1
