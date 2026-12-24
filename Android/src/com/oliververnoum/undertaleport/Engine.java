@@ -54,4 +54,5 @@ final class Engine {
     static native void menuVolume(float volume);
     static native void menuSound(int sound, float volume);
     static native void menuStop();
+    static native String videoTest(String small, String large);
 }

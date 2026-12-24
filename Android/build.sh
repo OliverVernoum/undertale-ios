@@ -12,13 +12,13 @@ for d in $(section '[include]'); do [ "$d" = include-ios ] || cflags+=("-I$engin
 for d in $(section '[defines]'); do cflags+=("-D$d"); done
 for abi in ${ABIS:-arm64-v8a:aarch64-linux-android24 armeabi-v7a:armv7a-linux-androideabi24 x86_64:x86_64-linux-android24}; do
   name="${abi%%:*}"; clang="$cc/${abi##*:}-clang"; mkdir -p "$work/apk/lib/$name" "$work/obj/$name"
-  list="$(section '' | sed -e 's#src/ios/video_ios.m#src/video/null_video.c#' -e 's#src/ios/ma_audio_ios.m#src/audio/miniaudio/ma_audio_system.c#')"
+  list="$(section '' | sed -e '/src\/ios\/video_ios.m/d' -e 's#src/ios/ma_audio_ios.m#src/audio/miniaudio/ma_audio_system.c#')"
   i=0; jobs=()
   for f in $list; do i=$((i + 1)); w=(); case "$f" in vendor/*) w=(-w);; esac; echo "$clang ${cflags[*]} ${w[*]:-} -c $engine/$f -o $work/obj/$name/$i.o"; done > "$work/$name.txt"
-  echo "$clang ${cflags[*]} -c $here/jni/bs_android.c -o $work/obj/$name/jni.o" >> "$work/$name.txt"
+  for f in bs_android video_android; do echo "$clang ${cflags[*]} -c $here/jni/$f.c -o $work/obj/$name/$f.o" >> "$work/$name.txt"; done
   xargs -P "$(nproc)" -d '\n' -n 1 sh -c < "$work/$name.txt"
   # 16 KB pages: newer phones want them
-  "$clang" -shared -o "$work/apk/lib/$name/libbutterscotch.so" "$work/obj/$name"/*.o -lEGL -lGLESv3 -llog -lm -ldl -Wl,--no-undefined -Wl,-z,max-page-size=16384 -s
+  "$clang" -shared -o "$work/apk/lib/$name/libbutterscotch.so" "$work/obj/$name"/*.o -lEGL -lGLESv3 -lmediandk -llog -lm -ldl -Wl,--no-undefined -Wl,-z,max-page-size=16384 -s
 done
 mkdir -p "$work/classes" "$work/assets" "$work/dex"
 cp "$root/App/Assets/awards.json" "$root/App/Assets/PixelType.ttf" "$work/assets/"

@@ -273,8 +273,9 @@ final class Menus {
     }
 
     Page settings() {
-        Page page = page("SETTINGS", "snow").box("Controls")
-            .toggle("Joystick", "Instead of the D-pad.", "controls.stick", false, null)
+        Page page = page("SETTINGS", "snow").box("Controls");
+        if (main.touch) page.button("Move and resize buttons", null, main::editControls);
+        page.toggle("Joystick", "Instead of the D-pad.", "controls.stick", false, null)
             .toggle("Tap the game's menus", null, "controls.touchMenus", true, null)
             .toggle("Handheld look", "The wall and frame in portrait.", "controls.handheld", true, null)
             .slider("Size", "controls.size", 100, 60, 150).slider("Opacity in landscape", "controls.opacity", 50, 10, 100)

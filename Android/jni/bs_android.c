@@ -182,6 +182,10 @@ F(jobjectArray, battles)(ARGS, jboolean deltarune) {
     return list;
 }
 
+const char* bs_video_self_test(const char* small, const char* large); // video_android.c
+
+F(jstring, videoTest)(ARGS, jstring small, jstring large) { STR(small); STR(large); jstring said = (*env)->NewStringUTF(env, bs_video_self_test(c_small, c_large)); END(small); END(large); return said; }
+
 // ===[ Sound of the menus ]===
 
 F(jboolean, menuSounds)(ARGS, jstring data, jstring move, jstring select) {

@@ -9,6 +9,8 @@ final class Pad extends View {
     private static final int DPAD = 0, OK = 1, NO = 2, MENU = 3, PAUSE = 4, FAST = 5;
     private static final String[] NAMES = { "dpad", "button_confirm", "button_cancel", "button_menu", "button_pause", "" };
 
+    private static final String[] KEYS = { "dpad", "z", "x", "c", "pause", "fast" };
+
     private final MainActivity main;
     private final Paint paint = new Paint();
     private final float dp;
@@ -22,6 +24,10 @@ final class Pad extends View {
     final Rect safe = new Rect();
     boolean controls = true, handheld;
     volatile boolean fast;
+    /** The fingers move the controls instead of using them. */
+    boolean editing;
+    private int chosen = DPAD;
+    private float grabX, grabY, spread;
     int area = 1;
 
     private int menuFinger = -1;
@@ -72,8 +78,85 @@ final class Pad extends View {
         if (border) game.inset(pw / 6f, ph / 18f);
         main.pictureChanged(picture);
         place(s, portrait, scale);
+        arrange(s);
         invalidate();
     }
+
+    // ===[ The player's own places: for each shape of screen the centre of a control, in parts of the safe area, and its size, in parts of the usual ]===
+
+    private Rect area() { return new Rect(safe.left, safe.top, getWidth() - safe.right, getHeight() - safe.bottom); }
+    private String shape() { return handheld ? "handheld" : getHeight() > getWidth() ? "portrait" : "landscape"; }
+
+    private org.json.JSONObject layouts() {
+        try { return new org.json.JSONObject(main.store.prefs.getString("controls.layouts", "{}")); } catch (org.json.JSONException e) { return new org.json.JSONObject(); }
+    }
+
+    private void arrange(Rect s) {
+        org.json.JSONObject own = layouts().optJSONObject(shape());
+        for (int i = 0; own != null && i < 6; i++) {
+            org.json.JSONArray place = own.optJSONArray(KEYS[i]);
+            if (place != null) spot(i, s.left + (float) place.optDouble(0, 0.5) * s.width(), s.top + (float) place.optDouble(1, 0.5) * s.height(),
+                size[i] * Math.min(Math.max((float) place.optDouble(2, 1), 0.5f), 2), s);
+        }
+    }
+
+    /** `factor` changes the size it has now. */
+    private void keep(int i, float x, float y, float factor) {
+        Rect s = area();
+        org.json.JSONObject all = layouts(), own = all.optJSONObject(shape());
+        if (own == null) own = new org.json.JSONObject();
+        org.json.JSONArray old = own.optJSONArray(KEYS[i]);
+        float scale = Math.min(Math.max((old == null ? 1 : (float) old.optDouble(2, 1)) * factor, 0.5f), 2);
+        x = Math.min(Math.max(x, s.left + size[i] / 2), s.right - size[i] / 2);
+        y = Math.min(Math.max(y, s.top + size[i] / 2), s.bottom - size[i] / 2);
+        try {
+            own.put(KEYS[i], new org.json.JSONArray().put((x - s.left) / s.width()).put((y - s.top) / s.height()).put(scale));
+            all.put(shape(), own);
+        } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
+        main.store.set("controls.layouts", all.toString());
+        layoutGame();
+    }
+
+    void resizeChosen(float factor) { keep(chosen, cx[chosen], cy[chosen], factor); }
+
+    /** Only for the way the screen is held now. */
+    void resetLayout() {
+        org.json.JSONObject all = layouts();
+        all.remove(shape());
+        main.store.set("controls.layouts", all.toString());
+        layoutGame();
+    }
+
+    /** One finger moves a control, two change the size of the last one. */
+    private void edit(MotionEvent event) {
+        float x = event.getX(), y = event.getY();
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                int i = hit(x, y);
+                menuFinger = i < 0 ? -1 : event.getPointerId(0);
+                if (i < 0) return;
+                chosen = i;
+                grabX = cx[i] - x;
+                grabY = cy[i] - y;
+                invalidate();
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                menuFinger = -1;
+                spread = spread(event);
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (event.getPointerCount() > 1) {
+                    float now = spread(event);
+                    if (spread > 0 && Math.abs(now / spread - 1) > 0.02f) { resizeChosen(now / spread); spread = now; }
+                } else if (menuFinger == event.getPointerId(0)) keep(chosen, x + grabX, y + grabY, 1);
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                menuFinger = -1;
+        }
+    }
+
+    private static float spread(MotionEvent event) { return (float) Math.hypot(event.getX(0) - event.getX(1), event.getY(0) - event.getY(1)); }
 
     private void spot(int i, float x, float y, float d, Rect s) {
         size[i] = d;
@@ -127,13 +210,25 @@ final class Pad extends View {
     // ===[ Drawing ]===
 
     @Override protected void onDraw(Canvas canvas) {
+        drawControls(canvas);
+        if (!editing) return;
+        paint.setColor(Art.YELLOW);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(2 * dp);
+        float r = size[chosen] / 2 + 4 * dp;
+        canvas.drawRect(cx[chosen] - r, cy[chosen] - r, cx[chosen] + r, cy[chosen] + r, paint);
+        paint.setStyle(Paint.Style.FILL);
+        letter(canvas, "Drag to move, pinch to resize", getWidth() / 2f, picture.centerY(), 20 * dp);
+    }
+
+    private void drawControls(Canvas canvas) {
         int look = handheld ? area : 0;
         if (handheld) drawWall(canvas);
         if (!controls) {
             if (main.touch) drawSpot(canvas, PAUSE, look);
             return;
         }
-        paint.setAlpha(handheld ? 255 : main.store.number("controls.opacity", 50) * 255 / 100);
+        paint.setAlpha(handheld ? 255 : Math.max(editing ? 60 : 0, main.store.number("controls.opacity", 50)) * 255 / 100);
         if (main.store.on("controls.stick")) drawStick(canvas, look);
         else {
             drawSpot(canvas, DPAD, look);
@@ -253,6 +348,7 @@ final class Pad extends View {
     // ===[ Fingers ]===
 
     @Override public boolean onTouchEvent(MotionEvent event) {
+        if (editing) { edit(event); return true; }
         int index = event.getActionIndex(), id = event.getPointerId(index);
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:

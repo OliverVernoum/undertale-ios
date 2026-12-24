@@ -38,6 +38,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        try { android.system.Os.setenv("TMPDIR", getCacheDir().getPath(), true); } catch (android.system.ErrnoException e) { throw new IllegalStateException(e); }
         store = new Store(getApplicationContext());
         art = new Art(getAssets(), new File(getFilesDir(), "walls"));
         music = new Music(this);
@@ -106,6 +107,9 @@ public final class MainActivity extends Activity {
         pad.controls = touch;
         LinkedHashMap<String, Long> missing = store.missing();
         if (missing.isEmpty()) home(); else unpack(missing);
+        // Only in the build for the emulator, see tools/try.sh
+        File clip = new File(store.folder(false), "test-small.mp4");
+        if (clip.isFile()) gl.queueEvent(() -> android.util.Log.i("VideoTest", Engine.videoTest(clip.getPath(), new File(store.folder(false), "test-large.mp4").getPath())));
     }
 
     float screenWidth() { return getResources().getDisplayMetrics().widthPixels; }
@@ -283,7 +287,7 @@ public final class MainActivity extends Activity {
     }
 
     void pause() {
-        if (!inGame || !stack.isEmpty()) return;
+        if (!inGame || !stack.isEmpty() || pad.editing) return;
         rest();
         open(pages::pause);
     }
@@ -339,6 +343,58 @@ public final class MainActivity extends Activity {
         toast.animate().alpha(0).setStartDelay(3200).setDuration(300);
     }
 
+    // ===[ Moving the touch controls ]===
+
+    private final ArrayList<Builder> before = new ArrayList<>();
+    private View editBar;
+
+    /** From the settings; Done goes back there. */
+    void editControls() {
+        before.clear();
+        before.addAll(stack);
+        stack.clear();
+        menus.removeAllViews();
+        page = null;
+        if (!inGame) pad.area = deltarune ? store.number("lastLook", 6) : store.number("lastArea", 1);
+        pad.controls = pad.editing = true;
+        pad.layoutGame();
+        LinearLayout bar = new LinearLayout(this);
+        int side = (int) (8 * getResources().getDisplayMetrics().density);
+        String[] names = { "-", "+", "Reset", "Done" }, spoken = { "Smaller", "Larger", "Reset all buttons", "Done" };
+        Runnable[] actions = { () -> pad.resizeChosen(1 / 1.1f), () -> pad.resizeChosen(1.1f), pad::resetLayout, this::endEditing };
+        for (int i = 0; i < names.length; i++) {
+            Runnable action = actions[i];
+            TextView button = new TextView(this);
+            button.setText(names[i]);
+            button.setContentDescription(spoken[i]);
+            button.setTypeface(art.font);
+            button.setTextSize(20);
+            button.setTextColor(Art.ORANGE);
+            button.setGravity(Gravity.CENTER);
+            button.setMinWidth(6 * side);
+            button.setPadding(2 * side, side + side / 2, 2 * side, side + side / 2);
+            button.setBackground(new Page(this, "", null, true).new Frame(Art.ORANGE, 0xFF000000));
+            button.setOnClickListener(view -> action.run());
+            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-2, -2);
+            at.setMargins(side / 2, 0, side / 2, 0);
+            bar.addView(button, at);
+        }
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL);
+        at.topMargin = pad.safe.top + 8 * side; // clear of the pause button in the corner
+        editBar = bar;
+        root.addView(bar, at);
+    }
+
+    void endEditing() {
+        root.removeView(editBar);
+        editBar = null;
+        pad.editing = false;
+        pad.controls = touch && !padUsed;
+        pad.layoutGame();
+        stack.addAll(before);
+        show(true);
+    }
+
     // ===[ Input ]===
 
     /** Fingers bring the touch controls back after a controller hid them. */
@@ -370,6 +426,13 @@ public final class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN, controller = event.isFromSource(InputDevice.SOURCE_GAMEPAD);
+        if (pad.editing) {
+            if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE || code == KeyEvent.KEYCODE_BUTTON_B) {
+                if (!down) endEditing();
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
         if (!stack.isEmpty() || !inGame) {
             if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_X || code == KeyEvent.KEYCODE_ESCAPE
                 || code == KeyEvent.KEYCODE_BUTTON_SELECT && inGame) {
@@ -406,7 +469,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
-        if (!inGame || !stack.isEmpty() || !event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.getAction() != MotionEvent.ACTION_MOVE)
+        if (!inGame || !stack.isEmpty() || pad.editing || !event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.getAction() != MotionEvent.ACTION_MOVE)
             return super.dispatchGenericMotionEvent(event);
         padInput();
         float hx = event.getAxisValue(MotionEvent.AXIS_HAT_X), hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y);

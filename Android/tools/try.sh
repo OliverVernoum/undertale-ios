@@ -15,8 +15,17 @@ adb shell cmd window set-ignore-orientation-request false 2>/dev/null
 open() { for n in 1 2 3 4 5 6 7 8 9; do key DPAD_UP; done; for n in $(seq 1 $1); do key DPAD_DOWN; done; key DPAD_CENTER; }
 i=2
 for page in awards wardrobe extras settings saves; do open $i; shot $page; key BACK; sleep 1; i=$((i + 1)); done
+# Z goes down and to the left, the D-pad grows, and both are still there after a restart
+edit() { open 6; key DPAD_CENTER; shot $1; }
+edit edit
+adb shell input swipe 933 1497 560 1900 900; shot edit-moved
+adb shell input tap 250 1500; for n in 1 2 3; do adb shell input tap "$(python3 -c "print(355)")" 200; done; shot edit-larger
+key BACK; sleep 1; shot edit-done
+adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity; sleep 5; key DPAD_DOWN DPAD_UP DPAD_CENTER; sleep 1
+edit edit-kept; key BACK BACK; sleep 1
 for n in $(seq 1 9); do key DPAD_UP; done
 key DPAD_CENTER; sleep 5; shot play
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot landscape
+adb logcat -d -s VideoTest:I | tail -2 | tee out/video.log
 adb shell pidof $id || echo "NOT RUNNING"
 adb logcat -d > out/logcat.txt; grep -E "FATAL|AndroidRuntime|Butterscotch|DEBUG  " out/logcat.txt | head -60
