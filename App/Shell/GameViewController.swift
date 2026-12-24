@@ -248,6 +248,7 @@ final class GameViewController: UIViewController {
         GL.makeCurrent()
         bs_set_calm(UserDefaults.standard.bool(forKey: AppSettings.calm))
         bs_set_assist(AppSettings.assist(dojo: dojo != nil))
+        bs_set_soul_colour(Cosmetic.soulColour(Cosmetic.chosen(.soul).value))
         guard game.hasUndertaleFeatures else {
             // The engine keeps these between games, so switch them off.
             bs_set_extras(BSExtras())

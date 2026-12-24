@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "bs_bridge.h"
+#include "extras_soul.h"
 #include "data_win.h"
 #include "instance.h"
 #include "log.h"
@@ -121,7 +122,7 @@ static void hookDrawSprite(Renderer* r, int32_t tpag, float x, float y, float or
             if (heart.x > 0 && 1 > heart.x && heart.y > 0 && 1 > heart.y) { g.heart = heart; g.hearts = true; }
         }
     }
-    g.real->drawSprite(r, tpag, x, y, originX, originY, xscale, yscale, angle, color, alpha);
+    if (!Soul_draw(r, g.real, tpag, x, y, originX, originY, xscale, yscale, angle, color, alpha)) g.real->drawSprite(r, tpag, x, y, originX, originY, xscale, yscale, angle, color, alpha);
 }
 
 // Word by word: some menus are one long string, others are typed letter by letter. words() puts them together again.

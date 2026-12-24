@@ -86,8 +86,8 @@ void bs_menu_music_volume(float volume) { gMusicVolume = clampVolume(volume); }
 static bool readAt(FILE* file, uint64_t offset, void* out, size_t size) { return fseeko(file, (off_t) offset, SEEK_SET) == 0 && fread(out, 1, size, file) == size; }
 static bool u32At(FILE* file, uint64_t offset, uint32_t* out) { return readAt(file, offset, out, 4); } // little endian, like every target
 
-bool bs_menu_sounds_load(const char* dataWinPath) {
-    static const char* const names[2] = { "snd_squeak", "snd_select" }; // BSMenuSound order
+bool bs_menu_sounds_load(const char* dataWinPath, const char* move, const char* select) {
+    const char* const names[2] = { move, select }; // BSMenuSound order
     if (gOpen) bs_menu_audio_stop();
     for (int b = 0; b < 2; b++) { ma_free(gBlips[b].pcm, NULL); gBlips[b].pcm = NULL; gBlips[b].frames = 0; gBlips[b].at = UINT64_MAX; }
     FILE* file = bs_probe(dataWinPath, NULL, 0) != 0 ? fopen(dataWinPath, "rb") : NULL; // the probe has walked the chunk table
@@ -101,10 +101,11 @@ bool bs_menu_sounds_load(const char* dataWinPath) {
     if (sounds != 0 && files != 0) { u32At(file, sounds, &soundCount); u32At(file, files, &fileCount); }
     for (uint32_t i = 0; i < soundCount && i < 100000; i++) {
         uint32_t entry, name, index, data, size; // SOND entry: name, flags, type, file, effects, volume, pitch, group, index in AUDO
-        char text[11];
+        char text[32];
         if (!u32At(file, sounds + 4 + 4 * (uint64_t) i, &entry) || !u32At(file, entry, &name) || !readAt(file, name, text, sizeof(text))) break;
+        text[sizeof(text) - 1] = 0;
         for (int b = 0; b < 2; b++) {
-            if (gBlips[b].pcm != NULL || memcmp(text, names[b], sizeof(text)) != 0) continue;
+            if (gBlips[b].pcm != NULL || strcmp(text, names[b]) != 0) continue;
             if (!u32At(file, (uint64_t) entry + 32, &index) || index >= fileCount || !u32At(file, files + 4 + 4 * (uint64_t) index, &data) || !u32At(file, data, &size) || size > 1000000) continue;
             void* wav = malloc(size + 1);
             if (wav != NULL && readAt(file, (uint64_t) data + 4, wav, size)) {

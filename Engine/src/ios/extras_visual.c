@@ -577,8 +577,8 @@ static const Palette* findPalette(const char* object, int32_t tpag) {
 }
 
 // The sprite's pixels as they are on its texture page (RGBA), or null. The caller frees them.
-static uint8_t* readPixels(const TexturePageItem* tpag) {
-    GLRenderer* gl = (GLRenderer*) gRun->renderer;
+uint8_t* VisualExtras_readPixels(Renderer* renderer, const TexturePageItem* tpag) {
+    GLRenderer* gl = (GLRenderer*) renderer;
     if (0 > tpag->texturePageId || 1 > tpag->sourceWidth || 1 > tpag->sourceHeight || !GLRenderer_ensureTextureLoaded(gl, (uint32_t) tpag->texturePageId)) return nullptr;
     uint8_t* pixels = safeMalloc((size_t) tpag->sourceWidth * (size_t) tpag->sourceHeight * 4);
     GLint previous;
@@ -595,6 +595,8 @@ static uint8_t* readPixels(const TexturePageItem* tpag) {
     free(pixels);
     return nullptr;
 }
+
+static uint8_t* readPixels(const TexturePageItem* tpag) { return VisualExtras_readPixels(gRun->renderer, tpag); }
 
 // Judged once per picture: more than a few per cent of saturated pixels = it already has its colours.
 static bool isLineArt(int32_t tpagIndex) {

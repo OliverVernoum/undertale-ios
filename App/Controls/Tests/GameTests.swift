@@ -227,6 +227,42 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(info["CFBundleVersion"] as? String, "46")
     }
 
+    // MARK: The wardrobe
+
+    func testWardrobe() throws {
+        XCTAssertEqual(Set(Cosmetic.all.map { $0.kind.rawValue + $0.id }).count, Cosmetic.all.count)
+        for kind in Cosmetic.Kind.allCases {
+            let first = try XCTUnwrap(Cosmetic.of(kind).first)
+            XCTAssertNil(first.award)
+            XCTAssertEqual(first.value, "")
+        }
+        let name = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertEqual(Cosmetic.chosen(.soul, in: defaults).id, "red")
+        defaults.set("blue", forKey: Cosmetic.Kind.soul.key)
+        let blue = Cosmetic.chosen(.soul, in: defaults)
+        XCTAssertEqual(Cosmetic.soulColour(blue.value), 0x3C6CFF)
+        XCTAssertFalse(blue.isUnlocked(by: [:]))
+        XCTAssertTrue(blue.isUnlocked(by: ["ut_snowdin": Date()]))
+        defaults.set("gone", forKey: Cosmetic.Kind.soul.key)
+        XCTAssertEqual(Cosmetic.chosen(.soul, in: defaults).id, "red")
+        XCTAssertEqual([Cosmetic.soulColour(""), Cosmetic.soulColour("rainbow"), Cosmetic.soulColour("FFFFFF")], [0, -1, 0xFFFFFF])
+    }
+
+    func testSurprises() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        func date(_ month: Int, _ day: Int, _ hour: Int = 12) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour)))
+        }
+        XCTAssertTrue(Surprises.snows(on: try date(12, 24), in: calendar))
+        XCTAssertFalse(Surprises.snows(on: try date(12, 27), in: calendar))
+        XCTAssertTrue(Surprises.line(on: try date(12, 25), luck: 5, in: calendar).contains("snowing"))
+        XCTAssertTrue(Surprises.line(on: try date(6, 2, 3), luck: 5, in: calendar).contains("late"))
+        XCTAssertEqual(Surprises.line(on: try date(6, 2), luck: 66, in: calendar), "* ...")
+        XCTAssertTrue(Surprises.lines.contains(Surprises.line(on: try date(6, 2), luck: 100, in: calendar)))
+    }
+
     // MARK: Achievements
 
     func testAwards() throws {

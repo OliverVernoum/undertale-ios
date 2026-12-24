@@ -31,6 +31,7 @@
 #include "extras_look.h"
 #include "extras_assist.h"
 #include "extras_awards.h"
+#include "extras_soul.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -242,6 +243,7 @@ static bool startGame(const char* dataWinPath, const char* savesPath, uint32_t h
     gRunner = runner;
     if (gExtrasOn) ExtrasMewmew_start(runner, dataWinPath, savesPath);
     Touch_start(runner);
+    Soul_start(runner);
     Awards_start(savesPath);
     return true;
 }
@@ -375,6 +377,7 @@ static void stopGame(void) {
     gRunner = nullptr;
     gAudioDevice = nullptr;
     Touch_stop();
+    Soul_stop();
     Awards_stop();
     Assist_stop();
     ExtrasMewmew_stop(runner);
@@ -516,6 +519,7 @@ static BSFrameResult stepAndDraw(int32_t widthPx, int32_t heightPx, float deltaS
     glClear(GL_COLOR_BUFFER_BIT);
 
     Touch_beginFrame();
+    Soul_beginFrame(dojoRuns());
     Runner_drawPre(runner, widthPx, heightPx);
     Runner_beginFrame(runner, gameW, gameH, widthPx, heightPx, widthPx, heightPx);
     if (!gExtrasOn || !ExtrasMewmew_draw(runner, gameW, gameH)) Runner_drawViews(runner, gameW, gameH, false);

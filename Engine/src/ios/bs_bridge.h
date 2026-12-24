@@ -146,7 +146,7 @@ void bs_set_mewmew_skin(int32_t skin); // any time; takes effect at the next fig
 // bs_menu_audio_stop ends music and blips: call it when the app goes to the background and on interruptions, start the music again after.
 bool bs_menu_music_start(const char* oggPath, float volume); // loops an .ogg from the game folder
 void bs_menu_music_volume(float volume);
-bool bs_menu_sounds_load(const char* dataWinPath);           // once per game folder, before the music: reads the game's own two blips
+bool bs_menu_sounds_load(const char* dataWinPath, const char* move, const char* select); // once per game folder, before the music: two sounds of the game by name
 typedef enum { BS_MENU_MOVE = 0, BS_MENU_SELECT = 1 } BSMenuSound;
 void bs_menu_sound(BSMenuSound sound, float volume);         // works without music too
 void bs_menu_audio_stop(void);
@@ -222,6 +222,9 @@ void bs_set_awards(const char* list);
 const char* bs_take_award(void); // the id of one that was just earned, each once; NULL = no more
 void bs_award_sound(void); // the game's own, for getting an item
 bool bs_check_award(const char* condition); // is it written correctly?
+
+// The red soul in the battle dojos: 0xRRGGBB, 0 = red as ever, -1 = through all colours. Any time.
+void bs_set_soul_colour(int32_t colour);
 
 // Between battles of a dojo and before the first: nothing is shown and the clock of a record stands still.
 bool bs_dojo_waiting(void);

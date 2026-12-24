@@ -1,0 +1,139 @@
+import Foundation
+
+// Foundation only: the unit tests compile this file without the app or the engine.
+
+/// Looks and sounds for the menus, unlocked by achievements. All songs, sounds and pictures come from the player's own games.
+struct Cosmetic: Equatable {
+    enum Kind: String, CaseIterable {
+        case soul, backdrop, song, darkSong, sounds
+
+        var title: String {
+            switch self {
+            case .soul: return "Soul colour"
+            case .backdrop: return "Backdrop"
+            case .song: return "Menu song"
+            case .darkSong: return "Song in DELTARUNE's menus"
+            case .sounds: return "Menu sounds"
+            }
+        }
+        var key: String { "wardrobe." + rawValue }
+    }
+
+    let kind: Kind
+    /// Saved in the settings: never change it.
+    let id: String
+    let name: String
+    /// The achievement that unlocks it; nil = from the beginning.
+    let award: String?
+    /// soul: RRGGBB or "rainbow". backdrop: a MenuScene, "wall5" or "black". Songs: a file. sounds: two sounds of UNDERTALE's. "" = as ever.
+    let value: String
+
+    init(_ kind: Kind, _ id: String, _ name: String, _ value: String, _ award: String? = nil) {
+        (self.kind, self.id, self.name, self.value, self.award) = (kind, id, name, value, award)
+    }
+
+    /// The first of each kind is what the app has without a choice.
+    static let all: [Cosmetic] = [
+        .init(.soul, "red", "Red", ""),
+        .init(.soul, "orange", "Orange", "FF9A2E", "ut_hotland"),
+        .init(.soul, "yellow", "Yellow", "FFE03A", "ut_dojo_main"),
+        .init(.soul, "green", "Green", "35D94A", "ut_undyne_friend"),
+        .init(.soul, "aqua", "Light blue", "5CF0FF", "ut_peace_ruins"),
+        .init(.soul, "blue", "Blue", "3C6CFF", "ut_snowdin"),
+        .init(.soul, "purple", "Purple", "C65CFF", "ut_waterfall"),
+        .init(.soul, "pink", "Pink", "FF7AC8", "dr_ch2"),
+        .init(.soul, "white", "White", "FFFFFF", "dr_ch1"),
+        .init(.soul, "rainbow", "Rainbow", "rainbow", "ut_tapper"),
+
+        .init(.backdrop, "auto", "A new one on every page", ""),
+        .init(.backdrop, "black", "Plain black", "black"),
+        .init(.backdrop, "cave", "Cave", "cave"),
+        .init(.backdrop, "ruins", "Ruins", "ruins", "ut_ruins"),
+        .init(.backdrop, "snow", "Snow", "snow", "ut_snowdin"),
+        .init(.backdrop, "marsh", "Marsh", "marsh", "ut_waterfall"),
+        .init(.backdrop, "forge", "Heat", "forge", "ut_hotland"),
+        .init(.backdrop, "core", "CORE wall", "wall5", "ut_core"),
+        .init(.backdrop, "newhome", "New Home wall", "wall6", "ut_newhome"),
+        .init(.backdrop, "truelab", "Hidden lab wall", "wall7", "ut_truelab"),
+
+        .init(.song, "shop", "Shop", ""),
+        .init(.song, "ruins", "Ruins", "mus_ruins.ogg", "ut_ruins"),
+        .init(.song, "home", "Home", "mus_house1.ogg", "ut_home"),
+        .init(.song, "snowdin", "Snowdin", "mus_town.ogg", "ut_snowdin"),
+        .init(.song, "waterfall", "Waterfall", "mus_waterfall.ogg", "ut_waterfall"),
+        .init(.song, "temmie", "Tem shop", "mus_temshop.ogg", "ut_temmie"),
+        .init(.song, "lab", "Lab", "mus_lab.ogg", "ut_hotland"),
+        .init(.song, "core", "CORE", "mus_core.ogg", "ut_core"),
+        .init(.song, "dog", "Dog", "mus_dogsong.ogg", "ut_rich"),
+        .init(.song, "spider", "Spiders", "mus_spider.ogg", "ut_nohit_muffet"),
+        .init(.song, "show", "Showtime", "mus_mettaton_ex.ogg", "ut_nohit_mettaton"),
+        .init(.song, "king", "The king", "mus_vsasgore.ogg", "ut_asgore"),
+        .init(.song, "box", "Music box", "mus_musicbox.ogg", "ut_pacifist"),
+        .init(.song, "badtime", "Bad time", "mus_zz_megalovania.ogg", "ut_dojo_sans"),
+
+        .init(.darkSong, "none", "Quiet", ""),
+        .init(.darkSong, "castletown", "Castle Town", "castletown.ogg", "dr_castletown"),
+        .init(.darkSong, "hipshop", "Seam's shop", "hip_shop.ogg", "dr_ch1"),
+        .init(.darkSong, "cybershop", "Cyber shop", "cyber_shop.ogg", "dr_cyber"),
+        .init(.darkSong, "city", "Cyber City", "cybercity.ogg", "dr_city"),
+        .init(.darkSong, "tv", "TV time", "ch3_tvtime.ogg", "dr_tenna"),
+        .init(.darkSong, "church", "Church", "quiet_church.ogg", "dr_church"),
+        .init(.darkSong, "cafe", "Flower cafe", "flower_cafe.ogg", "dr_garden"),
+        .init(.darkSong, "castle", "Flower Castle", "flower_castle.ogg", "dr_fcastle"),
+        .init(.darkSong, "joker", "The prisoner", "joker.ogg", "dr_jevil"),
+
+        .init(.sounds, "classic", "Classic", ""),
+        .init(.sounds, "dog", "Dog", "snd_squeak snd_pombark", "ut_snowdin"),
+        .init(.sounds, "temmie", "Temmie", "snd_tem snd_tem2", "ut_temmie"),
+        .init(.sounds, "bones", "Skeletons", "snd_txtsans snd_txtpap", "ut_pap_date"),
+        .init(.sounds, "bell", "Bell", "snd_bell snd_item", "ut_peace_snowdin"),
+        .init(.sounds, "robot", "Robot", "snd_mtt1 snd_mtt2", "ut_dojo_every"),
+        .init(.sounds, "flower", "Flower", "snd_floweytalk1 snd_floweylaugh", "ut_neutral"),
+    ]
+
+    static func of(_ kind: Kind) -> [Cosmetic] { all.filter { $0.kind == kind } }
+
+    func isUnlocked(by awards: [String: Date]) -> Bool { award.map { awards[$0] != nil } ?? true }
+
+    /// What the player wears.
+    static func chosen(_ kind: Kind, in defaults: UserDefaults = .standard) -> Cosmetic {
+        let list = of(kind), id = defaults.string(forKey: kind.key)
+        return list.first { $0.id == id } ?? list[0]
+    }
+
+    /// For bs_set_soul_colour.
+    static func soulColour(_ value: String) -> Int32 { value == "rainbow" ? -1 : Int32(value, radix: 16) ?? 0 }
+}
+
+/// Small surprises of the start screens.
+enum Surprises {
+    static let lines = [
+        "* The menu waits quietly.",
+        "* You smell fresh save files.",
+        "* A small red heart reports for duty.",
+        "* Somewhere, a kettle is nearly ready.",
+        "* It is a good day to press a button.",
+    ]
+
+    /// What the box on the start screen says. `luck` is 1...100, as the games' own hidden number.
+    static func line(on date: Date, luck: Int, in calendar: Calendar = .current) -> String {
+        let now = calendar.dateComponents([.month, .day, .hour], from: date)
+        if luck == 66 { return "* ..." }
+        if luck == 61 { return "* (Someone was just here.)" }
+        switch (now.month, now.day) {
+        case (12, 24), (12, 25): return "* It is snowing on the menu.\n* Nobody ordered this."
+        case (1, 1): return "* A new year.\n* The save files did not notice."
+        case (9, 15): return "* Long ago today, someone fell down a hole."
+        case (10, 31): return "* The menu is dressed as a menu."
+        case (4, 1): return "* The dog has replaced this line."
+        default: break
+        }
+        if (0..<5).contains(now.hour ?? 12) { return "* It is late.\n* The heart is awake if you are." }
+        return lines[luck % lines.count]
+    }
+
+    static func snows(on date: Date, in calendar: Calendar = .current) -> Bool {
+        let now = calendar.dateComponents([.month, .day], from: date)
+        return now.month == 12 && (24...26).contains(now.day ?? 0)
+    }
+}

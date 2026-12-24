@@ -25,6 +25,11 @@ final class AwardCenter: ObservableObject {
 
     func unlock(ids: [String]) -> [Award] { unlock(all.filter { ids.contains($0.id) }) }
 
+    /// Found in the app itself, not in a game.
+    func findSecret(_ id: String) {
+        if let new = unlock(all.filter { $0.id == id && $0.secret == true }).first { Updater.shared.message = "Achievement: \(new.title)\n\(new.text)" }
+    }
+
     @discardableResult
     func checkDojo() -> [Award] {
         let records = DojoRecords.all()
@@ -43,17 +48,23 @@ struct AwardsView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var center = AwardCenter.shared
     @AppStorage(AwardCenter.popUps) private var popUps = true
+    @State private var wardrobe = false
 
     // Explicit: the memberwise initializer would be private because of the properties above.
     init(game: Game) { self.game = game }
 
     var body: some View {
+        if wardrobe { WardrobeView { wardrobe = false } } else { list }
+    }
+
+    private var list: some View {
         let awards = center.all.filter { $0.game == game }
         let count = awards.filter { center.unlocked[$0.id] != nil }.count
-        PixelScreen(title: "ACHIEVEMENTS", backTitle: "Done", back: { dismiss() }, scene: game == .undertale ? .ruins : .forge) {
+        return PixelScreen(title: "ACHIEVEMENTS", backTitle: "Done", back: { dismiss() }, scene: game == .undertale ? .ruins : .forge) {
             PixelBox(footer: "They count in the story and in the dojo. Assist and practice do not count for fights without a hit. Loading an old save also counts what it has done.") {
                 Text("\(count) of \(awards.count)").font(Theme.font(.title2)).foregroundStyle(Color(Theme.yellow))
                 PixelToggle(title: "Tell me while I play", isOn: $popUps)
+                PixelButton(title: "Wardrobe", detail: "What they have unlocked") { wardrobe = true }
             }
             PixelBox {
                 ForEach(awards, id: \.id) { row($0) }

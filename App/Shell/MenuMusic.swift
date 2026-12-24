@@ -19,7 +19,7 @@ final class MenuMusic {
     private var playing: String?
     private var silentMode = false
     private var sessionActive = false
-    /// The data.win the blips were last read from.
+    /// The data.win the blips were last read from, and which they are.
     private var soundsFrom: String?
     private var fade: Task<Void, Never>?
     private var cancellables: [AnyCancellable] = []
@@ -75,6 +75,17 @@ final class MenuMusic {
             .store(in: &cancellables)
     }
 
+    /// The chosen one, or the game's shop. In DELTARUNE's menus only a chosen one.
+    private var song: String? {
+        if songAllowed {
+            let file = Cosmetic.chosen(.song).value, folder = GameLibrary.gameFolder
+            let chosen = folder.appendingPathComponent(file.isEmpty ? "mus_shop.ogg" : file)
+            return (FileManager.default.fileExists(atPath: chosen.path) ? chosen : folder.appendingPathComponent("mus_shop.ogg")).path
+        }
+        let file = Cosmetic.chosen(.darkSong).value
+        return file.isEmpty ? nil : GameLibrary.dataWin(for: .deltarune).deletingLastPathComponent().appendingPathComponent("mus/" + file).path
+    }
+
     /// Starts, stops or adjusts to match the current state. Safe to call at any time.
     func update() {
         guard allowed else {
@@ -83,13 +94,16 @@ final class MenuMusic {
         }
         GL.makeCurrent()
         let dataWin = GameLibrary.dataWin.path
-        if soundsFrom != dataWin, FileManager.default.fileExists(atPath: dataWin) {
+        let sounds = Cosmetic.chosen(.sounds).value.split(separator: " ").map(String.init)
+        let wanted = dataWin + sounds.joined()
+        if soundsFrom != wanted, FileManager.default.fileExists(atPath: dataWin) {
             stop() // loading closes the device
-            soundsFrom = dataWin
-            _ = bs_menu_sounds_load(dataWin) // silent blips if it fails
+            soundsFrom = wanted
+            // silent blips if it fails
+            _ = bs_menu_sounds_load(dataWin, sounds.first ?? "snd_squeak", sounds.last ?? "snd_select")
         }
-        let path = GameLibrary.gameFolder.appendingPathComponent("mus_shop.ogg").path
-        guard songAllowed, UserDefaults.standard.bool(forKey: Self.enabled), FileManager.default.fileExists(atPath: path) else {
+        let path = song
+        guard let path, UserDefaults.standard.bool(forKey: Self.enabled), FileManager.default.fileExists(atPath: path) else {
             if playing != nil { stop() }
             return
         }

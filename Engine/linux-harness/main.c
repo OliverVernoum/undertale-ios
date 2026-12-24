@@ -489,7 +489,7 @@ int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc == 4 && strcmp(argv[1], "probe") == 0) return probeTests(argv[2], argv[3]);
     if (argc == 4 && strcmp(argv[1], "music") == 0) { // blips alone, then music with blips
-        assert(!bs_menu_sounds_load("/dev/null") && bs_menu_sounds_load(argv[3]));
+        assert(!bs_menu_sounds_load("/dev/null", "snd_squeak", "snd_select") && bs_menu_sounds_load(argv[3], "snd_squeak", "snd_select"));
         bs_menu_sound(BS_MENU_MOVE, 1); usleep(300000); bs_menu_sound(BS_MENU_SELECT, 1); usleep(700000);
         assert(bs_menu_music_start(argv[2], 0.5f));
         for (int i = 0; i < 40; i++) { bs_menu_sound(i % 2 ? BS_MENU_SELECT : BS_MENU_MOVE, 0.7f); usleep(25000); }
@@ -534,6 +534,7 @@ int main(int argc, char** argv) {
         fclose(file);
         bs_set_awards(list);
     }
+    if (getenv("SOUL")) bs_set_soul_colour((int32_t) strtol(getenv("SOUL"), NULL, 16));
     if (getenv("PACK")) bs_set_pack_folder(getenv("PACK"));
     if (argc == 4 && strcmp(argv[1], "other") == 0) { writeOther(argv[2], argv[3]); return 0; }
     bs_set_mapped_loading(getenv("MAPPED") != NULL);

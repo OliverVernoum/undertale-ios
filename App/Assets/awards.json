@@ -77,5 +77,6 @@
   {"id": "dr_dojo_mini", "game": "deltarune", "title": "Side Quests", "text": "Win the Mini-boss rush.", "dojo": "Mini-boss rush"},
   {"id": "dr_dojo_secret", "game": "deltarune", "title": "Everyone's Secret", "text": "Win the Secret boss rush.", "dojo": "Secret boss rush", "hidden": true},
   {"id": "dr_dojo_every", "game": "deltarune", "title": "Party of Legends", "text": "Win the Every boss rush.", "dojo": "Every boss"},
-  {"id": "dr_dojo_25", "game": "deltarune", "title": "Practice Makes Kris", "text": "Win 25 different fights or rushes in the dojo.", "wins": 25}
+  {"id": "dr_dojo_25", "game": "deltarune", "title": "Practice Makes Kris", "text": "Win 25 different fights or rushes in the dojo.", "wins": 25},
+  {"id": "ut_tapper", "game": "undertale", "title": "Still Tapping", "text": "Tap the title of a menu ten times. The rainbow soul is yours.", "secret": true, "hidden": true}
 ]

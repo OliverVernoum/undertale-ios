@@ -197,16 +197,32 @@ private struct HeartShape: Shape {
 }
 
 struct Heart: View {
+    @AppStorage(Cosmetic.Kind.soul.key) private var soul = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
+        let value = Cosmetic.chosen(.soul).value, colour = Cosmetic.soulColour(value)
         Group {
-            if let heart = Art.image(Art.heart) {
-                Image(uiImage: heart).interpolation(.none).resizable().scaledToFit()
+            if value.isEmpty {
+                picture(nil)
+            } else if colour >= 0 {
+                picture(Color(red: Double(colour >> 16 & 255) / 255, green: Double(colour >> 8 & 255) / 255, blue: Double(colour & 255) / 255))
             } else {
-                HeartShape().fill(Color(Theme.red))
+                TimelineView(.periodic(from: .now, by: reduceMotion ? 1 : 0.1)) { context in
+                    picture(Color(hue: context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3) / 3, saturation: 0.8, brightness: 1))
+                }
             }
         }
         .frame(width: 16, height: 16)
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func picture(_ colour: Color?) -> some View {
+        if let heart = Art.image(Art.heart) {
+            Image(uiImage: heart).renderingMode(colour == nil ? .original : .template).interpolation(.none).resizable().scaledToFit().foregroundStyle(colour ?? .white)
+        } else {
+            HeartShape().fill(colour ?? Color(Theme.red))
+        }
     }
 }
 
@@ -383,9 +399,26 @@ enum MenuScene: String {
 }
 
 private struct SceneBackground: View {
-    let scene: MenuScene
+    let page: MenuScene
+    @AppStorage(Cosmetic.Kind.backdrop.key) private var backdrop = ""
+    @AppStorage(AppSettings.calm) private var calm = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(scene: MenuScene) { page = scene }
 
     var body: some View {
+        let chosen = Cosmetic.chosen(.backdrop).value
+        ZStack {
+            if chosen.hasPrefix("wall"), let area = Int(chosen.dropFirst(4)), let wall = Art.image("wall", area: area) {
+                Image(uiImage: wall).interpolation(.none).resizable(resizingMode: .tile).overlay(Color.black.opacity(0.4)).accessibilityHidden(true)
+            } else if chosen != "black" {
+                picture(MenuScene(rawValue: chosen) ?? page)
+            }
+            if Surprises.snows(on: Date()), !reduceMotion, !calm { Snowfall() }
+        }
+    }
+
+    private func picture(_ scene: MenuScene) -> some View {
         GeometryReader { area in
             if let image = Art.image("scene_" + scene.rawValue) ?? Art.image("scene_cave") {
                 let scale = max(area.size.width / image.size.width, area.size.height / image.size.height)
@@ -611,6 +644,7 @@ struct PixelScreen<Content: View>: View {
     private let content: Content
 
     @StateObject private var focus = MenuFocus()
+    @State private var taps = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // Explicit, as above.
@@ -635,6 +669,11 @@ struct PixelScreen<Content: View>: View {
                             .minimumScaleFactor(0.5)
                             .shadow(color: .black, radius: 0, x: 3, y: 3)
                             .accessibilityAddTraits(.isHeader)
+                            .onTapGesture {
+                                taps += 1
+                                MenuMusic.shared.blip(BS_MENU_MOVE)
+                                if taps == 10 { AwardCenter.shared.findSecret("ut_tapper") }
+                            }
                         if let back { PixelButton(title: backTitle, action: back).background(Color.black.opacity(0.6)) }
                         content
                     }
@@ -731,14 +770,7 @@ extension View {
 
 /// Our own lines, typed out one letter at a time in a dialogue box.
 struct Typewriter: View {
-    private static let lines = [
-        "* The menu waits quietly.",
-        "* You smell fresh save files.",
-        "* A small red heart reports for duty.",
-        "* Somewhere, a kettle is nearly ready.",
-        "* It is a good day to press a button.",
-    ]
-    @State private var line = Self.lines.randomElement() ?? ""
+    @State private var line = Surprises.line(on: Date(), luck: Int.random(in: 1...100))
     @State private var shown = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

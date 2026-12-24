@@ -80,7 +80,7 @@ jobs:
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
             perl -e 'alarm 60; exec @ARGV' xcrun simctl launch --console-pty "$device" "$id" -videotest YES | tee out/video.log || true
-            for screen in home extras settings controls controls-settings dojo mods about saves awards pause chooser deltarune-home deltarune-dojo deltarune-saves; do shot $screen -screen $screen; done
+            for screen in home extras settings controls controls-settings dojo mods about saves awards wardrobe pause chooser deltarune-home deltarune-dojo deltarune-saves; do shot $screen -screen $screen; done
             shot normal -screen controls -normalRules YES
             shot off -screen controls -look 8
             for area in 8 13 24; do shot area$area -screen deltarune-controls -controls.lastLookArea $area; done
@@ -93,6 +93,8 @@ jobs:
             shot pack-settings -screen settings
             shot pack-dojo -screen dojo
             shot pack-awards -screen awards
+            shot wardrobe-on -screen home -wardrobe.soul blue -wardrobe.backdrop core
+            shot wardrobe-rainbow -screen settings -wardrobe.soul rainbow -wardrobe.backdrop black
             shot toast -screen controls -toast YES
             mkdir -p Payload && rm -f in.ipa in.ipa.new && cp -R "$app" Payload/ && zip -qry in.ipa Payload
             shot icon -screen home -iconipa "$PWD/in.ipa"

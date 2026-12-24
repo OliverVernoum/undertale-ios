@@ -18,7 +18,7 @@ final class AppModel: ObservableObject {
     enum Screen: Equatable {
         case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun)
         // Only reached by the DEBUG launch argument, for screenshots.
-        case page(SettingsView.Page), preview(pause: Bool), saves, awards
+        case page(SettingsView.Page), preview(pause: Bool), saves, awards, wardrobe
     }
 
     @Published var screen = Screen.home
@@ -95,6 +95,9 @@ extension AppModel {
         case "about": screen = .page(.about)
         case "saves": screen = .saves
         case "awards": screen = .awards
+        case "wardrobe":
+            _ = AwardCenter.shared.unlock(ids: ["ut_ruins", "ut_snowdin", "ut_waterfall", "ut_core", "dr_ch1"])
+            screen = .wardrobe
         case "controls-settings": screen = .page(.controls)
         case "controls": screen = .preview(pause: false)
         case "pause": screen = .preview(pause: true)
@@ -149,6 +152,8 @@ struct RootView: View {
                 SettingsView(page: page) { model.screen = model.homeScreen }
             case .saves:
                 SavesView(game: model.game)
+            case .wardrobe:
+                WardrobeView { model.screen = model.homeScreen }
             case .awards:
                 AwardsView(game: model.game)
             case .preview(let pause):

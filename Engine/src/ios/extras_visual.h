@@ -13,4 +13,6 @@ bool VisualExtras_dojoFinished(Runner* runner); // end of a step, before the pen
 bool VisualExtras_dojoRuns(void);
 int32_t VisualExtras_dojoWon(void);
 bool VisualExtras_dojoWaiting(void);           // the battle has not been reached yet: do not show the frame
+// The part of a texture page that belongs to a picture, RGBA, to be freed; null if it cannot be read. For any game.
+uint8_t* VisualExtras_readPixels(Renderer* renderer, const TexturePageItem* tpag);
 #endif
