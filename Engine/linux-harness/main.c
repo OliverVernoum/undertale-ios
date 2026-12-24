@@ -583,6 +583,13 @@ int main(int argc, char** argv) {
                 if (f == frame && n == 3) bs_tap(x / 640, y / 480);
                 if (f == frame && n == 2) bs_swipe((int) x);
             }
+            const char* spawn = getenv("SPAWN"); // frame:object, as its script would; a choice gets four words
+            if (gGame && spawn && atoi(spawn) == frame) {
+                static const char* const words[] = { "Yes", "No", "Maybe", "Never" };
+                for (int i = 0; i < 4; i++) { RValue* word = drValue("choicemsg", i); if (word) *word = RValue_makeOwnedString(strdup(words[i])); }
+                for (uint32_t o = 0; o < gGame->dataWin->objt.count; o++)
+                    if (strcmp(gGame->dataWin->objt.objects[o].name, strchr(spawn, ':') + 1) == 0) Runner_createInstance(gGame, 0, 0, (int32_t) o);
+            }
             if (frame == suspendAt) { bs_release_all_keys(); bs_audio_suspend(); if (getenv("WHILE_SUSPENDED")) assert(system(getenv("WHILE_SUSPENDED")) == 0); sleep(1); bs_audio_resume(); }
             for (const char* p = getenv("EXTRAS"); p; p = next(p)) {
                 int f, border, console;

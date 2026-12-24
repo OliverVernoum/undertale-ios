@@ -331,10 +331,13 @@ static void think(void) {
     if (target != nullptr && g.hearts && (!list || (exists("DEVICE_CHOICE") && 0.04f > fabsf((target->y0 + target->y1) / 2 - g.heart.y)))) {
         if (apart(g.heart, g.last) > 0.004f && g.settling++ < 40) { g.last = g.heart; return; }
         g.settling = 0;
-        if (0.06f > distance(target, g.heart)) { press('Z'); return; }
+        // Up to four words around the heart, so close that being near says nothing: always the direction, then Z
+        bool around = exists("obj_choicer_neo");
+        if (around ? g.presses == 1 : 0.06f > distance(target, g.heart)) { press('Z'); return; }
         if (g.presses > 2) { g.active = false; return; }
         float dx = (target->x0 + target->x1) / 2 - g.heart.x, dy = ((target->y0 + target->y1) / 2 - g.heart.y) * 0.75f;
-        press(list || fabsf(dx) > fabsf(dy) ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP));
+        bool aside = target->x0 - 0.03f > g.heart.x || g.heart.x > target->x1 + 0.03f;
+        press(list || (around ? aside : fabsf(dx) > fabsf(dy)) ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP));
         return;
     }
     if (now == nullptr) { // no menu: go on, talk, or strike; or a page of the menu without a choice, like STAT: close it

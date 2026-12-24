@@ -38,8 +38,8 @@ jobs:
           git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Build of $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ipa
   screens:
-    runs-on: macos-15
-    timeout-minutes: 30
+    runs-on: macos-15-intel # the others are often all taken
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - name: Build for the Simulator and photograph every menu
@@ -47,7 +47,7 @@ jobs:
           set -o pipefail
           mkdir out
           xcodebuild -project Undertale.xcodeproj -scheme Undertale -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO build \
             > out/sim.log 2>&1 || { grep -E 'error:' out/sim.log; tail -30 out/sim.log; exit 1; }
           sim=$(xcrun simctl list devices available | grep -m1 'iPhone 16 (' | grep -oE '[0-9A-F-]{36}')
           xcodebuild test -project Undertale.xcodeproj -scheme UndertaleTests -destination "id=$sim" CODE_SIGNING_ALLOWED=NO > out/test.log 2>&1 \
@@ -67,7 +67,7 @@ jobs:
             shot() { # name, launch arguments
               name=$1; shift
               xcrun simctl launch --terminate-running-process "$device" "$id" "$@"
-              sleep 6
+              sleep 8
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
             perl -e 'alarm 60; exec @ARGV' xcrun simctl launch --console-pty "$device" "$id" -videotest YES | tee out/video.log || true
