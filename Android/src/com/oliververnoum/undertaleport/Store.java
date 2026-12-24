@@ -67,6 +67,12 @@ final class Store {
     File data(boolean deltarune) { return new File(folder(deltarune), "data.win"); }
     boolean has(boolean deltarune) { return data(deltarune).isFile(); }
 
+    String chapters() {
+        StringBuilder list = new StringBuilder();
+        for (int i = 1; i <= 9; i++) if (new File(folder(true), "chapter" + i + "_windows/data.win").isFile()) list.append(list.length() > 0 ? ", " : "").append(i);
+        return list.length() == 0 ? "none" : list.toString();
+    }
+
     File saves(boolean deltarune) {
         File folder = new File(context.getFilesDir(), deltarune ? "Saves DELTARUNE" : "Saves");
         folder.mkdirs();
@@ -112,6 +118,30 @@ final class Store {
             if (!part.renameTo(file)) throw new IOException("Could not write " + path);
             set("crc." + path, parts[1]);
         }
+    }
+
+    /** Game files from a zip with the folder "deltarune" in it; it may be one of several. Returns how many came in. */
+    int addGame(InputStream from, Progress progress) throws IOException {
+        String root = folder(true).getCanonicalPath() + File.separator;
+        int count = 0;
+        try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(from, 1 << 18))) {
+            for (ZipEntry entry; (entry = zip.getNextEntry()) != null;) {
+                File file = new File(games(), entry.getName());
+                if (entry.isDirectory() || !file.getCanonicalPath().startsWith(root)) continue; // nothing outside of that folder
+                File part = new File(file.getPath() + ".part");
+                file.getParentFile().mkdirs();
+                try (OutputStream out = new FileOutputStream(part)) {
+                    copy(zip, out, progress);
+                } catch (IOException e) {
+                    part.delete();
+                    throw e;
+                }
+                if (!part.renameTo(file)) throw new IOException("Could not write " + entry.getName());
+                count++;
+            }
+        }
+        if (count == 0) throw new IOException("There is no DELTARUNE in that file.");
+        return count;
     }
 
     // ===[ Saves as one zip ]===

@@ -33,7 +33,7 @@ public final class MainActivity extends Activity {
     private Page page;
     private TextView loading, toast;
     private EditText input;
-    private boolean typing, padUsed;
+    private boolean typing, padUsed, busy;
     private int stickBefore, hatBefore, redBefore;
 
     @Override protected void onCreate(Bundle state) {
@@ -128,12 +128,14 @@ public final class MainActivity extends Activity {
                 .text("Not enough free space. The games need " + (all / 1_000_000 + 100) + " MB and " + free / 1_000_000 + " MB is free. Make room and open the app again.", Art.WHITE));
             return;
         }
-        TextView[] line = new TextView[1];
-        open(() -> {
-            Page first = new Page(this, "UNDERTALE", "cave", false).box(null).text("Getting the games ready. This happens once.", Art.WHITE);
-            line[0] = first.line("0%", null, null, false, () -> {});
-            return first;
-        });
+        work("Getting the games ready. This happens once.", all, more -> { store.unpack(missing, more); return null; });
+    }
+
+    private interface Work { String run(Store.Progress more) throws IOException; }
+
+    /** Something long with files, off the UI thread. It returns what to say at the end. `all` 0 = unknown. */
+    private void work(String title, long all, Work work) {
+        open(() -> new Page(this, "ONE MOMENT", "cave", false).box(null).text(title, Art.WHITE).note("Keep the app open."));
         TextView progress = new TextView(this);
         progress.setTypeface(art.font);
         progress.setTextColor(Art.YELLOW);
@@ -142,25 +144,41 @@ public final class MainActivity extends Activity {
         at.bottomMargin = (int) (60 * getResources().getDisplayMetrics().density);
         root.addView(progress, at);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        busy = true;
         new Thread(() -> {
-            long[] done = new long[2];
-            String error = null;
+            long[] done = { 0, -1 };
+            String said;
             try {
-                store.unpack(missing, bytes -> {
+                said = work.run(bytes -> {
                     done[0] += bytes;
-                    long percent = done[0] * 100 / Math.max(1, all);
-                    if (percent != done[1]) { done[1] = percent; runOnUiThread(() -> progress.setText(percent + "%")); }
+                    long now = all > 0 ? done[0] * 100 / all : done[0] / 10_000_000 * 10;
+                    if (now != done[1]) { done[1] = now; runOnUiThread(() -> progress.setText(now + (all > 0 ? "%" : " MB"))); }
                 });
-            } catch (IOException e) { error = "The games could not be copied: " + e.getMessage(); }
-            String problem = error;
+            } catch (IOException | RuntimeException e) { said = "The files could not be copied: " + e.getMessage(); }
+            String result = said;
             runOnUiThread(() -> {
+                busy = false;
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 root.removeView(progress);
-                stack.clear();
                 home();
-                if (problem != null) say(problem);
+                if (result != null) say(result);
             });
-        }, "unpack").start();
+        }, "files").start();
+    }
+
+    void pickGame() {
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 3);
+    }
+
+    private void addGames(Intent data) {
+        ArrayList<Uri> files = new ArrayList<>();
+        if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) files.add(data.getClipData().getItemAt(i).getUri());
+        else if (data.getData() != null) files.add(data.getData());
+        work("Adding DELTARUNE.", 0, more -> {
+            for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { store.addGame(in, more); }
+            return "DELTARUNE has these chapters now: " + store.chapters() + ". You can delete the files you picked.";
+        });
     }
 
     // ===[ Pages ]===
@@ -192,6 +210,7 @@ public final class MainActivity extends Activity {
     }
 
     void back() {
+        if (busy) return;
         if (stack.size() > 1) {
             stack.remove(stack.size() - 1);
             show(true);
@@ -415,6 +434,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         Uri uri = data == null ? null : data.getData();
+        if (result == RESULT_OK && request == 3 && data != null) { addGames(data); return; }
         if (result != RESULT_OK || uri == null) return;
         try {
             if (request == 1) {

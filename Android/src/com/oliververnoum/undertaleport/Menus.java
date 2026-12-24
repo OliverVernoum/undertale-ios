@@ -22,6 +22,7 @@ final class Menus {
             any = true;
             page.button(dr ? "DELTARUNE" : "UNDERTALE", null, () -> { main.deltarune = dr; main.open(this::home); });
         }
+        page.button(store.has(true) ? "Add to DELTARUNE" : "Add DELTARUNE", "From its zip files, one or several", main::pickGame);
         if (!any) page.text("This copy of the app has no game in it.", Art.WHITE);
         return page.box(null).text(line, Art.WHITE);
     }
