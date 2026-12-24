@@ -88,13 +88,13 @@ jobs:
             shot stick -screen controls -stick 1
             shot wide -screen controls -landscape YES
             shot wide-stick -screen controls -landscape YES -stick 1
+            shot wardrobe-on -screen home -wardrobe.soul blue -wardrobe.backdrop core
+            shot wardrobe-rainbow -screen settings -wardrobe.soul rainbow -wardrobe.backdrop black
             shot pack-ask -screen home -pack "$PWD/test.utpack"
             shot pack-done -screen home -applypack "$PWD/test.utpack"
             shot pack-settings -screen settings
             shot pack-dojo -screen dojo
             shot pack-awards -screen awards
-            shot wardrobe-on -screen home -wardrobe.soul blue -wardrobe.backdrop core
-            shot wardrobe-rainbow -screen settings -wardrobe.soul rainbow -wardrobe.backdrop black
             shot toast -screen controls -toast YES
             mkdir -p Payload && rm -f in.ipa in.ipa.new && cp -R "$app" Payload/ && zip -qry in.ipa Payload
             shot icon -screen home -iconipa "$PWD/in.ipa"
