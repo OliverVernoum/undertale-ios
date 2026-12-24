@@ -81,6 +81,7 @@ typedef struct {
     bool coloredSprites;
     bool battleBackgrounds;
     bool damagedSprites;
+    bool attackSigns;         // blue attacks (stand still) get stripes across, orange ones (keep moving) stripes along: not by colour alone
     bool madMewMew;           // her door in the Dog Shrine; needs consoleContent and mewmew.pck
 } BSExtras;
 

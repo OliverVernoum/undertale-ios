@@ -8,6 +8,7 @@ enum Extras {
     static let colored = "extras.coloredSprites"
     static let backgrounds = "extras.battleBackgrounds"
     static let damaged = "extras.damagedSprites"
+    static let signs = "extras.attackSigns"
     static let mewSkin = "extras.mewSkin"
     static let fun = "extras.funValue"
     static let mewMew = "extras.madMewMew"
@@ -38,11 +39,12 @@ enum Extras {
                         coloredSprites: defaults.bool(forKey: colored),
                         battleBackgrounds: defaults.bool(forKey: backgrounds),
                         damagedSprites: defaults.bool(forKey: damaged),
+                        attackSigns: defaults.bool(forKey: signs),
                         madMewMew: mewMewOn)
     }
 
     static func reset() {
-        for key in [border, title, console, colored, backgrounds, damaged, fun] {
+        for key in [border, title, console, colored, backgrounds, damaged, signs, fun] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         UserDefaults.standard.set(false, forKey: mewMew)
@@ -60,6 +62,7 @@ struct ExtrasView: View {
     @AppStorage(Extras.colored) private var colored = false
     @AppStorage(Extras.backgrounds) private var backgrounds = false
     @AppStorage(Extras.damaged) private var damaged = false
+    @AppStorage(Extras.signs) private var signs = false
     @AppStorage(Extras.mewMew) private var mewMew = true
     @AppStorage(Extras.mewSkin) private var mewSkin = -1 // not chosen yet
     @AppStorage(Extras.fun) private var fun = 0 // 0 = the save's own
@@ -177,7 +180,8 @@ struct ExtrasView: View {
         PixelBox(header: "More") {
             PixelToggle(title: "Console content", isOn: $console)
             PixelToggle(title: "Battle backgrounds", isOn: $backgrounds)
-            PixelToggle(title: "Damaged sprites", isOn: $damaged)
+            PixelToggle(title: "Damaged sprites", note: "Tears and cracks as an enemy weakens.", isOn: $damaged)
+            PixelToggle(title: "Attack signs", note: "Blue attacks get stripes across: stand still. Orange ones get stripes along: keep moving.", isOn: $signs)
         }
     }
 

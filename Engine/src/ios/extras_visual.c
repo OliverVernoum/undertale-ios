@@ -565,7 +565,7 @@ static int32_t gGridSprite;    // spr_battlebg
 static int16_t* gTpagPalette;  // tpag -> palette it was last drawn with + 1, for the dust after a defeat
 static int16_t gLastDust;      // palette of the last sprite seen turning to dust, for its loose pixels
 
-static struct { const char* object; int32_t stage, slot, drawn; uint32_t seed; bool on, dust, title; } gNow; // the instance being drawn
+static struct { const char* object; int32_t stage, slot, drawn; uint32_t seed; bool on, dust, title, attack; } gNow; // the instance being drawn
 
 static const Palette* findPalette(const char* object, int32_t tpag) {
     const char* sprite = gTpagSprite[tpag] >= 0 ? gRun->dataWin->sprt.sprites[gTpagSprite[tpag]].name : "";
@@ -660,22 +660,45 @@ static void clearSurround(int32_t tpagIndex) {
 // The colour mod paints Asgore's face the gold of his hair, although it lies in shadow in the original. Darkens it: his face below the
 // fringe nearly black, his beard a deep gold. Every picture with this head has it at a known place.
 static void shadeAsgore(int32_t tpagIndex) {
-    static const struct { const char* sprite; int32_t x, y; } heads[] = { { "spr_asgoreb_head1", 0, 0 }, { "spr_asgore_brandish", 69, 3 }, { "spr_asgore_bface", 0, 9 } };
+    // From the front the fringe is an arc and all is measured from the head's corner. While he swings the spear his head turns: there
+    // `x` is the middle of the face, `y` where the shadow begins and `beard` where the beard does.
+    static const struct { const char* sprite; int32_t frame, x, y, beard; } heads[] = {
+        { "spr_asgoreb_head1", -1, 0, 0, 0 }, { "spr_asgore_brandish", -1, 69, 3, 0 }, { "spr_asgore_bface", 2, 0, 9, 0 },
+        { "spr_asgore_swipe_nospear", 0, 88, 45, 54 }, { "spr_asgore_swipe_nospear", 1, 87, 44, 53 }, { "spr_asgore_swipe_nospear", 2, 88, 45, 54 },
+        { "spr_asgore_swipe_nospear", 3, 88, 45, 54 }, { "spr_asgore_swipe_nospear", 4, 90, 47, 56 }, { "spr_asgore_swipe_nospear", 5, 73, 26, 0 },
+        { "spr_asgore_swipe_nospear", 6, 99, 46, 55 },
+    };
     if (gTpagCleared[tpagIndex]) return;
     const TexturePageItem* tpag = &gRun->dataWin->tpag.items[tpagIndex];
-    const char* name = gRun->dataWin->sprt.sprites[gTpagSprite[tpagIndex]].name;
-    int32_t found = -1;
-    repeat(3, i) if (strcmp(name, heads[i].sprite) == 0) found = (int32_t) i;
-    if (0 > found || (found == 2 && 5 > tpag->targetY)) return; // his other faces look up, into the light
+    const Sprite* sprite = &gRun->dataWin->sprt.sprites[gTpagSprite[tpagIndex]];
+    if (!startsWith(sprite->name, "spr_asgore")) return;
     gTpagCleared[tpagIndex] = true;
+    int32_t found = -1;
+    repeat((int32_t) (sizeof(heads) / sizeof(*heads)), i) {
+        int32_t frame = heads[i].frame;
+        if (strcmp(sprite->name, heads[i].sprite) != 0) continue;
+        if (0 > frame || ((uint32_t) frame < sprite->textureCount && sprite->tpagIndices[frame] == tpagIndex)) found = (int32_t) i;
+    }
+    if (0 > found) return;
     uint8_t* pixels = readPixels(tpag);
     if (pixels == nullptr) return;
+    bool turned = heads[found].beard != 0;
     repeat((int32_t) (tpag->sourceWidth * tpag->sourceHeight), i) {
         uint8_t* p = pixels + i * 4;
-        int32_t x = (int32_t) i % tpag->sourceWidth + tpag->targetX - heads[found].x, y = (int32_t) i / tpag->sourceWidth + tpag->targetY - heads[found].y;
-        float side = fabsf((float) x - 23), fringe = side > 8 ? 26.9f + (side - 8) * 0.6f : 28.5f - side * side / 40;
-        if (side > 23 || y > 44 || fringe >= (float) y || p[3] < 128 || p[0] != 228 || p[1] != 186 || p[2] != 0) continue;
-        memcpy(p, y < 36 ? (uint8_t[]) { 38, 30, 20 } : (uint8_t[]) { 140, 112, 0 }, 3);
+        int32_t x = (int32_t) i % tpag->sourceWidth + tpag->targetX, y = (int32_t) i / tpag->sourceWidth + tpag->targetY;
+        bool in, beard;
+        if (turned) {
+            float side = fabsf((float) (x - heads[found].x));
+            in = 14 > side && (float) y >= (float) heads[found].y + fmaxf(0, side - 8) * 0.5f && heads[found].y + 18 > y;
+            beard = y >= heads[found].beard;
+        } else {
+            x -= heads[found].x; y -= heads[found].y;
+            float side = fabsf((float) x - 23), fringe = side > 8 ? 26.9f + (side - 8) * 0.6f : 28.5f - side * side / 40;
+            in = 23 >= side && 44 >= y && (float) y > fringe;
+            beard = y >= 36;
+        }
+        if (!in || p[3] < 128 || p[0] != 228 || p[1] != 186 || p[2] != 0) continue;
+        memcpy(p, beard ? (uint8_t[]) { 140, 112, 0 } : (uint8_t[]) { 38, 30, 20 }, 3);
     }
     GLint previous;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
@@ -742,6 +765,7 @@ static const Mark MARKS[] = {
     { "spr_wizard_dress", RIP, 2, 66, 58, 50, 84, 1 }, { "spr_wizard_dress", RIP, 2, 30, 62, 38, 84, 2 }, { "spr_wizard_hat", RIP, 2, 58, 48, 46, 64, 2 },
     { "spr_asgoreb_armor", CRACK, 1, 86, 18, 76, 34, 1 }, { "spr_asgoreb_armor", CRACK, 1, 18, 18, 28, 34, 2 }, { "spr_asgoreb_armor", RIP, 2, 62, 58, 38, 84, 2 },
     { "spr_asgoreb_dress", RIP, 2, 64, 28, 54, 62, 2 }, { "spr_asgoreb_cape", RIP, 2, 84, 66, 78, 95, 1 }, { "spr_asgoreb_cape", RIP, 2, 16, 60, 24, 92, 2 },
+    { "spr_asgore_swipe_nospear", CRACK, 1, 68, 19, 60, 24, 1 }, { "spr_asgore_swipe_nospear", RIP, 2, 48, 43, 46, 49, 2 },
     { "spr_moldessa_stem", RIP, 2, 62, 30, 48, 46, 1 }, { "spr_moldessa_stem", RIP, 2, 42, 50, 52, 64, 2 },
     { "spr_parsnik_head", CRACK, 1, 80, 38, 72, 54, 1 }, { "spr_parsnik_head", CRACK, 1, 20, 42, 28, 58, 2 },
     { "spr_migospel_body", RIP, 2, 72, 72, 50, 84, 1 }, { "spr_migospel_body", RIP, 2, 28, 78, 42, 90, 2 },
@@ -901,6 +925,49 @@ static bool drawStyled(Part p) {
     return true;
 }
 
+// ===[ Signs on blue and orange attacks ]===
+
+#define ATTACK_BLUE 16754964
+#define ATTACK_ORANGE 4235519
+enum { SIGN_NONE, SIGN_STILL, SIGN_MOVE };
+
+static int32_t signOf(uint32_t color) {
+    if (!gExtras.attackSigns || !gNow.attack) return SIGN_NONE;
+    color &= 0xFFFFFF;
+    return color == ATTACK_BLUE ? SIGN_STILL : color == ATTACK_ORANGE ? SIGN_MOVE : SIGN_NONE;
+}
+
+static void hookDrawRectangle(Renderer* renderer, float x1, float y1, float x2, float y2, uint32_t color, float alpha, bool outline) {
+    gReal->drawRectangle(renderer, x1, y1, x2, y2, color, alpha, outline);
+    int32_t sign = outline ? SIGN_NONE : signOf(color);
+    if (sign == SIGN_NONE) return;
+    if (x1 > x2) { float x = x1; x1 = x2; x2 = x; }
+    if (y1 > y2) { float y = y1; y1 = y2; y2 = y; }
+    if (sign == SIGN_STILL) {
+        for (float y = y1 + 3; y + 1 < y2; y += 8) gReal->drawRectangle(renderer, x1, y, x2, y + 1, 0xFFFFFF, alpha, false);
+    } else {
+        for (float x = x1 + (x2 - x1 < 8 ? (x2 - x1) / 2 - 0.5f : 3); x + 1 <= x2; x += 8) gReal->drawRectangle(renderer, x, y1, x + 1, y2, 0xFFFFFF, alpha, false);
+    }
+}
+
+// The same with a sprite: rows or columns of it once more, in white
+static void signSprite(const Part* p, int32_t sign) {
+    float scale = fabsf(sign == SIGN_STILL ? p->ys : p->xs), size = sign == SIGN_STILL ? p->h : p->w;
+    if (0.01f > scale) return;
+    float wide = fmaxf(1, 2 / scale), every = fmaxf(3, 8 / scale);
+    for (float at = every / 2; at + wide <= size; at += every) {
+        float left = sign == SIGN_STILL ? 0 : at, top = sign == SIGN_STILL ? at : 0;
+        gReal->drawSpritePart(gRun->renderer, p->tpag, p->left + left, p->top + top, sign == SIGN_STILL ? p->w : wide, sign == SIGN_STILL ? wide : p->h,
+            p->x + left * p->xs, p->y + top * p->ys, p->xs, p->ys, p->angle, p->px, p->py, 0xFFFFFF, p->alpha);
+    }
+}
+
+static int32_t signOfSprite(int32_t tpagIndex, uint32_t color) {
+    if (!gExtras.attackSigns || !gNow.attack || 0 > tpagIndex || (uint32_t) tpagIndex >= gTpagCount || 0 > gTpagSprite[tpagIndex]) return SIGN_NONE;
+    const char* name = gRun->dataWin->sprt.sprites[gTpagSprite[tpagIndex]].name;
+    return strcmp(name, "spr_bluesword") == 0 || strcmp(name, "spr_bluespear") == 0 ? SIGN_STILL : signOf(color);
+}
+
 static void hookDrawSprite(Renderer* renderer, int32_t tpagIndex, float x, float y, float originX, float originY, float xscale, float yscale, float angleDeg, uint32_t color, float alpha) {
     if (gBackdrop && tpagIndex >= 0 && (uint32_t) tpagIndex < gTpagCount && gTpagSprite[tpagIndex] == gGridSprite) return; // the green grid
     if (gNow.title) { // black becomes see-through: the logo is added onto the scene behind it
@@ -909,18 +976,25 @@ static void hookDrawSprite(Renderer* renderer, int32_t tpagIndex, float x, float
         renderer->vtable->gpuSetBlendMode(renderer, bm_normal);
         return;
     }
+    bool styled = false;
     if (gNow.on && tpagIndex >= 0 && (uint32_t) tpagIndex < gTpagCount) {
         const TexturePageItem* t = &renderer->dataWin->tpag.items[tpagIndex];
         if (t->targetWidth == t->sourceWidth && t->targetHeight == t->sourceHeight && drawStyled((Part) {
             tpagIndex, 0, 0, t->sourceWidth, t->sourceHeight, x + ((float) t->targetX - originX) * xscale, y + ((float) t->targetY - originY) * yscale,
-            xscale, yscale, angleDeg, x, y, color, alpha })) return;
+            xscale, yscale, angleDeg, x, y, color, alpha })) styled = true;
     }
-    gReal->drawSprite(renderer, tpagIndex, x, y, originX, originY, xscale, yscale, angleDeg, color, alpha);
+    if (!styled) gReal->drawSprite(renderer, tpagIndex, x, y, originX, originY, xscale, yscale, angleDeg, color, alpha);
+    int32_t sign = signOfSprite(tpagIndex, color);
+    if (sign == SIGN_NONE) return;
+    const TexturePageItem* t = &renderer->dataWin->tpag.items[tpagIndex];
+    signSprite(&(Part) { tpagIndex, 0, 0, t->sourceWidth, t->sourceHeight, x + ((float) t->targetX - originX) * xscale, y + ((float) t->targetY - originY) * yscale,
+        xscale, yscale, angleDeg, x, y, color, alpha }, sign);
 }
 
 static void hookDrawSpritePart(Renderer* renderer, int32_t tpagIndex, float srcOffX, float srcOffY, float srcW, float srcH, float x, float y, float xscale, float yscale, float angleDeg, float pivotX, float pivotY, uint32_t color, float alpha) {
-    if (gNow.on && drawStyled((Part) { tpagIndex, srcOffX, srcOffY, srcW, srcH, x, y, xscale, yscale, angleDeg, pivotX, pivotY, color, alpha })) return;
-    gReal->drawSpritePart(renderer, tpagIndex, srcOffX, srcOffY, srcW, srcH, x, y, xscale, yscale, angleDeg, pivotX, pivotY, color, alpha);
+    if (!gNow.on || !drawStyled((Part) { tpagIndex, srcOffX, srcOffY, srcW, srcH, x, y, xscale, yscale, angleDeg, pivotX, pivotY, color, alpha })) gReal->drawSpritePart(renderer, tpagIndex, srcOffX, srcOffY, srcW, srcH, x, y, xscale, yscale, angleDeg, pivotX, pivotY, color, alpha);
+    int32_t sign = signOfSprite(tpagIndex, color);
+    if (sign != SIGN_NONE) signSprite(&(Part) { tpagIndex, srcOffX, srcOffY, srcW, srcH, x, y, xscale, yscale, angleDeg, pivotX, pivotY, color, alpha }, sign);
 }
 
 static void updateWear(void) {
@@ -944,22 +1018,27 @@ static void updateWear(void) {
 }
 
 void VisualExtras_beginInstance(Runner* runner, Instance* inst) {
-    if (gRun != runner || (!gExtras.coloredSprites && !gExtras.damagedSprites && !gBackdrop && gTitleArea == AREA_NONE) || 0 > inst->objectIndex) return;
+    if (gRun != runner || (!gExtras.coloredSprites && !gExtras.damagedSprites && !gExtras.attackSigns && !gBackdrop && gTitleArea == AREA_NONE) || 0 > inst->objectIndex) return;
     memset(&gNow, 0, sizeof(gNow));
     gNow.object = runner->dataWin->objt.objects[inst->objectIndex].name;
     if (inRoom("room_introimage")) {
         gNow.title = gTitleArea != AREA_NONE && strcmp(gNow.object, "obj_titleimage") == 0;
         return;
     }
+    gNow.attack = strstr(gNow.object, "laser") != nullptr; // also outside of battles
     if (!inRoom("room_battle")) return;
+    // Bullets; and lasers, bones and Asgore's spear, which are objects of their own. Not the souls, menus and talk in the same colours.
+    gNow.attack = gNow.attack || startsWith(gNow.object, "blt_") || strstr(gNow.object, "bone") != nullptr
+        || strstr(gNow.object, "spearswipe") != nullptr || strstr(gNow.object, "bullet") != nullptr;
     repeat(3, i) repeat(5, n) if (gWear[i].stage > 0 && gWear[i].ids[n] == inst->instanceId) { gNow.stage = gWear[i].stage; gNow.slot = i; }
-    if (strcmp(gNow.object, "obj_npc_marker") == 0) gNow.stage = gWear[0].stage; // Undyne's limbs, in a fight she has alone
+    // Undyne's limbs and Asgore while he swings, in fights that they have alone
+    if (strcmp(gNow.object, "obj_npc_marker") == 0 || strcmp(gNow.object, "obj_asgore_spearswipe") == 0) gNow.stage = gWear[0].stage;
     gNow.dust = startsWith(gNow.object, "obj_vaporized") || startsWith(gNow.object, "obj_whtpxlgrav") || strcmp(gNow.object, "obj_spared") == 0;
     gNow.on = gNow.stage > 0 || gExtras.coloredSprites || gBackdrop;
 }
 
 void VisualExtras_endInstance(MAYBE_UNUSED Runner* runner) {
-    gNow.on = gNow.title = false;
+    gNow.on = gNow.title = gNow.attack = false;
 }
 
 // ===[ Battle Dojo ]===
@@ -1202,6 +1281,7 @@ void VisualExtras_start(Runner* runner, const char* savesPath) {
     gVtable = *gReal;
     gVtable.drawSprite = hookDrawSprite;
     gVtable.drawSpritePart = hookDrawSpritePart;
+    gVtable.drawRectangle = hookDrawRectangle;
     runner->renderer->vtable = &gVtable;
 
     uint32_t count = gTpagCount = runner->dataWin->tpag.count;
