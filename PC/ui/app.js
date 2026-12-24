@@ -324,7 +324,7 @@ const pages = {
         ...saves().map(save => box(h('div', { className: 'save' }, h('b', {}, save.name), h('b', {}, 'LV ' + save.level), h('b', {}, clock(save.seconds)), save.place && h('div', {}, save.place), h('small', {}, [save.title, save.route].filter(Boolean).join(', '))))),
         !saves().length && box('No saves yet. They appear here once you save in the game.'),
         box(item('Back up saves', () => tell('backup', { game }), { icon: 'icon_saves' }), item('Open the backups', () => tell('show', { what: 'backups' })), item('Open the saves', () => tell('show', { what: game }))),
-        note('A backup is a zip with a copy of every save. The phone app can import it. This launcher never changes your saves.')],
+        note('A backup is a zip with a copy of every save. The Android app takes it as it is; for the iPhone, unpack it first. This launcher never changes your saves.')],
 
     settings: () => {
         const slider = (name, key, otherwise) => h('label', { className: 'item' }, h('span', {}, name), h('input', { type: 'range', min: 0, max: 100, value: setting(key, otherwise), oninput: event => { set(key, +event.target.value); tune(); } }));
