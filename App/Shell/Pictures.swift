@@ -28,9 +28,11 @@ final class Pictures: ObservableObject {
 
     func makeIfNeeded() {
         guard !isWorking, !bs_is_running(), !GameLibrary.shared.isImporting else { return }
-        let wanted: [(String, String)] = AwardCenter.shared.all.compactMap { award in award.icon.map { (award.id, $0) } } + Cosmetic.of(.icon).filter { !$0.value.isEmpty }.map { ("icon_" + $0.id, $0.value) }
-            + Walker.all.flatMap { walker in (0..<walker.frames).map { ("walk_\(walker.id)_\($0)", "\(walker.sprite) \($0)") } }
-            + Host.faces.map { ($0.name, $0.sprite) }
+        var wanted: [(String, String)] = []
+        for award in AwardCenter.shared.all { if let icon = award.icon { wanted.append((award.id, icon)) } }
+        for item in Cosmetic.of(.icon) where !item.value.isEmpty { wanted.append(("icon_" + item.id, item.value)) }
+        for walker in Walker.all { for frame in 0..<walker.frames { wanted.append(("walk_\(walker.id)_\(frame)", "\(walker.sprite) \(frame)")) } }
+        for face in Host.faces { wanted.append((face.name, face.sprite)) }
         var made = UserDefaults.standard.dictionary(forKey: Self.madeKey) as? [String: String] ?? [:]
         var work: [(chapter: String, file: String, list: String)] = []
         for (chapter, items) in Dictionary(grouping: wanted, by: { String($0.1.prefix { $0 != " " }) }) {
