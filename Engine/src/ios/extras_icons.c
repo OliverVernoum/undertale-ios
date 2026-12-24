@@ -49,12 +49,20 @@ static bool saveIcon(DataWin* dw, Page* page, const char* name, uint32_t frame, 
     if (h * 5 <= w * 8) side = h; // a face with its chin
     if (h > side) h = side;
     int32_t size = w > h ? w : h, x0 = (size - w) / 2, y0 = (size - h) / 2;
-    if (strncmp(id, "walk_", 5) == 0 || strncmp(id, "talk_", 5) == 0) { // who walks or talks in the menus is whole, and in its place in the sprite so that no step jumps
-        int32_t fullW = item->boundingWidth, fullH = item->boundingHeight;
+    if (strncmp(id, "walk_", 5) == 0 || strncmp(id, "talk_", 5) == 0) { // who walks or talks in the menus is whole, and in its place among all the frames so that no step jumps
+        int32_t x1 = item->targetX, y1 = item->targetY, x2 = x1 + item->sourceWidth, y2 = y1 + item->sourceHeight;
+        for (uint32_t i = 0; i < s->textureCount; i++) if (s->tpagIndices[i] >= 0 && (uint32_t) s->tpagIndices[i] < dw->tpag.count) {
+            const TexturePageItem* other = &dw->tpag.items[s->tpagIndices[i]];
+            if (other->targetX < x1) x1 = other->targetX;
+            if (other->targetY < y1) y1 = other->targetY;
+            if (other->targetX + other->sourceWidth > x2) x2 = other->targetX + other->sourceWidth;
+            if (other->targetY + other->sourceHeight > y2) y2 = other->targetY + other->sourceHeight;
+        }
+        int32_t fullW = x2 - x1, fullH = y2 - y1;
         h = bottom - top + 1;
         size = fullW > fullH ? fullW : fullH;
-        x0 = (size - fullW) / 2 + item->targetX + left;
-        y0 = size - fullH + item->targetY + top;
+        x0 = (size - fullW) / 2 + item->targetX - x1 + left;
+        y0 = size - fullH + item->targetY - y1 + top;
         if (0 > x0 || 0 > y0 || x0 + w > size || y0 + h > size) return false;
     }
     uint8_t* out = safeCalloc((size_t) size * size, 4);
