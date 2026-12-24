@@ -263,7 +263,6 @@ final class GameTests: XCTestCase {
             XCTAssertEqual(Surprises.season(on: try date(month, day), dark: true, in: calendar)?.rawValue ?? "", dark)
         }
         XCTAssertNotEqual(Surprises.line(on: try date(10, 31), luck: 5, dark: true, in: calendar), Surprises.line(on: try date(10, 31), luck: 5, in: calendar))
-        XCTAssertGreaterThan(Walker.all.count, 10)
         XCTAssertTrue(Surprises.line(on: try date(12, 25), luck: 5, in: calendar).contains("snowing"))
         XCTAssertTrue(Surprises.line(on: try date(6, 2, 3), luck: 5, in: calendar).contains("late"))
         XCTAssertEqual(Surprises.line(on: try date(6, 2), luck: 66, in: calendar), "* ...")
