@@ -80,7 +80,7 @@ jobs:
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
             perl -e 'alarm 60; exec @ARGV' xcrun simctl launch --console-pty "$device" "$id" -videotest YES | tee out/video.log || true
-            for screen in home extras settings controls controls-settings dojo mods about saves awards wardrobe pause chooser deltarune-home deltarune-dojo deltarune-saves; do shot $screen -screen $screen; done
+            for screen in home extras settings controls controls-settings dojo mods about saves awards wardrobe phone door pause chooser deltarune-home deltarune-dojo deltarune-saves; do shot $screen -screen $screen; done
             shot normal -screen controls -normalRules YES
             shot off -screen controls -look 8
             for area in 8 13 24; do shot area$area -screen deltarune-controls -controls.lastLookArea $area; done
@@ -88,6 +88,7 @@ jobs:
             shot stick -screen controls -stick 1
             shot wide -screen controls -landscape YES
             shot wide-stick -screen controls -landscape YES -stick 1
+            shot dog -screen home -dog YES
             shot wardrobe-on -screen home -wardrobe.soul blue -wardrobe.backdrop core
             shot wardrobe-rainbow -screen settings -wardrobe.soul rainbow -wardrobe.backdrop black
             shot pack-ask -screen home -pack "$PWD/test.utpack"

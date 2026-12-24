@@ -263,6 +263,29 @@ final class GameTests: XCTestCase {
         XCTAssertTrue(Surprises.lines.contains(Surprises.line(on: try date(6, 2), luck: 100, in: calendar)))
     }
 
+    // MARK: Challenge of the day, and the phone
+
+    func testChallenges() throws {
+        // The same numbers as in Android/tests/ChallengeTest.java
+        let one = try XCTUnwrap(Challenge.of(day: 20811, game: .undertale, bosses: 27)), two = try XCTUnwrap(Challenge.of(day: 20811, game: .deltarune, bosses: 30))
+        XCTAssertEqual([one.boss, one.level, two.boss], [10, 19, 1])
+        XCTAssertEqual([one.text, two.text], ["Three hits end it", "Half again as fast"])
+        XCTAssertNil(Challenge.of(day: 1, game: .undertale, bosses: 0))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Pacific/Auckland"))
+        XCTAssertEqual(Challenge.day(of: try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 0, minute: 5))), in: calendar), 20811)
+
+        let name = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        for day in [10, 10, 11, 13] { ChallengeLog.win(day, game: .undertale, in: defaults) }
+        XCTAssertEqual(ChallengeLog.load(.undertale, in: defaults), ChallengeLog(last: 13, streak: 1, total: 3))
+        XCTAssertEqual(ChallengeLog.load(.deltarune, in: defaults).total, 0)
+
+        let numbers = ["0001": "a", "0002": "b", "0003": "c"]
+        XCTAssertEqual(["0001", "0001", "9999", "0002"].map { Phone.call($0, in: defaults, numbers: numbers).three }, [false, false, false, false])
+        XCTAssertTrue(Phone.call("0003", in: defaults, numbers: numbers).three)
+    }
+
     // MARK: Achievements
 
     func testAwards() throws {

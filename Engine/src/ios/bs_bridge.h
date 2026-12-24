@@ -226,6 +226,14 @@ bool bs_check_award(const char* condition); // is it written correctly?
 // The red soul in the battle dojos: 0xRRGGBB, 0 = red as ever, -1 = through all colours. Any time.
 void bs_set_soul_colour(int32_t colour);
 
+// Harder dojo battles, for the next start of one. Bits. The other rules of a challenge are the app's.
+enum { BS_RULE_NO_ITEMS = 1 };
+void bs_set_dojo_rules(uint32_t rules);
+
+// The next picture that is shown is written there too, as a PNG of its size. bs_photo_done: since then, 0 = not yet, 1 = written, -1 = failed.
+void bs_take_photo(const char* pngPath);
+int32_t bs_photo_done(void);
+
 // Between battles of a dojo and before the first: nothing is shown and the clock of a record stands still.
 bool bs_dojo_waiting(void);
 

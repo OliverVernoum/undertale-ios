@@ -88,9 +88,6 @@ struct SettingsView: View {
     private var main: some View {
         PixelScreen(title: "SETTINGS", backTitle: "Done", back: done, scene: .snow) {
             PixelBox {
-                if game.hasUndertaleFeatures {
-                    PixelButton(title: "Mods and extras", icon: "icon_extras") { page = .extras }
-                }
                 PixelButton(title: "Controls") { page = .controls }
                 PixelToggle(title: "Joystick", note: "Instead of the D-pad.", isOn: Binding(
                     get: { controls.style != .dpad },

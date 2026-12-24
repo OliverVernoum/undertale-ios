@@ -127,6 +127,20 @@ enum Art {
         return image
     }
 
+    /// The heart with a crack through it.
+    static func brokenHeart() -> UIImage? {
+        if let known = drawn["broken"] { return known }
+        let made = image(heart).flatMap { edit($0) { pixels, width, height in
+            let unit = max(1, width / 8)
+            for y in 0..<height {
+                let left = width / 2 + (y / unit % 2 == 0 ? 0 : -unit)
+                for x in left..<left + unit where x < width { for c in 0..<4 { pixels[(y * width + x) * 4 + c] = 0 } }
+            }
+        } }
+        drawn["broken"] = made
+        return made
+    }
+
     /// The pause button with two arrows instead of its bars.
     static func fast(area: Int) -> UIImage? {
         let key = "fast_area\(area)"
@@ -218,7 +232,7 @@ struct Heart: View {
     }
 
     @ViewBuilder private func picture(_ colour: Color?) -> some View {
-        if let heart = Art.image(Art.heart) {
+        if let heart = BrokenHeart.isNow ? Art.brokenHeart() : Art.image(Art.heart) {
             Image(uiImage: heart).renderingMode(colour == nil ? .original : .template).interpolation(.none).resizable().scaledToFit().foregroundStyle(colour ?? .white)
         } else {
             HeartShape().fill(colour ?? Color(Theme.red))

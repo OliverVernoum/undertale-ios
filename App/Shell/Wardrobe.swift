@@ -43,6 +43,8 @@ struct Cosmetic: Equatable {
         .init(.soul, "purple", "Purple", "C65CFF", "ut_waterfall"),
         .init(.soul, "pink", "Pink", "FF7AC8", "dr_ch2"),
         .init(.soul, "white", "White", "FFFFFF", "dr_ch1"),
+        .init(.soul, "mint", "Mint", "7CFFC4", "ut_daily"),
+        .init(.soul, "rose", "Rose", "FF5C8A", "dr_daily"),
         .init(.soul, "rainbow", "Rainbow", "rainbow", "ut_tapper"),
 
         .init(.backdrop, "auto", "A new one on every page", ""),
@@ -69,6 +71,7 @@ struct Cosmetic: Equatable {
         .init(.song, "show", "Showtime", "mus_mettaton_ex.ogg", "ut_nohit_mettaton"),
         .init(.song, "king", "The king", "mus_vsasgore.ogg", "ut_asgore"),
         .init(.song, "box", "Music box", "mus_musicbox.ogg", "ut_pacifist"),
+        .init(.song, "spear", "The heroine", "mus_x_undyne.ogg", "ut_week"),
         .init(.song, "badtime", "Bad time", "mus_zz_megalovania.ogg", "ut_dojo_sans"),
 
         .init(.darkSong, "none", "Quiet", ""),
@@ -80,6 +83,7 @@ struct Cosmetic: Equatable {
         .init(.darkSong, "church", "Church", "quiet_church.ogg", "dr_church"),
         .init(.darkSong, "cafe", "Flower cafe", "flower_cafe.ogg", "dr_garden"),
         .init(.darkSong, "castle", "Flower Castle", "flower_castle.ogg", "dr_fcastle"),
+        .init(.darkSong, "legend", "The legend", "legend.ogg", "dr_week"),
         .init(.darkSong, "joker", "The prisoner", "joker.ogg", "dr_jevil"),
 
         .init(.sounds, "classic", "Classic", ""),
@@ -113,6 +117,8 @@ enum Surprises {
         "* A small red heart reports for duty.",
         "* Somewhere, a kettle is nearly ready.",
         "* It is a good day to press a button.",
+        "* (Somebody scratched 0364 into the frame.)",
+        "* (This box feels as if it had buttons.)",
     ]
 
     /// What the box on the start screen says. `luck` is 1...100, as the games' own hidden number.

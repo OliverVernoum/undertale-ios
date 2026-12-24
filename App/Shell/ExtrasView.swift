@@ -70,6 +70,7 @@ struct ExtrasView: View {
     @AppStorage(Extras.mewSkin) private var mewSkin = -1 // not chosen yet
     @AppStorage(Extras.fun) private var fun = 0 // 0 = the save's own
     @State private var unlocked: UInt32 = 1
+    @State private var door = false
 
     // Explicit: the memberwise initializer would be private because of the properties above.
     init(back: @escaping () -> Void) { self.back = back }
@@ -121,6 +122,10 @@ struct ExtrasView: View {
 
     // Split into small pieces: one large view builder is slow for the Swift type checker.
     var body: some View {
+        if door { DoorView { door = false } } else { extras }
+    }
+
+    private var extras: some View {
         PixelScreen(title: "EXTRAS", back: back, scene: .marsh) {
             modsBox
             moreBox
@@ -214,6 +219,7 @@ struct ExtrasView: View {
             if fun != 0 {
                 PixelSlider(title: "Fun value", value: funAmount, range: 1...100, step: 1, text: "\(fun)")
                 Text(Self.funEvent(fun)).font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
+                if fun == 66 { PixelButton(title: "* (A grey door.)", boxed: false) { door = true } }
             }
         }
     }

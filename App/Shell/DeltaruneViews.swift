@@ -22,29 +22,18 @@ struct DeltaruneHomeView: View {
     @State private var pickingFolder = false
     @State private var pickingMusic = false
     @State private var showSaves = false
-    @State private var showAwards = false
 
     var body: some View {
         // Always passed: the screen keeps the first closure it sees for the controller.
         PixelScreen(title: "DELTARUNE", backTitle: "Games", back: back, scene: .forge) {
             PixelBox {
                 if library.has(.deltarune) {
-                    PixelButton(title: "Play", icon: "icon_play") { model.screen = .playing }
-                        .disabled(library.isImporting)
+                    HomeButtons(model: model) { showSaves = true }.disabled(library.isImporting)
                 } else {
                     Text("This needs your own copy of DELTARUNE. Copy the whole Windows game folder to Files, then import it here.")
                         .font(Theme.font(.body))
+                    PixelButton(title: "Settings", icon: "icon_settings") { model.showSettings = true }.disabled(library.isImporting)
                 }
-                if library.has(.deltarune) {
-                    PixelButton(title: "Battle Dojo", icon: "icon_dojo") { model.screen = .dojo }
-                        .disabled(library.isImporting)
-                }
-                PixelButton(title: "Settings", icon: "icon_settings") { model.showSettings = true }
-                    .disabled(library.isImporting)
-                PixelButton(title: "Saves", icon: "icon_saves") { showSaves = true }
-                    .disabled(library.isImporting)
-                PixelButton(title: "Achievements") { showAwards = true }
-                    .disabled(library.isImporting)
                 if let progress = library.progress {
                     Text("Copying… \(Int(progress * 100))%").font(Theme.font(.body))
                     ProgressView(value: progress).tint(Color(Theme.orange))
@@ -64,6 +53,7 @@ struct DeltaruneHomeView: View {
                     }
                 }
             }
+            HomeCorner(model: model)
         }
         .pixelDialog(isPresented: Binding(
             get: { library.message != nil && !model.showSettings },
@@ -76,7 +66,6 @@ struct DeltaruneHomeView: View {
             }
         }
         .sheet(isPresented: $showSaves) { SavesView(game: .deltarune) }
-        .background(Color.clear.sheet(isPresented: $showAwards) { AwardsView(game: .deltarune) })
     }
 
     private func back() {

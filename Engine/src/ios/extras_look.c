@@ -502,6 +502,16 @@ static bool makeFont(DataWin* dw) { // fnt_main, whose pixels are 2x2 in the gam
     return good;
 }
 
+// The dog on the start screen: asleep in two pictures, then awake
+static void makeDog(DataWin* dw) {
+    static const struct { const char* name, * sprite; uint32_t frame; } dogs[] = { { "dog1", "spr_sleepdog", 0 }, { "dog2", "spr_sleepdog", 1 }, { "dog3", "spr_wakedog", 0 } };
+    repeat(3, i) {
+        Picture dog = sprite(dw, dogs[i].sprite, dogs[i].frame, 29, 15);
+        savePicture(dogs[i].name, 0, &dog, false);
+        free(dog.px);
+    }
+}
+
 // ===[ Rooms ]===
 
 // The length after which it repeats with the least visible seam, along x or y
@@ -591,6 +601,7 @@ bool Look_start(Runner* runner, const char* dataWinPath, const char* outFolder) 
     g.folder = safeStrdup(outFolder);
     g.dataWinPath = safeStrdup(dataWinPath);
     makeButtons(runner->dataWin);
+    makeDog(runner->dataWin);
     if (!makeFont(runner->dataWin)) { logWarn("Look: no usable font\n"); g.failed = true; }
     free(g.page);
     g.page = nullptr;

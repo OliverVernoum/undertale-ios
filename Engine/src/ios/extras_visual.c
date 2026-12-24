@@ -1267,6 +1267,8 @@ bool bs_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t ho
     return false;
 }
 
+uint32_t Bridge_dojoRules(void); // bs_bridge.c
+
 static void dojoBegin(Runner* runner) {
     // wstrength / adef are what the game's own equip scripts set for these items
     static const struct { int16_t weapon, strength, armor, defense, items[8]; } kits[BS_TITLE_COUNT] = {
@@ -1302,7 +1304,7 @@ static void dojoBegin(Runner* runner) {
     setGlobal("armor", -1, RValue_makeReal(kits[entry->area].armor));
     setGlobal("adef", -1, RValue_makeReal(kits[entry->area].defense));
     setGlobal("wstrength", -1, RValue_makeReal(kits[entry->area].strength + (kits[entry->area].armor == 48 ? 5 : 0))); // the hat adds 5 AT
-    repeat(8, i) setGlobal("item", i, RValue_makeReal(carry ? gDojo.items[i] : kits[entry->area].items[i]));
+    repeat(8, i) setGlobal("item", i, RValue_makeReal(Bridge_dojoRules() & BS_RULE_NO_ITEMS ? 0 : carry ? gDojo.items[i] : kits[entry->area].items[i]));
     setGlobal("currentroom", -1, RValue_makeReal(currentRoom));
     setGlobal("battlegroup", -1, RValue_makeReal(entry->group));
     runner->pendingRoom = battleRoom;

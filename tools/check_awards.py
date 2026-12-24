@@ -15,7 +15,7 @@ if len(sys.argv) > 2:
     text = {'undertale': (data / 'rooms.txt').read_text(errors='replace'), 'deltarune': '\n'.join((data / f'dr/rooms{c}.txt').read_text(errors='replace') for c in range(1, 6))}
     known = {g: (set(re.findall(r'^\[\d+\] (\S+)', t, re.M)), set(re.findall(r'\bobj_\w+', t))) for g, t in text.items()}
 for a in awards:
-    assert a['game'] in fights and a['title'] and a['text'] and sum(k in a for k in ('when', 'dojo', 'wins', 'secret')) == 1, a
+    assert a['game'] in fights and a['title'] and a['text'] and sum(k in a for k in ('when', 'dojo', 'wins', 'daily', 'secret')) == 1, a
     if 'dojo' in a: assert a['dojo'] in rushes or f'"{a["dojo"]}"' in fights[a['game']], a
     for term in a.get('when', '').split('&'):
         name, value = (re.split('[=<>]+', term, maxsplit=1) + [''])[:2]

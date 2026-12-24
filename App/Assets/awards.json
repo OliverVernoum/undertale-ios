@@ -78,5 +78,12 @@
   {"id": "dr_dojo_secret", "game": "deltarune", "title": "Everyone's Secret", "text": "Win the Secret boss rush.", "dojo": "Secret boss rush", "hidden": true},
   {"id": "dr_dojo_every", "game": "deltarune", "title": "Party of Legends", "text": "Win the Every boss rush.", "dojo": "Every boss"},
   {"id": "dr_dojo_25", "game": "deltarune", "title": "Practice Makes Kris", "text": "Win 25 different fights or rushes in the dojo.", "wins": 25},
-  {"id": "ut_tapper", "game": "undertale", "title": "Still Tapping", "text": "Tap the title of a menu ten times. The rainbow soul is yours.", "secret": true, "hidden": true}
+  {"id": "ut_tapper", "game": "undertale", "title": "Still Tapping", "text": "Tap the title of a menu ten times. The rainbow soul is yours.", "secret": true, "hidden": true},
+  {"id": "ut_daily", "game": "undertale", "title": "Daily Bread", "text": "Win a daily challenge.", "daily": 1},
+  {"id": "ut_week", "game": "undertale", "title": "Regular Customer", "text": "Win seven daily challenges.", "daily": 7},
+  {"id": "dr_daily", "game": "deltarune", "title": "Card of the Day", "text": "Win a daily challenge.", "daily": 1},
+  {"id": "dr_week", "game": "deltarune", "title": "Full Hand", "text": "Win seven daily challenges.", "daily": 7},
+  {"id": "ut_dog", "game": "undertale", "title": "Let It Lie", "text": "Wake the dog on the start screen.", "secret": true, "hidden": true},
+  {"id": "ut_phone", "game": "undertale", "title": "Wrong Number", "text": "Find three numbers that somebody picks up.", "secret": true, "hidden": true},
+  {"id": "ut_door", "game": "undertale", "title": "Nobody Home", "text": "Open the grey door.", "secret": true, "hidden": true}
 ]

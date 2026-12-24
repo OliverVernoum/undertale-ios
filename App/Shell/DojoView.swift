@@ -12,6 +12,9 @@ struct DojoRun: Equatable {
     var heal = true
     var practice = BS_PRACTICE_OFF
     var slow = false
+    var rules = DojoRules()
+    /// The day it is the challenge of.
+    var challenge: Int?
     /// What a record is kept under; nil for a mix picked by hand.
     var title: String?
     var isPractice: Bool { practice != BS_PRACTICE_OFF || slow }
@@ -78,6 +81,9 @@ struct DojoView: View {
     @AppStorage("dojo.level") private var level = 1
     @AppStorage("dojo.practice") private var practice = 0
     @AppStorage("dojo.slow") private var slow = false
+    @AppStorage("dojo.hits") private var hits = 0
+    @AppStorage("dojo.noItems") private var noItems = false
+    @AppStorage("dojo.fast") private var fast = false
     /// Survives a fight, which replaces this screen. Not saved: the engine's numbers may change with an update.
     @MainActor private static var lastPicked: [Game: Set<Int32>] = [:]
     @State private var picked: Set<Int32>
@@ -100,7 +106,9 @@ struct DojoView: View {
     var body: some View {
         PixelScreen(title: "BATTLE DOJO", backTitle: "Home", back: close, scene: .forge) {
             if accepted {
+                challengeBox
                 startBox
+                rulesBox
                 rushBox
                 ForEach(groups, id: \.self) { group in
                     PixelBox(header: group, footer: group == groups.last ? "Tap fights to add or remove them." : nil) {
@@ -121,13 +129,33 @@ struct DojoView: View {
         .onChange(of: picked) { _, now in Self.lastPicked[game] = now }
     }
 
+    @ViewBuilder private var challengeBox: some View {
+        let bosses = battles.filter { $0.kind != .regular && $0.id != DojoRun.mewMew }, today = Challenge.day()
+        if let challenge = Challenge.of(day: today, game: game, bosses: bosses.count) {
+            let boss = bosses[challenge.boss]
+            PixelBox(header: "Challenge of the day", footer: ChallengeLog.load(game).summary(today: today)) {
+                PixelButton(title: boss.name, detail: challenge.text + (game == .undertale ? ", LV \(challenge.level)" : "")) {
+                    start(DojoRun(battles: [boss.id], level: Int32(challenge.level), rules: challenge.rules, challenge: today))
+                }
+            }
+        }
+    }
+
+    private var rulesBox: some View {
+        PixelBox(header: "Harder rules") {
+            PixelPicker(title: "Hits until it is over", selection: $hits, options: [(value: 0, name: "As many as you can take"), (value: 3, name: "Three"), (value: 1, name: "One")])
+            PixelToggle(title: "No items", isOn: $noItems)
+            PixelToggle(title: "Half again as fast", isOn: $fast)
+        }
+    }
+
     private var startBox: some View {
         PixelBox(footer: practice != 0 || slow ? "Practice is not recorded." : nil) {
             PixelButton(title: picked.isEmpty ? "Pick a rush or a fight" : "Start",
                         detail: picked.isEmpty ? nil : "\(picked.count) fight\(picked.count == 1 ? "" : "s")") {
                 let order = battles.map(\.id).filter(picked.contains)
                 start(DojoRun(battles: shuffle ? order.shuffled() : order, level: Int32(level), heal: heal,
-                              practice: BSPractice(UInt32(practice)), slow: slow, title: title))
+                              practice: BSPractice(UInt32(practice)), slow: slow, rules: DojoRules(hits: hits, noItems: noItems, fast: fast), title: title))
             }
             .disabled(picked.isEmpty)
             if game == .undertale {

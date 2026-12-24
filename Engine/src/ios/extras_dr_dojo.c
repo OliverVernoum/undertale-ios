@@ -377,6 +377,8 @@ static int32_t character(char letter) {
     return (int32_t) (strchr(letters, letter) - letters) + 1;
 }
 
+uint32_t Bridge_dojoRules(void); // bs_bridge.c
+
 static void enterRoom(Runner* runner) {
     const Entry* entry = current();
     call(runner, "snd_free_all", 0, nullptr);
@@ -393,7 +395,7 @@ static void enterRoom(Runner* runner) {
         set(runner, "chararmor2", (int32_t) i + 1, gear->armor2);
     }
     bool carry = g.carried && !g.heal;
-    repeat(ITEM_COUNT, i) set(runner, "item", (int32_t) i, carry ? g.items[i] : KITS[chapter].items[i]);
+    repeat(ITEM_COUNT, i) set(runner, "item", (int32_t) i, Bridge_dojoRules() & BS_RULE_NO_ITEMS ? 0 : carry ? g.items[i] : KITS[chapter].items[i]);
     repeat(4, i) {
         if (KITS[chapter].gear[i + 1].weapon == 0) continue; // chapter 1 does not know Noelle
         double max = get(runner, "maxhp", (int32_t) i + 1);

@@ -6,18 +6,20 @@ struct PauseMenu: View {
     let resume: () -> Void
     let extras: () -> Void
     let settings: () -> Void
+    let photo: () -> Void
     let restart: () -> Void
     let quit: () -> Void
     @State private var confirmingQuit = false
 
     // Explicit: the memberwise initializer would be private because of the property above.
     init(isDojo: Bool, hasExtras: Bool, resume: @escaping () -> Void, extras: @escaping () -> Void,
-         settings: @escaping () -> Void, restart: @escaping () -> Void, quit: @escaping () -> Void) {
+         settings: @escaping () -> Void, photo: @escaping () -> Void, restart: @escaping () -> Void, quit: @escaping () -> Void) {
         self.isDojo = isDojo
         self.hasExtras = hasExtras
         self.resume = resume
         self.extras = extras
         self.settings = settings
+        self.photo = photo
         self.restart = restart
         self.quit = quit
     }
@@ -28,9 +30,13 @@ struct PauseMenu: View {
                 PixelButton(title: "Resume", action: resume)
                 if hasExtras { PixelButton(title: "Mods and extras", action: extras) }
                 PixelButton(title: "Settings", action: settings)
+                PixelButton(title: "Take a photo", action: photo)
                 if isDojo {
                     PixelButton(title: "Restart battle", action: restart)
-                    PixelButton(title: "Quit to Dojo", action: quit)
+                    PixelButton(title: "Quit to Dojo") {
+                        BrokenHeart.until = Date().addingTimeInterval(60)
+                        quit()
+                    }
                 } else {
                     PixelButton(title: "Quit to home") { confirmingQuit = true }
                 }

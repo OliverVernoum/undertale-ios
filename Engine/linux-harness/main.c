@@ -534,6 +534,8 @@ int main(int argc, char** argv) {
         fclose(file);
         bs_set_awards(list);
     }
+    if (getenv("RULES")) bs_set_dojo_rules((uint32_t) atoi(getenv("RULES")));
+    if (getenv("PHOTO")) bs_take_photo(getenv("PHOTO"));
     if (getenv("SOUL")) bs_set_soul_colour((int32_t) strtol(getenv("SOUL"), NULL, 16));
     if (getenv("PACK")) bs_set_pack_folder(getenv("PACK"));
     if (argc == 4 && strcmp(argv[1], "other") == 0) { writeOther(argv[2], argv[3]); return 0; }

@@ -16,9 +16,9 @@ struct UndertaleApp: App {
 @MainActor
 final class AppModel: ObservableObject {
     enum Screen: Equatable {
-        case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun)
+        case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun), awards, wardrobe, phone
         // Only reached by the DEBUG launch argument, for screenshots.
-        case page(SettingsView.Page), preview(pause: Bool), saves, awards, wardrobe
+        case page(SettingsView.Page), preview(pause: Bool), saves
     }
 
     @Published var screen = Screen.home
@@ -98,6 +98,10 @@ extension AppModel {
         case "wardrobe":
             _ = AwardCenter.shared.unlock(ids: ["ut_ruins", "ut_snowdin", "ut_waterfall", "ut_core", "dr_ch1"])
             screen = .wardrobe
+        case "phone": screen = .phone
+        case "door":
+            UserDefaults.standard.set(66, forKey: Extras.fun)
+            screen = .page(.extras)
         case "controls-settings": screen = .page(.controls)
         case "controls": screen = .preview(pause: false)
         case "pause": screen = .preview(pause: true)
@@ -155,7 +159,9 @@ struct RootView: View {
             case .wardrobe:
                 WardrobeView { model.screen = model.homeScreen }
             case .awards:
-                AwardsView(game: model.game)
+                AwardsView(game: model.game) { model.screen = model.homeScreen }
+            case .phone:
+                PhoneView { model.screen = model.homeScreen }
             case .preview(let pause):
                 game(preview: pause ? .pause : .controls)
             }
@@ -165,7 +171,7 @@ struct RootView: View {
             if let progress = looks.progress { LookProgress(progress: progress) }
         }
         .updateDialogs(isActive: !model.showSettings && looks.progress == nil && library.message == nil
-            && [.home, .chooser, .deltaruneHome].contains(model.screen))
+            && [.home, .chooser, .deltaruneHome, .wardrobe, .phone, .page(.extras)].contains(model.screen))
         .onOpenURL { UpdatePacks.shared.open($0) }
         .onAppear {
             updateMusic(model.screen)
@@ -214,6 +220,12 @@ struct RootView: View {
                 model.dojoResult = GameViewController.dojoResult.flatMap {
                     DojoRecords.finish($0, title: dojo.title, practice: dojo.isPractice)
                 }
+                if let day = dojo.challenge, GameViewController.dojoResult?.complete == true {
+                    let log = ChallengeLog.load(model.game)
+                    model.dojoResult = [model.dojoResult, "Challenge of the day: " + log.summary(today: day)].compactMap { $0 }.joined(separator: "\n")
+                } else if dojo.rules.hits > 0, let result = GameViewController.dojoResult, result.hits >= dojo.rules.hits {
+                    model.dojoResult = ["That was hit number \(dojo.rules.hits).", model.dojoResult].compactMap { $0 }.joined(separator: "\n")
+                }
                 let new = AwardCenter.shared.checkDojo().map { "Achievement: \($0.title)" }
                 if !new.isEmpty { model.dojoResult = ([model.dojoResult].compactMap { $0 } + new).joined(separator: "\n") }
             }
@@ -232,17 +244,12 @@ struct HomeView: View {
     @ObservedObject var library: GameLibrary
     @State private var pickingFolder = false
     @State private var showSaves = false
-    @State private var showAwards = false
 
     var body: some View {
         PixelScreen(title: "UNDERTALE", scene: .cave) {
             PixelBox {
                 if library.hasGame {
-                    PixelButton(title: "Play", icon: "icon_play") { model.screen = .playing }
-                    PixelButton(title: "Battle Dojo", icon: "icon_dojo") { model.screen = .dojo }
-                    PixelButton(title: "Settings", icon: "icon_settings") { model.showSettings = true }
-                    PixelButton(title: "Saves", icon: "icon_saves") { showSaves = true }
-                    PixelButton(title: "Achievements") { showAwards = true }
+                    HomeButtons(model: model) { showSaves = true }
                     if library.hasImported {
                         PixelButton(title: "Re-import game folder") { pickingFolder = true }
                     }
@@ -258,7 +265,7 @@ struct HomeView: View {
                     Text("Importing…").font(Theme.font(.body))
                 }
             }
-            Typewriter()
+            HomeCorner(model: model)
         }
         .disabled(library.isImporting)
         // Settings covers this screen and shows messages itself; the dialog waits until it closes.
@@ -273,7 +280,6 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showSaves) { SavesView() }
-        .background(Color.clear.sheet(isPresented: $showAwards) { AwardsView(game: .undertale) })
     }
 
     @ViewBuilder private var otherGame: some View {

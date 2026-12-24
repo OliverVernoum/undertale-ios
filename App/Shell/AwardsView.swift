@@ -33,7 +33,7 @@ final class AwardCenter: ObservableObject {
     @discardableResult
     func checkDojo() -> [Award] {
         let records = DojoRecords.all()
-        return unlock(all.filter { $0.isEarned(by: records) })
+        return unlock(all.filter { $0.isEarned(by: records, challenges: ChallengeLog.load($0.game).total) })
     }
 
     private func unlock(_ awards: [Award]) -> [Award] {
@@ -45,26 +45,23 @@ final class AwardCenter: ObservableObject {
 
 struct AwardsView: View {
     let game: Game
-    @Environment(\.dismiss) private var dismiss
+    let back: () -> Void
     @ObservedObject private var center = AwardCenter.shared
     @AppStorage(AwardCenter.popUps) private var popUps = true
-    @State private var wardrobe = false
 
     // Explicit: the memberwise initializer would be private because of the properties above.
-    init(game: Game) { self.game = game }
-
-    var body: some View {
-        if wardrobe { WardrobeView { wardrobe = false } } else { list }
+    init(game: Game, back: @escaping () -> Void) {
+        self.game = game
+        self.back = back
     }
 
-    private var list: some View {
+    var body: some View {
         let awards = center.all.filter { $0.game == game }
         let count = awards.filter { center.unlocked[$0.id] != nil }.count
-        return PixelScreen(title: "ACHIEVEMENTS", backTitle: "Done", back: { dismiss() }, scene: game == .undertale ? .ruins : .forge) {
+        return PixelScreen(title: "ACHIEVEMENTS", back: back, scene: game == .undertale ? .ruins : .forge) {
             PixelBox(footer: "They count in the story and in the dojo. Assist and practice do not count for fights without a hit. Loading an old save also counts what it has done.") {
                 Text("\(count) of \(awards.count)").font(Theme.font(.title2)).foregroundStyle(Color(Theme.yellow))
                 PixelToggle(title: "Tell me while I play", isOn: $popUps)
-                PixelButton(title: "Wardrobe", detail: "What they have unlocked") { wardrobe = true }
             }
             PixelBox {
                 ForEach(awards, id: \.id) { row($0) }

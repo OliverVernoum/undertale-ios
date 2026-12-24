@@ -519,7 +519,7 @@ final class GameViewController: UIViewController {
         let step = 1.0 / Double(hz)
         let slack = 0.002 // Absorbs display link jitter so 30 Hz steps do not alternate 1 and 3 refreshes.
         let fast = fastTouched || ControllerManager.shared.fastForward
-        let speed = (fast ? Double(settings.fastSpeed) : 1) * (dojo?.slow == true ? 0.5 : 1)
+        let speed = (fast ? Double(settings.fastSpeed) : 1) * (dojo?.slow == true ? 0.5 : 1) * (dojo?.rules.fast == true ? DojoRules.speed : 1)
         let soundSpeed = fast && settings.fastMusic ? max(1, Int32(speed)) : 1
         if soundSpeed != lastSoundSpeed {
             lastSoundSpeed = soundSpeed
@@ -544,7 +544,8 @@ final class GameViewController: UIViewController {
             let result = bs_step_and_draw(gameView.pixelWidth, gameView.pixelHeight, Float(step))
             feel(bs_take_events())
             takeAwards()
-            if result == BS_FRAME_EXIT {
+            let tooMany = (dojo?.rules.hits ?? 0) > 0 && dojoHits >= dojo?.rules.hits ?? 0
+            if result == BS_FRAME_EXIT || tooMany {
                 keepDojoResult()
                 leave(error: Self.engineError) // nil after an ordinary exit
                 return
@@ -601,6 +602,7 @@ final class GameViewController: UIViewController {
         guard let dojo else { return }
         let won = game == .deltarune ? bs_dr_dojo_won() : bs_dojo_won()
         Self.dojoResult = DojoResult(won: Int(won), of: dojo.battles.count, seconds: dojoSteps, hits: dojoHits)
+        if let day = dojo.challenge, Self.dojoResult?.complete == true { ChallengeLog.win(day, game: game) }
     }
 
     private static var engineError: String? {
@@ -627,6 +629,7 @@ final class GameViewController: UIViewController {
         Self.dojoResult = nil
         dojoSteps = 0
         dojoHits = 0
+        bs_set_dojo_rules(dojo?.rules.noItems == true ? UInt32(BS_RULE_NO_ITEMS) : 0)
         bs_set_practice(Int32(dojo?.practice.rawValue ?? 0))
         bs_set_awards(dojo == nil ? AwardCenter.shared.watched(in: game) : "")
         // DELTARUNE is many times larger. Undertale's extras draw into its pages, so they stay loaded.
@@ -713,6 +716,7 @@ final class GameViewController: UIViewController {
                              resume: { [weak self] in self?.hideMenu() },
                              extras: { [weak self] in self?.showSettings(.extras) },
                              settings: { [weak self] in self?.showSettings(.main) },
+                             photo: { [weak self] in self?.takePhoto() },
                              restart: { [weak self] in self?.restartBattle() },
                              quit: { [weak self] in self?.leave(error: nil) })
         let host = UIHostingController(rootView: menu)
@@ -743,6 +747,21 @@ final class GameViewController: UIViewController {
     private func showSettings(_ page: SettingsView.Page) {
         let settings = SettingsView(page: page, game: game) { [weak self] in self?.dismiss(animated: true) }
         present(UIHostingController(rootView: settings), animated: true)
+    }
+
+    /// The game goes on for a moment, without sound, for a fresh picture: the last one is gone once it was shown.
+    private func takePhoto() {
+        guard bs_is_running(), gameView.pixelWidth > 0 else { return }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("game.png")
+        GL.makeCurrent()
+        bs_take_photo(file.path)
+        for _ in 0..<30 where bs_photo_done() == 0 {
+            bs_begin_frame()
+            if bs_step_and_draw(gameView.pixelWidth, gameView.pixelHeight, 1 / 30) == BS_FRAME_PRESENT { gameView.present() }
+        }
+        guard bs_photo_done() == 1, let data = try? Data(contentsOf: file), let picture = UIImage(data: data) else { return }
+        let look = !game.hasUndertaleFeatures ? lookArea : area
+        present(UIHostingController(rootView: PhotoView(picture: picture, line: HandheldView.line(look)) { [weak self] in self?.dismiss(animated: true) }), animated: true)
     }
 
     private func beginEditing() {

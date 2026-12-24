@@ -545,6 +545,35 @@ static BSFrameResult stepAndDraw(int32_t widthPx, int32_t heightPx, float deltaS
     return present ? BS_FRAME_PRESENT : BS_FRAME_SKIP_PRESENT;
 }
 
+// ===[ Photos and rules ]===
+
+static char gPhotoPath[1024];
+static int32_t gPhotoDone;
+static uint32_t gDojoRules;
+
+void bs_set_dojo_rules(uint32_t rules) { gDojoRules = rules; }
+uint32_t Bridge_dojoRules(void) { return gDojoRules; }
+
+void bs_take_photo(const char* pngPath) {
+    gPhotoDone = 0;
+    if ((size_t) snprintf(gPhotoPath, sizeof(gPhotoPath), "%s", pngPath) >= sizeof(gPhotoPath)) { gPhotoPath[0] = '\0'; gPhotoDone = -1; }
+}
+
+int32_t bs_photo_done(void) { return gPhotoDone; }
+
+static void takePhoto(int32_t w, int32_t h) {
+    uint8_t* pixels = safeMalloc((size_t) w * (size_t) h * 4);
+    glBindFramebuffer(GL_FRAMEBUFFER, gHostFramebuffer);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    uint8_t* rows = safeMalloc((size_t) w * (size_t) h * 3); // without alpha, which games leave in any state; OpenGL's first row is the lowest
+    repeat(h, y) repeat(w, x) memcpy(rows + ((size_t) y * w + x) * 3, pixels + ((size_t) (h - 1 - (int32_t) y) * w + x) * 4, 3);
+    gPhotoDone = stbi_write_png(gPhotoPath, w, h, 3, rows, w * 3) != 0 ? 1 : -1;
+    gPhotoPath[0] = '\0';
+    free(rows);
+    free(pixels);
+}
+
 void bs_award_sound(void) {
     if (gRunner == nullptr) return;
     repeat((uint32_t) gRunner->dataWin->sond.count, i) {
@@ -566,6 +595,7 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
         bs_begin_frame();
         result = stepAndDraw(widthPx, heightPx, 0.001f);
     }
+    if (result == BS_FRAME_PRESENT && gPhotoPath[0] != '\0') takePhoto(widthPx, heightPx);
     return result;
 }
 

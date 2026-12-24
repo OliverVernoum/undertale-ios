@@ -133,6 +133,7 @@ def main(harness=None):
     for name, i, letter, colour in (('confirm', mask(fight[0], ICON), Z, ORANGE), ('cancel', mask(spare[0], ICON), X, ORANGE),
                                     ('menu', mask(item[0], ICON), C, ORANGE), ('pause', None, BARS, GREY)):
         art[f'button_{name}'], art[f'button_{name}_pressed'] = button(i, letter, colour, False), button(i, letter, colour, True)
+    art |= {f'dog{i + 1}': g.sprite(n)[f] for i, (n, f) in enumerate((('spr_sleepdog', 0), ('spr_sleepdog', 1), ('spr_wakedog', 0)))}
     art |= {'icon_dojo': icon(mask(fight[0], ICON)), 'icon_saves': icon(mask(save[0], ICON)), 'icon_mods': icon(mask(item[0], ICON))}
     art['stick_ring'] = ring(WHITE)
     if harness:
