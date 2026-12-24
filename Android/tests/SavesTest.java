@@ -31,15 +31,15 @@ public final class SavesTest {
         same(new TreeSet<>(found.keySet()).toString(), "[file0, undertale.ini]");
         saves.add(found);
         same(saves.backups().size(), 0); // there was nothing before
-        same(String.join("|", saves.summaries().get(0)), "Save: Chara|LV 3, 1 h 5 min, Waterfall, No kills");
+        same(String.join("|", saves.summaries().get(0)), "Save|Chara|LV 3|65:00|Waterfall|No kills");
         lines[11] = "40";
         String[][] steps = { { "202", "20" }, { "45", "4" }, { "52", "1" }, { "53", "1" }, { "54", "1" }, { "57", "2" }, { "203", "16" } };
         for (String[] step : steps) lines[30 + Integer.parseInt(step[0])] = step[1];
         saves.add(Collections.singletonMap("file0", bytes(String.join("\n", lines))));
-        same(saves.summaries().get(0)[1], "LV 3, 1 h 5 min, Waterfall, Genocide so far");
+        same(saves.summaries().get(0)[5], "Genocide so far");
         same(saves.backups().size(), 1);
         saves.putBack(saves.backups().get(0));
-        same(saves.summaries().get(0)[1], "LV 3, 1 h 5 min, Waterfall, No kills");
+        same(saves.summaries().get(0)[5], "No kills");
         same(saves.list().size(), 2);
         same(saves.backups().size(), 2); // the one that was replaced
         boolean refused = false;
@@ -56,8 +56,8 @@ public final class SavesTest {
         found.put("dr.ini", bytes("[G_4_0]\r\nSideB=\"1.000000\"\r\n[G_4_1]\r\nSideB=\"1.000000\"\r\n"));
         dark.add(found);
         same(dark.summaries().size(), 2);
-        same(String.join("|", dark.summaries().get(0)), "Chapter 4, slot 2: KRIS|LV 1, 30 min, Dark Sanctuary, Weird route");
-        same(dark.summaries().get(1)[0], "Chapter 4, slot 2, finished: KRIS");
+        same(String.join("|", dark.summaries().get(0)), "Chapter 4, slot 2|KRIS|LV 1|30:00|Dark Sanctuary|Weird route");
+        same(dark.summaries().get(1)[0], "Chapter 4, slot 2, finished");
         System.out.println("Saves fine");
     }
 }

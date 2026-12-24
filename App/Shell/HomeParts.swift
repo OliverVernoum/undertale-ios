@@ -6,7 +6,7 @@ struct HomeButtons: View {
     let saves: () -> Void
 
     var body: some View {
-        PixelButton(title: "Play", icon: "icon_play") { model.screen = .playing }
+        PixelButton(title: "Play", icon: "icon_play") { model.begin(.playing) }
         PixelButton(title: "Battle Dojo", icon: "icon_dojo") { model.screen = .dojo }
         PixelButton(title: "Achievements", icon: "icon_awards") { model.screen = .awards }
         PixelButton(title: "Wardrobe", icon: "icon_wardrobe") { model.screen = .wardrobe }
@@ -21,7 +21,7 @@ struct HomeButtons: View {
 /// Under the buttons: a line, which very seldom hides a phone, and very seldom a dog.
 struct HomeCorner: View {
     @ObservedObject var model: AppModel
-    @State private var line = Surprises.line(on: Date(), luck: Int.random(in: 1...100))
+    @State private var line = Surprises.line(on: Date(), luck: Int.random(in: 1...100), dark: Game.last == .deltarune)
     @State private var hasDog = Int.random(in: 1...30) == 1 || UserDefaults.standard.bool(forKey: "dog")
 
     var body: some View {
@@ -38,7 +38,7 @@ struct HomeCorner: View {
 
     private func tapped() {
         if line == Surprises.ring { return model.screen = .phone }
-        let other = Surprises.line(on: Date(), luck: Int.random(in: 1...100))
+        let other = Surprises.line(on: Date(), luck: Int.random(in: 1...100), dark: model.game == .deltarune)
         line = other != line ? other : Surprises.lines.filter { $0 != line }.randomElement() ?? line
     }
 }

@@ -24,6 +24,7 @@ jobs:
           python3 Android/tools/shared.py . assets
           javac -nowarn -cp "$cp" -d t $(find Android/src Android/tests -name '*.java') || touch failed
           java -cp "t:$cp" com.oliververnoum.undertaleport.ChallengeTest || touch failed
+          java -cp "t:$cp" com.oliververnoum.undertaleport.SeasonTest || touch failed
           java -cp "t:$cp" com.oliververnoum.undertaleport.SavesTest assets/areas.json || touch failed
           NEXT=next.apk VERSION=$GITHUB_RUN_NUMBER bash Android/build.sh out/empty.apk > out/build.log 2>&1 || { grep -E 'error|undefined' out/build.log | head -60; tail -5 out/build.log; touch failed; }
           tail -3 out/build.log

@@ -92,6 +92,37 @@ final class Page extends FrameLayout {
         return this;
     }
 
+    /** One save as the games show it when they ask whether to save, see Saves.summaries. */
+    Page save(String[] save) {
+        box(null);
+        LinearLayout all = new LinearLayout(main), top = new LinearLayout(main);
+        all.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 1; i < 4; i++) {
+            TextView word = label(save[i], 20, Art.WHITE);
+            word.setSingleLine();
+            word.setGravity(i == 1 ? Gravity.LEFT : i == 2 ? Gravity.CENTER : Gravity.RIGHT);
+            top.addView(word, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        all.addView(top);
+        if (!save[4].isEmpty()) {
+            TextView place = label(save[4], 20, Art.WHITE);
+            place.setPadding(0, px(10), 0, 0);
+            all.addView(place);
+        }
+        TextView more = label(save[0] + (save[5].isEmpty() ? "" : ", " + save[5]), 14, Art.GREY);
+        more.setPadding(0, px(10), 0, 0);
+        all.addView(more);
+        all.setPadding(px(8), px(8), px(8), px(8));
+        all.setFocusable(true); // so that keys can scroll here
+        if (android.os.Build.VERSION.SDK_INT >= 26) all.setDefaultFocusHighlightEnabled(false);
+        all.setOnFocusChangeListener((view, focused) -> { if (focused) { main.music.blip(0); point(view); } });
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-1, -2);
+        at.leftMargin = px(24);
+        box.addView(all, at);
+        stops.add(all);
+        return this;
+    }
+
     /** An orange button on its own line. */
     TextView button(String title, String detail, Runnable action) { return row(title, detail, null, true, false, action); }
 
@@ -106,8 +137,8 @@ final class Page extends FrameLayout {
         return view;
     }
 
-    /** Letters that come one by one, with a picture or null. `tapped` gets what is there and gives the next, null = leave it. */
-    Page typed(Bitmap picture, String text, java.util.function.UnaryOperator<String> tapped) {
+    /** Letters that come one by one, with a picture or null, and with the sound of a voice (hosts.json) or null. `tapped` gets what is there and gives the next, null = leave it. */
+    Page typed(Bitmap picture, String text, String voice, java.util.function.UnaryOperator<String> tapped) {
         TextView[] view = new TextView[1];
         String[] now = { text };
         Runnable type = () -> {
@@ -121,6 +152,7 @@ final class Page extends FrameLayout {
                     letters.removeSpan(none);
                     if (shown < line.length()) letters.setSpan(none, shown, line.length(), 0);
                     view[0].setText(letters);
+                    if (voice != null && shown % 2 == 1 && Character.isLetter(line.charAt(shown - 1)) && view[0].isAttachedToWindow()) main.music.speak(voice, 0.6f);
                     if (shown++ < line.length() && (shown == 1 || view[0].isAttachedToWindow())) view[0].postDelayed(this, 45);
                 }
             });
@@ -336,14 +368,22 @@ final class Page extends FrameLayout {
 
     private void point(View view) { heartAt = view; invalidate(); }
 
+    /** Where the heart is on the screen, or null. */
+    PointF heart() {
+        if (heartAt == null || !heartAt.isAttachedToWindow()) return null;
+        int[] at = new int[2];
+        heartAt.getLocationInWindow(at);
+        return new PointF(at[0] - px(14), at[1] + heartAt.getHeight() / 2f);
+    }
+
     /** Where the heart is, to put it there again when the page was built anew. */
     int place() { return stops.indexOf(heartAt); }
     void place(int i) { if (i >= 0 && i < stops.size()) first = heartAt = stops.get(i); }
 
     @Override protected void dispatchDraw(Canvas canvas) {
         if (scene != null) drawScene(canvas);
-        boolean snow = scene != null && Surprises.snows() && !main.store.on("calm");
-        if (snow) Surprises.snow(canvas, getWidth(), getHeight(), dp);
+        String season = scene == null || Lively.calm(main) ? null : main.season != null ? main.season : Surprises.season(Surprises.today(), main.deltarune);
+        if (season != null) Lively.weather(canvas, season, getWidth(), getHeight(), dp);
         super.dispatchDraw(canvas);
         boolean rainbow = main.store.soul() == -1;
         if (heartAt != null && heartAt.isAttachedToWindow()) {
@@ -356,7 +396,7 @@ final class Page extends FrameLayout {
             paint.setFilterBitmap(false);
             canvas.drawBitmap(heart, null, new RectF(x, y, x + d, y + d), paint);
         }
-        if (snow || rainbow) postInvalidateDelayed(66);
+        if (season != null || rainbow) postInvalidateDelayed(66);
         else if (scrollMoved()) invalidate();
     }
 

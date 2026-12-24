@@ -35,7 +35,7 @@ final class Menus {
         main.music.call(null);
         boolean dr = main.deltarune;
         Page page = page(dr ? "DELTARUNE" : "UNDERTALE", dr ? "forge" : "cave").box(null);
-        page.button("Play", "icon_play", null, () -> { Game.Run run = new Game.Run(); run.deltarune = dr; main.play(run); });
+        page.button("Play", "icon_play", null, () -> { Game.Run run = new Game.Run(); run.deltarune = dr; main.begin(run); });
         page.button("Battle Dojo", "icon_dojo", null, () -> {
             if (store.on("dojo.spoilers")) main.open(this::dojo);
             else main.ask("Spoilers ahead: the battle list names bosses from the whole game.", "Show battles", () -> { store.set("dojo.spoilers", true); main.open(this::dojo); });
@@ -45,14 +45,14 @@ final class Menus {
         if (!dr) page.button("Mods and extras", "icon_extras", null, () -> main.open(this::extras));
         page.button("Settings", "icon_settings", null, () -> main.open(this::settings));
         page.button("Saves", "icon_saves", null, () -> main.open(this::saves));
-        page.box(null).typed(null, store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines), line -> {
+        page.box(null).typed(null, store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines, dr), null, line -> {
             if (line.equals(Surprises.RING)) {
                 number = "";
                 heard = "* (A dialling tone.)";
                 main.open(this::phone);
                 return null;
             }
-            String other = Surprises.line(store.lines);
+            String other = Surprises.line(store.lines, dr);
             while (other.equals(line)) other = store.lines.optString(new Random().nextInt(store.lines.length()));
             return other;
         });
@@ -67,7 +67,7 @@ final class Menus {
         if (picture == null) return page;
         org.json.JSONArray lines = host.optJSONArray("lines"), first = react && host.has("react") ? host.optJSONArray("react") : lines;
         Random random = new Random();
-        return page.box(null).typed(picture, first.optString(random.nextInt(first.length())), line -> {
+        return page.box(null).typed(picture, first.optString(random.nextInt(first.length())), host.optString("voice"), line -> {
             String next;
             do next = lines.optString(random.nextInt(lines.length())); while (next.equals(line));
             return next;
@@ -196,7 +196,7 @@ final class Menus {
                 run.noItems = challenge.rule == 1;
                 run.fast = challenge.rule == 2;
                 run.challenge = today;
-                main.play(run);
+                main.begin(run);
             });
             page.note(store.challengeSummary(today, dr));
         }
@@ -219,7 +219,7 @@ final class Menus {
             if (picked.size() == 1) { for (Battle b : all) if (picked.contains(b.id)) run.title = key(dr, b.group + ": " + b.name, false); }
             else for (Map.Entry<String, int[]> rush : rushes.entrySet())
                 if (!rush.getKey().equals("Lucky five") && run.title == null && set(rush.getValue()).equals(picked)) run.title = key(dr, rush.getKey(), true);
-            main.play(run);
+            main.begin(run);
         });
         if (!dr) {
             int[] levels = new int[20];
@@ -417,7 +417,7 @@ final class Menus {
         page.box("Sound").slider("Master", "masterVolume", 100, 0, 100).slider("Music", "musicVolume", 100, 0, 100).slider("Effects", "effectsVolume", 100, 0, 100)
             .toggle("Menu music", null, "menuMusic", true, null).toggle("Menu sounds", null, "menuSounds", true, null);
         page.box("Picture").toggle("Integer scaling", "Sharper, evenly sized pixels, sometimes with a smaller picture.", "integerScale", false, null)
-            .toggle("Reduce flashing", "Softer flashes and less screen shake.", "calm", false, null)
+            .toggle("Reduce flashing", "Softer flashes and less screen shake. The menus stay still.", "calm", false, null)
             .note("Reduce flashing lowers sudden changes of brightness. It cannot promise to catch every one.");
         page.box("Assist").pick("Damage taken", "assist.damage", 100, new int[] { 100, 75, 50, 25, 0 }, new String[] { "Normal", "75%", "Half", "25%", "None" })
             .toggle("Longer mercy", "Twice as long safe after a hit.", "assist.mercy", false, null)
@@ -490,9 +490,7 @@ final class Menus {
         if (!files.isEmpty()) page.button("Export saves", "All as one zip", main::pickExport);
         page.note("Pick the save files, or a zip of them (on Windows: %LOCALAPPDATA%\\" + (main.deltarune ? "DELTARUNE" : "UNDERTALE")
             + "). Files with the same name are replaced, after your current saves are backed up.");
-        List<String[]> summaries = saves.summaries();
-        if (!summaries.isEmpty()) page.box("Where you are");
-        for (String[] save : summaries) page.line(save[0], save[1], null, true, () -> {});
+        for (String[] save : saves.summaries()) page.save(save);
         if (main.deltarune) page.box("Steam Cloud").button("Get saves from Steam", null, () -> main.web("https://store.steampowered.com/account/remotestorage"));
         if (main.deltarune) page.note("Opens Steam's own page in your browser. Sign in there, find DELTARUNE, download the files called filech\u2026 and dr.ini, then import them above. Steam does not let this app send saves back.");
         page.box("Save files");

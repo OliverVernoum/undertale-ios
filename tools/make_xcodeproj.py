@@ -32,7 +32,7 @@ def add(key, isa, **kw):
     return uid(key)
 
 engine = ['Engine/' + f for f in files]
-assets = ['App/Assets/Assets.xcassets', 'App/Assets/PixelType.ttf', 'App/Assets/awards.json', 'App/Assets/phone.json', 'App/Assets/hosts.json']
+assets = ['App/Assets/Assets.xcassets', 'App/Assets/PixelType.ttf', 'App/Assets/awards.json', 'App/Assets/phone.json', 'App/Assets/hosts.json', 'App/Assets/walkers.json']
 paths = sorted(set(engine + swift + tests + other + assets))
 for p in paths:
     add('ref ' + p, 'PBXFileReference', lastKnownFileType=q(TYPES[os.path.splitext(p)[1]]), name=q(os.path.basename(p)), path=q(p), sourceTree='SOURCE_ROOT')

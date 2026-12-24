@@ -16,6 +16,9 @@ struct SaveSummary: Equatable {
         return hours > 0 ? "\(hours) h \(minutes) min" : "\(minutes) min"
     }
 
+    /// As the games' own save box has it.
+    var clock: String { "\(seconds / 60):" + String(format: "%02d", seconds % 60) }
+
     var detail: String {
         (["LV \(level)", time, place, route].compactMap { $0 }).joined(separator: ", ")
     }

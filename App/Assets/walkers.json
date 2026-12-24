@@ -1,0 +1,15 @@
+[
+  {"game": "undertale", "id": "dog", "sprite": "0 spr_tobdogl", "frames": 2, "speed": 40},
+  {"game": "undertale", "id": "papyrus", "sprite": "0 spr_papyrus_l", "frames": 4, "speed": 60},
+  {"game": "undertale", "id": "sans", "sprite": "0 spr_sans_l", "frames": 4, "speed": 30},
+  {"game": "undertale", "id": "temmie", "sprite": "0 spr_temmie_l", "frames": 2, "speed": 45},
+  {"game": "undertale", "id": "kid", "sprite": "0 spr_mkid_l", "frames": 4, "speed": 70},
+  {"game": "undertale", "id": "toriel", "sprite": "0 spr_toriel_l", "frames": 4, "speed": 40},
+  {"game": "undertale", "id": "undyne", "sprite": "0 spr_undyne_l", "frames": 2, "speed": 75},
+  {"game": "undertale", "id": "ghost", "sprite": "0 spr_napstablook_l", "frames": 1, "speed": 20},
+  {"game": "deltarune", "id": "lancer", "sprite": "1 spr_lancerbike_l", "frames": 4, "speed": 120},
+  {"game": "deltarune", "id": "susie", "sprite": "1 spr_susiel_dark", "frames": 4, "speed": 60},
+  {"game": "deltarune", "id": "ralsei", "sprite": "1 spr_ralseil", "frames": 4, "speed": 45},
+  {"game": "deltarune", "id": "star", "sprite": "1 spr_starwalker_walk", "frames": 4, "speed": 35},
+  {"game": "undertale", "id": "man", "sprite": "0 spr_mysteryman", "frames": 1, "speed": 15, "rare": true}
+]

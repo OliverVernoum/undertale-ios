@@ -107,7 +107,7 @@ struct SettingsView: View {
             }
             PixelBox(header: "Picture", footer: "Reduce flashing lowers sudden changes of brightness. It cannot promise to catch every one.") {
                 PixelToggle(title: "Integer scaling", note: "Sharper, evenly sized pixels, sometimes with a smaller picture.", isOn: $integerScale)
-                PixelToggle(title: "Reduce flashing", note: "Softer flashes and less screen shake.", isOn: $calm)
+                PixelToggle(title: "Reduce flashing", note: "Softer flashes and less screen shake. The menus stay still.", isOn: $calm)
             }
             assistBox
             if game == .undertale { gameBox }

@@ -33,6 +33,14 @@ final class AppModel: ObservableObject {
     /// Where leaving a game or a sub-screen goes.
     var homeScreen: Screen { game == .undertale ? .home : .deltaruneHome }
 
+    /// The game or fight that the heart is just falling into.
+    @Published var starting: Screen?
+
+    func begin(_ next: Screen) {
+        guard starting == nil else { return }
+        if UIAccessibility.isReduceMotionEnabled || UserDefaults.standard.bool(forKey: AppSettings.calm) { screen = next } else { starting = next }
+    }
+
     func open(_ game: Game) {
         self.game = game
         Game.last = game
@@ -144,7 +152,7 @@ struct RootView: View {
             case .deltaruneHome:
                 DeltaruneHomeView(model: model, library: library)
             case .dojo:
-                DojoView(game: model.game, result: $model.dojoResult, start: { model.screen = .dojoBattle($0) },
+                DojoView(game: model.game, result: $model.dojoResult, start: { model.begin(.dojoBattle($0)) },
                          close: { model.screen = model.homeScreen })
             case .playing:
                 game()
@@ -170,11 +178,26 @@ struct RootView: View {
         .overlay {
             if let progress = looks.progress { LookProgress(progress: progress) }
         }
+        .overlay(alignment: .bottom) {
+            if model.starting == nil, looks.progress == nil, !isPlaying { Passersby(dark: model.game == .deltarune && model.screen != .chooser) }
+        }
+        .overlay {
+            if let next = model.starting {
+                BattleStart(dark: model.game == .deltarune) {
+                    model.screen = next
+                    model.starting = nil
+                }
+            }
+        }
         .updateDialogs(isActive: !model.showSettings && looks.progress == nil && library.message == nil
             && [.home, .chooser, .deltaruneHome, .wardrobe, .phone, .page(.extras)].contains(model.screen))
         .onOpenURL { UpdatePacks.shared.open($0) }
         .onAppear {
             updateMusic(model.screen)
+            Idle.watch()
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "battlestart") { model.begin(.home) }
+            #endif
             library.keepBuiltIn()
             looks.makeIfNeeded()
             Updater.shared.checkAtStart()
@@ -200,6 +223,13 @@ struct RootView: View {
             } else {
                 model.screen = .editingLayout
             }
+        }
+    }
+
+    private var isPlaying: Bool {
+        switch model.screen {
+        case .playing, .editingLayout, .dojoBattle, .preview: return true
+        default: return false
         }
     }
 

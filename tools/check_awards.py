@@ -29,4 +29,8 @@ if path == root / 'App/Assets/awards.json':
     for name, host in json.loads((root / 'App/Assets/hosts.json').read_text()).items():
         assert host['picture'] in ids or f'.init(.icon, "{host["picture"][5:]}"' in cosmetics, name
         assert all(len(set(host[k])) > 1 for k in ('lines', 'react') if k in host), name
+    sprite = r'[0-7] [A-Za-z0-9_]+'
+    for host in json.loads((root / 'App/Assets/hosts.json').read_text()).values(): assert re.fullmatch(sprite, host['voice']), host
+    for walker in json.loads((root / 'App/Assets/walkers.json').read_text()):
+        assert walker['game'] in fights and re.fullmatch('[a-z]+', walker['id']) and re.fullmatch(sprite, walker['sprite']) and 1 <= walker['frames'] <= 8 and walker['speed'] > 0, walker
 print(len(awards), 'achievements are fine', '(with the games)' if known else '')

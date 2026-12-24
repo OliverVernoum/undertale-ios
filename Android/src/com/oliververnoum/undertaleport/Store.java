@@ -14,6 +14,7 @@ final class Store {
     final SharedPreferences prefs;
     final JSONArray awards, wardrobe, lines;
     final JSONObject hosts;
+    final JSONArray walkers;
     private final JSONObject phone;
     private final Saves savesOfUndertale, savesOfDeltarune;
 
@@ -25,6 +26,7 @@ final class Store {
             wardrobe = new JSONArray(asset("wardrobe.json"));
             lines = new JSONArray(asset("lines.json"));
             hosts = new JSONObject(asset("hosts.json"));
+            walkers = new JSONArray(asset("walkers.json"));
             phone = new JSONObject(asset("phone.json"));
             JSONObject areas = new JSONObject(asset("areas.json"));
             savesOfUndertale = new Saves(context.getFilesDir(), false, areas);

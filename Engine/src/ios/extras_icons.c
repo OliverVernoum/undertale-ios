@@ -19,7 +19,7 @@ static const Sprite* named(const DataWin* dw, const char* name) {
 }
 
 // The top of a figure, as wide as it is, or all of what is not taller than wide
-static bool saveIcon(DataWin* dw, Page* page, const char* name, uint32_t frame, const char* path) {
+static bool saveIcon(DataWin* dw, Page* page, const char* name, uint32_t frame, const char* id, const char* path) {
     const Sprite* s = named(dw, name);
     if (s == nullptr || frame >= s->textureCount || 0 > s->tpagIndices[frame] || (uint32_t) s->tpagIndices[frame] >= dw->tpag.count) return false;
     const TexturePageItem* item = &dw->tpag.items[s->tpagIndices[frame]];
@@ -47,9 +47,17 @@ static bool saveIcon(DataWin* dw, Page* page, const char* name, uint32_t frame, 
     if (left > right) return false;
     int32_t w = right - left + 1, h = bottom - top + 1, side = w > 16 ? w : 16; // thin things stay whole a little longer
     if (h > side) h = side;
-    int32_t size = w > h ? w : h;
+    int32_t size = w > h ? w : h, x0 = (size - w) / 2, y0 = (size - h) / 2;
+    if (strncmp(id, "walk_", 5) == 0) { // who walks through the menus is whole, and in its place in the sprite so that no step jumps
+        int32_t fullW = item->boundingWidth, fullH = item->boundingHeight;
+        h = bottom - top + 1;
+        size = fullW > fullH ? fullW : fullH;
+        x0 = (size - fullW) / 2 + item->targetX + left;
+        y0 = size - fullH + item->targetY + top;
+        if (0 > x0 || 0 > y0 || x0 + w > size || y0 + h > size) return false;
+    }
     uint8_t* out = safeCalloc((size_t) size * size, 4);
-    for (int32_t y = 0; y < h; y++) memcpy(out + ((size_t) ((size - h) / 2 + (int32_t) y) * size + (size - w) / 2) * 4, PIXEL(left, top + (int32_t) y), (size_t) w * 4);
+    for (int32_t y = 0; y < h; y++) memcpy(out + ((size_t) (y0 + y) * size + x0) * 4, PIXEL(left, top + y), (size_t) w * 4);
     #undef PIXEL
     bool good = stbi_write_png(path, size, size, 4, out, size * 4) != 0;
     free(out);
@@ -70,7 +78,7 @@ int32_t bs_make_icons(const char* list, const char* dataWinPath, const char* out
     for (; sscanf(list, " %63[a-z0-9_] %63[A-Za-z0-9_] %u%n", id, sprite, &frame, &used) == 3; ) {
         list += used;
         snprintf(path, sizeof(path), "%s/%s.png", outFolder, id);
-        if (saveIcon(dw, &page, sprite, frame, path)) made++;
+        if (saveIcon(dw, &page, sprite, frame, id, path)) made++;
     }
     free(page.px);
     DataWin_free(dw);

@@ -119,17 +119,7 @@ struct SavesView: View {
                     .simultaneousGesture(TapGesture().onEnded { MenuMusic.shared.blip(BS_MENU_SELECT) })
                 }
             }
-            if !summaries.isEmpty {
-                PixelBox(header: "Where you are") {
-                    ForEach(summaries, id: \.title) { save in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(save.title): \(save.name)").font(Theme.font(.body)).foregroundStyle(Color(Theme.yellow))
-                            Text(save.detail).font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-            }
+            ForEach(summaries, id: \.title) { SaveBox(save: $0) }
             if game == .deltarune {
                 PixelBox(header: "Steam Cloud", footer: "Opens Steam's own page in your browser. Sign in there, find DELTARUNE, download the files called filech… and dr.ini, then import them above. Steam does not let this app send saves back.") {
                     PixelButton(title: "Get saves from Steam") {
@@ -206,5 +196,28 @@ struct SavesView: View {
             reload()
             busy = false
         }
+    }
+}
+
+/// One save as the games show it when they ask whether to save.
+private struct SaveBox: View {
+    let save: SaveSummary
+
+    var body: some View {
+        PixelBox {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(save.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("LV \(save.level)").frame(maxWidth: .infinity)
+                    Text(save.clock).frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                if let place = save.place { Text(place) }
+                Text([save.title, save.route].compactMap { $0 }.joined(separator: ", ")).font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
+            }
+            .font(Theme.font(.body))
+            .padding(6)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(save.title): \(save.name), \(save.detail)")
     }
 }

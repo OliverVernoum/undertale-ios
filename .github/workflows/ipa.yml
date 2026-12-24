@@ -92,6 +92,9 @@ jobs:
             shot hosts-dojo -screen dojo -hosts YES
             shot hosts-saves -screen saves -hosts YES
             shot dog -screen home -dog YES
+            shot walker -screen home -hosts YES
+            shot battle -screen home -battlestart YES
+            for season in petals bats confetti; do shot season-$season -screen home -season $season; done
             shot wardrobe-on -screen home -wardrobe.soul blue -wardrobe.backdrop core
             shot wardrobe-rainbow -screen settings -wardrobe.soul rainbow -wardrobe.backdrop black
             shot pack-ask -screen home -pack "$PWD/test.utpack"

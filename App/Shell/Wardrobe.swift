@@ -146,7 +146,7 @@ enum Surprises {
     static let ring = "* (Ring...)\n* (It comes from inside this box.)"
 
     /// What the box on the start screen says. `luck` is 1...100, as the games' own hidden number.
-    static func line(on date: Date, luck: Int, in calendar: Calendar = .current) -> String {
+    static func line(on date: Date, luck: Int, dark: Bool = false, in calendar: Calendar = .current) -> String {
         let now = calendar.dateComponents([.month, .day, .hour], from: date)
         if luck == 33 || luck == 34 { return ring }
         if luck == 66 { return "* ..." }
@@ -155,7 +155,8 @@ enum Surprises {
         case (12, 24), (12, 25): return "* It is snowing on the menu.\n* Nobody ordered this."
         case (1, 1): return "* A new year.\n* The save files did not notice."
         case (9, 15): return "* Long ago today, someone fell down a hole."
-        case (10, 31): return "* The menu is dressed as a menu."
+        case (10, 31): return dark ? "* Long ago tonight, someone else woke up." : "* Something flaps above the buttons.\n* It only wants to look."
+        case (12, 31): return "* The last page of the year.\n* It has been saved."
         case (4, 1): return "* The dog has replaced this line."
         default: break
         }
@@ -163,8 +164,18 @@ enum Surprises {
         return lines[luck % lines.count]
     }
 
-    static func snows(on date: Date, in calendar: Calendar = .current) -> Bool {
+    enum Season: String { case snow, petals, bats, confetti }
+
+    /// What moves behind the menus. `dark`: in DELTARUNE's, whose birthday is Halloween.
+    static func season(on date: Date, dark: Bool, in calendar: Calendar = .current) -> Season? {
         let now = calendar.dateComponents([.month, .day], from: date)
-        return now.month == 12 && (24...26).contains(now.day ?? 0)
+        switch (now.month ?? 0) * 100 + (now.day ?? 0) {
+        case 1224...1226: return .snow
+        case 1231, 101: return .confetti
+        case 915: return .petals
+        case 1031 where dark: return .confetti
+        case 1025...1031: return .bats
+        default: return nil
+        }
     }
 }

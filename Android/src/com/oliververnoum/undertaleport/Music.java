@@ -12,6 +12,24 @@ final class Music {
 
     private float volume(String key) { return main.store.volume("masterVolume") * main.store.volume(key); }
 
+    /** One letter of somebody's voice, or a sound of a battle's start: "chapter sound", 0 = UNDERTALE. */
+    void speak(String sound, float loud) {
+        if (!main.store.on("menuSounds", true)) return;
+        main.gl.queueEvent(() -> { if (!Engine.isRunning() && !main.inGame && main.front && load(sound)) Engine.menuSound(2, volume("effectsVolume") * loud); });
+    }
+
+    private String loaded;
+    private boolean load(String sound) {
+        if (sound.equals(loaded)) return true;
+        String[] parts = sound.split(" ");
+        boolean good = Engine.callSound((parts[0].equals("0") ? main.store.data(false) : new File(main.store.folder(true), "chapter" + parts[0] + "_windows/data.win")).getPath(), parts[1]);
+        loaded = good ? sound : null;
+        return good;
+    }
+
+    /** Until a game starts, or the menus' music does again. */
+    void hush() { main.gl.queueEvent(() -> { if (!Engine.isRunning()) Engine.menuVolume(0); }); }
+
     void blip(int sound) {
         if (!main.store.on("menuSounds", true)) return;
         main.gl.queueEvent(() -> { if (!Engine.isRunning() && main.front) Engine.menuSound(sound, volume("effectsVolume")); });
@@ -39,12 +57,8 @@ final class Music {
                 File song = new File(main.store.folder(songs.optString(i).contains("/")), songs.optString(i));
                 if (song.isFile()) callSong = song.getPath();
             }
-            stop(); // loading closes the device
             boolean heard = false;
-            for (int i = 0; i < sounds.length() && !heard; i++) {
-                String[] parts = sounds.optString(i).split(" ");
-                heard = Engine.callSound((parts[0].equals("0") ? main.store.data(false) : new File(main.store.folder(true), "chapter" + parts[0] + "_windows/data.win")).getPath(), parts[1]);
-            }
+            for (int i = 0; i < sounds.length() && !heard; i++) heard = load(sounds.optString(i));
             now();
             android.util.Log.i("Phone", "sound " + heard + ", song " + (playing == null ? "none" : new File(playing).getName()));
             if (heard && main.store.on("menuSounds", true)) Engine.menuSound(2, volume("effectsVolume"));
@@ -60,8 +74,8 @@ final class Music {
         boolean own = sounds.length < 2;
         String wanted = data + String.join(" ", sounds);
         if (!wanted.equals(soundsFrom) && data.isFile()) {
-            stop();
             soundsFrom = wanted;
+            loaded = null;
             Engine.menuSounds(data.getPath(), own ? "snd_squeak" : sounds[0], own ? "snd_select" : sounds[1]);
         }
         String song = song();

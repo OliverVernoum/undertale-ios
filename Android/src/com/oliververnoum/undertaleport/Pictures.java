@@ -21,13 +21,15 @@ final class Pictures {
     }
 
     /** For the photographs in the emulator, which has no game. */
-    void pretend() { for (String name : new String[] { "ut_temarmor", "ut_ruins" }) cache.put(name, main.art.heart(0, false)); }
+    void pretend() { for (String name : new String[] { "ut_temarmor", "ut_ruins", "walk_papyrus_0", "walk_susie_0" }) cache.put(name, main.art.heart(0, false)); }
 
     void makeIfNeeded() {
         if (working || main.inGame || main.isBusy()) return;
         TreeMap<String, TreeSet<String>> wanted = new TreeMap<>(); // by chapter, 0 = UNDERTALE
         for (int i = 0; i < main.store.awards.length(); i++) want(wanted, main.store.awards.optJSONObject(i).optString("id"), main.store.awards.optJSONObject(i).optString("icon"));
         for (JSONObject item : main.store.cosmetics("icon")) want(wanted, "icon_" + item.optString("id"), item.optString("value"));
+        for (int i = 0; i < main.store.walkers.length(); i++) for (int frame = 0; frame < main.store.walkers.optJSONObject(i).optInt("frames"); frame++)
+            want(wanted, "walk_" + main.store.walkers.optJSONObject(i).optString("id") + "_" + frame, main.store.walkers.optJSONObject(i).optString("sprite") + " " + frame);
         List<String[]> work = new ArrayList<>();
         for (Map.Entry<String, TreeSet<String>> part : wanted.entrySet()) {
             File data = part.getKey().equals("0") ? main.store.data(false) : new File(main.store.folder(true), "chapter" + part.getKey() + "_windows/data.win");

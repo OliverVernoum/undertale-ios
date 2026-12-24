@@ -5,13 +5,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "miniaudio.h"
 #include "log.h"
 
 #define RATE 48000
 
 static ma_device gDevice;
-static bool gOpen;          // the device; everything the callback reads changes only while it is closed, or is atomic
+static bool gOpen;          // the device; everything the callback reads changes only while it is closed, or is atomic, or is not in use (see load)
 static ma_decoder gMusic;
 static bool gHaveMusic;
 static _Atomic float gMusicVolume;
@@ -86,40 +87,68 @@ void bs_menu_music_volume(float volume) { gMusicVolume = clampVolume(volume); }
 static bool readAt(FILE* file, uint64_t offset, void* out, size_t size) { return fseeko(file, (off_t) offset, SEEK_SET) == 0 && fread(out, 1, size, file) == size; }
 static bool u32At(FILE* file, uint64_t offset, uint32_t* out) { return readAt(file, offset, out, 4); } // little endian, like every target
 
-// `names` in BSMenuSound order; null = leave that one alone
-static bool load(const char* dataWinPath, const char* const names[3]) {
-    if (gOpen) bs_menu_audio_stop();
-    for (int b = 0; b < 3; b++) if (names[b] != NULL) { ma_free(gBlips[b].pcm, NULL); gBlips[b].pcm = NULL; gBlips[b].frames = 0; gBlips[b].at = UINT64_MAX; }
-    FILE* file = bs_probe(dataWinPath, NULL, 0) != 0 ? fopen(dataWinPath, "rb") : NULL; // the probe has walked the chunk table
-    if (file == NULL) return false;
+// Where the AUDO chunk of a group starts: 0 is in the data.win itself, the others are files beside it.
+static FILE* openGroup(const char* dataWinPath, uint32_t group, uint64_t* files) {
+    char path[1200];
+    const char* slash = strrchr(dataWinPath, '/');
+    if (group > 99 || slash == NULL || snprintf(path, sizeof(path), "%.*s/audiogroup%u.dat", (int) (slash - dataWinPath), dataWinPath, group) >= (int) sizeof(path)) return NULL;
+    FILE* file = fopen(path, "rb");
+    char name[4];
+    if (file != NULL && readAt(file, 8, name, 4) && memcmp(name, "AUDO", 4) == 0) { *files = 16; return file; }
+    if (file != NULL) fclose(file);
+    return NULL;
+}
 
-    uint32_t head[2], sounds = 0, files = 0, soundCount = 0, fileCount = 0;
-    for (uint64_t at = 8; readAt(file, at, head, 8); at += 8 + (uint64_t) head[1]) {
-        if (memcmp(head, "SOND", 4) == 0) sounds = (uint32_t) at + 8;
-        if (memcmp(head, "AUDO", 4) == 0) files = (uint32_t) at + 8;
+static float* decode(FILE* file, uint64_t files, uint32_t index, ma_uint64* frames) {
+    uint32_t count, data, size;
+    if (!u32At(file, files, &count) || index >= count || !u32At(file, files + 4 + 4 * (uint64_t) index, &data) || !u32At(file, data, &size) || size > 1000000) return NULL;
+    void* wav = malloc(size + 1);
+    void* pcm = NULL;
+    ma_decoder_config format = ma_decoder_config_init(ma_format_f32, 2, RATE);
+    if (wav == NULL || !readAt(file, (uint64_t) data + 4, wav, size) || ma_decode_memory(wav, size, &format, frames, &pcm) != MA_SUCCESS) pcm = NULL;
+    free(wav);
+    return pcm;
+}
+
+// `names` in BSMenuSound order; null = leave that one alone. The music goes on.
+static bool load(const char* dataWinPath, const char* const names[3]) {
+    float* pcm[3] = { NULL };
+    ma_uint64 frames[3] = { 0 };
+    FILE* file = bs_probe(dataWinPath, NULL, 0) != 0 ? fopen(dataWinPath, "rb") : NULL; // the probe has walked the chunk table
+    uint32_t head[2], soundCount = 0;
+    uint64_t sounds = 0, files = 0;
+    if (file != NULL) for (uint64_t at = 8; readAt(file, at, head, 8); at += 8 + (uint64_t) head[1]) {
+        if (memcmp(head, "SOND", 4) == 0) sounds = at + 8;
+        if (memcmp(head, "AUDO", 4) == 0) files = at + 8;
     }
-    if (sounds != 0 && files != 0) { u32At(file, sounds, &soundCount); u32At(file, files, &fileCount); }
+    if (sounds != 0 && files != 0) u32At(file, sounds, &soundCount);
     for (uint32_t i = 0; i < soundCount && i < 100000; i++) {
-        uint32_t entry, name, index, data, size; // SOND entry: name, flags, type, file, effects, volume, pitch, group, index in AUDO
+        uint32_t entry, name, group, index; // SOND entry: name, flags, type, file, effects, volume, pitch, group, index in AUDO
         char text[32];
         if (!u32At(file, sounds + 4 + 4 * (uint64_t) i, &entry) || !u32At(file, entry, &name) || !readAt(file, name, text, sizeof(text))) break;
         text[sizeof(text) - 1] = 0;
         for (int b = 0; b < 3; b++) {
-            if (names[b] == NULL || gBlips[b].pcm != NULL || strcmp(text, names[b]) != 0) continue;
-            if (!u32At(file, (uint64_t) entry + 32, &index) || index >= fileCount || !u32At(file, files + 4 + 4 * (uint64_t) index, &data) || !u32At(file, data, &size) || size > 1000000) continue;
-            void* wav = malloc(size + 1);
-            if (wav != NULL && readAt(file, (uint64_t) data + 4, wav, size)) {
-                ma_decoder_config format = ma_decoder_config_init(ma_format_f32, 2, RATE);
-                void* pcm = NULL;
-                ma_uint64 frames = 0;
-                if (ma_decode_memory(wav, size, &format, &frames, &pcm) == MA_SUCCESS) { gBlips[b].pcm = pcm; gBlips[b].frames = frames; }
-            }
-            free(wav);
+            if (names[b] == NULL || pcm[b] != NULL || strcmp(text, names[b]) != 0 || !u32At(file, (uint64_t) entry + 28, &group) || !u32At(file, (uint64_t) entry + 32, &index)) continue;
+            uint64_t at = files;
+            FILE* from = group == 0 ? file : openGroup(dataWinPath, group, &at);
+            if (from != NULL) pcm[b] = decode(from, at, index, &frames[b]);
+            if (from != NULL && from != file) fclose(from);
         }
     }
-    fclose(file);
-    bool all = true;
-    for (int b = 0; b < 3; b++) all = all && (names[b] == NULL || gBlips[b].pcm != NULL);
+    if (file != NULL) fclose(file);
+
+    bool all = true, wait = false;
+    for (int b = 0; b < 3; b++) if (names[b] != NULL) {
+        wait = wait || gBlips[b].pcm != NULL;
+        gBlips[b].at = UINT64_MAX;
+        all = all && pcm[b] != NULL;
+    }
+    if (gOpen && wait) usleep(30000); // three periods: the callback is done with the old ones
+    for (int b = 0; b < 3; b++) if (names[b] != NULL) {
+        ma_free(gBlips[b].pcm, NULL);
+        gBlips[b].pcm = pcm[b];
+        gBlips[b].frames = frames[b];
+    }
     return all;
 }
 

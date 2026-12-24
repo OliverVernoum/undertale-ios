@@ -88,23 +88,3 @@ struct WardrobeView: View {
         return "For \u{201C}\(award.title)\u{201D}: \(award.text)"
     }
 }
-
-/// Square flakes, for a few days of the year.
-struct Snowfall: View {
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1 / 15)) { context in
-            Canvas { canvas, size in
-                let time = context.date.timeIntervalSinceReferenceDate
-                for i in 0..<45 {
-                    let speed = 18 + Double(i * 7 % 23), side = CGFloat(i % 3 == 0 ? 6 : 3)
-                    let y = (time * speed + Double(i * 97)).truncatingRemainder(dividingBy: Double(size.height) + 12) - 12
-                    let x = (Double(i * 61 % 100) / 100 * Double(size.width) + sin(time * 0.6 + Double(i)) * 12)
-                    // On a grid, as pixel art moves
-                    canvas.fill(Path(CGRect(x: (CGFloat(x) / 3).rounded() * 3, y: (CGFloat(y) / 3).rounded() * 3, width: side, height: side)), with: .color(.white.opacity(0.7)))
-                }
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}

@@ -123,7 +123,7 @@ final class Saves {
         }
     }
 
-    // ===[ What they say: { title and name, detail } ]===
+    // ===[ What they say: { title, name, level, time, place, route }, "" = none ]===
 
     List<String[]> summaries() {
         List<String[]> list = new ArrayList<>();
@@ -152,9 +152,10 @@ final class Saves {
         return null;
     }
 
-    private static String detail(int level, int frames, String place, String route) {
-        int minutes = frames / 30 / 60;
-        return "LV " + level + ", " + (minutes >= 60 ? minutes / 60 + " h " : "") + minutes % 60 + " min" + (place != null ? ", " + place : "") + (route != null ? ", " + route : "");
+    /** The time as the games' own save box has it. */
+    private static String[] summary(String title, String name, int level, int frames, String place, String route) {
+        int seconds = frames / 30;
+        return new String[] { title, name, "LV " + level, seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60, place == null ? "" : place, route == null ? "" : route };
     }
 
     private String[] undertale(String[] l) {
@@ -171,7 +172,7 @@ final class Saves {
         while (flag.applyAsInt(26) == 0 && done < steps.length && steps[done]) done++;
         String[] places = { "Ruins", "Snowdin", "Waterfall", "Hotland", "CORE", "New Home" };
         for (int i = 0; i < places.length; i++) if (places[i].equals(place)) needed = new int[] { 1, 2, 7, 12, 12, 16 }[i];
-        return new String[] { "Save: " + l[0], detail(level, time, place, done >= needed ? "Genocide so far" : kills == 0 ? "No kills" : kills + (kills == 1 ? " kill" : " kills")) };
+        return summary("Save", l[0], level, time, place, done >= needed ? "Genocide so far" : kills == 0 ? "No kills" : kills + (kills == 1 ? " kill" : " kills"));
     }
 
     private String[] deltarune(String[] l, int chapter, int slot, String[] settings) {
@@ -185,7 +186,7 @@ final class Saves {
             if (line.startsWith("[")) here = line.equals("[G_" + chapter + "_" + slot + "]");
             if (here && line.startsWith("SideB=")) sideB = number(line.substring(6).replace("\"", "")) > 0;
         }
-        return new String[] { "Chapter " + chapter + ", slot " + (slot % 3 + 1) + (finished ? ", finished" : "") + ": " + l[0],
-            detail(level, time, finished ? null : place(room), sideB ? "Weird route" : null) };
+        return summary("Chapter " + chapter + ", slot " + (slot % 3 + 1) + (finished ? ", finished" : ""),
+            l[0], level, time, finished ? null : place(room), sideB ? "Weird route" : null);
     }
 }

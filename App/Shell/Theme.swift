@@ -265,6 +265,8 @@ final class MenuFocus: ObservableObject {
     }
 
     @Published var current: UUID?
+    /// Where the heart was seen last, on the whole screen.
+    private(set) static var heart: CGPoint?
     var items: [UUID: Item] = [:]
     var frames: [UUID: CGRect] = [:]
     var back: (() -> Void)?
@@ -288,6 +290,10 @@ final class MenuFocus: ObservableObject {
     static func clearAll() {
         stack.removeAll()
         ControllerManager.shared.menuHandler = nil
+    }
+
+    func rememberHeart() {
+        if let current, let frame = frames[current] { Self.heart = CGPoint(x: frame.minX + 8, y: frame.midY) }
     }
 
     /// Top to bottom, then left to right.
@@ -365,9 +371,13 @@ struct MenuItem<Content: View>: View {
                     focus.frames[id] = proxy.frame(in: .global)
                     DispatchQueue.main.async { focus.settle() }
                 }
-                .onChange(of: proxy.frame(in: .global)) { _, frame in focus.frames[id] = frame }
+                .onChange(of: proxy.frame(in: .global)) { _, frame in
+                    focus.frames[id] = frame
+                    if focus.current == id { focus.rememberHeart() }
+                }
         })
         .simultaneousGesture(TapGesture().onEnded { focus.current = id })
+        .onChange(of: focus.current) { focus.rememberHeart() }
         .onDisappear {
             focus.items[id] = nil
             focus.frames[id] = nil
@@ -441,7 +451,7 @@ private struct SceneBackground: View {
             } else if chosen != "black" {
                 picture(MenuScene(rawValue: chosen) ?? page)
             }
-            if Surprises.snows(on: Date()), !reduceMotion, !calm { Snowfall() }
+            if !reduceMotion, !calm, let season = Weather.today { Weather(season: season) }
         }
     }
 
@@ -804,17 +814,23 @@ extension View {
 /// Our own lines, typed out one letter at a time in a dialogue box.
 struct Typewriter: View {
     let line: String
+    /// The sound of the letters, as in hosts.json.
+    var voice: String?
 
-    var body: some View { Typing(line: line).id(line) } // another line starts anew
+    var body: some View { Typing(line: line, voice: voice).id(line) } // another line starts anew
 }
 
 private struct Typing: View {
     let line: String
+    let voice: String?
     @State private var shown = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // Explicit: the memberwise initializer would be private because of the properties above.
-    init(line: String) { self.line = line }
+    init(line: String, voice: String?) {
+        self.line = line
+        self.voice = voice
+    }
 
     var body: some View {
         // The hidden full line keeps the box from growing while it types.
@@ -829,6 +845,7 @@ private struct Typing: View {
                     try? await Task.sleep(nanoseconds: 45_000_000)
                     if Task.isCancelled { return }
                     shown += 1
+                    if let voice, shown % 2 == 1, line.dropFirst(shown - 1).first?.isLetter == true { MenuMusic.shared.speak(voice) }
                 }
             }
     }
@@ -838,6 +855,7 @@ private struct Typing: View {
 struct Host: View {
     struct Guest: Decodable {
         let picture: String
+        let voice: String
         let lines: [String]
         /// After a choice on the page.
         var react: [String]?
@@ -864,7 +882,7 @@ struct Host: View {
                 PixelBox {
                     HStack(alignment: .top, spacing: 12) {
                         Image(uiImage: picture).interpolation(.none).resizable().scaledToFit().frame(width: 48, height: 48).accessibilityHidden(true)
-                        Typewriter(line: line)
+                        Typewriter(line: line, voice: guest.voice)
                     }
                 }
                 .contentShape(Rectangle())

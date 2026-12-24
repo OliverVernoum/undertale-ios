@@ -1,0 +1,202 @@
+import SwiftUI
+import UIKit
+import UIKit.UIGestureRecognizerSubclass
+
+// What moves in the menus: the start of a battle, who walks by, and the seasons. "Reduce flashing" and the phone's
+// Reduce Motion turn all of it off. The Android app has the same in Lively.java.
+
+/// The heart blinks where it was, then falls into its place, as the games start a battle.
+struct BattleStart: View {
+    let dark: Bool
+    let done: () -> Void
+    @State private var began = Date()
+    #if DEBUG
+    /// `-battlestart YES`, for a photograph
+    static let stands = UserDefaults.standard.bool(forKey: "battlestart")
+    #endif
+
+    init(dark: Bool, done: @escaping () -> Void) {
+        self.dark = dark
+        self.done = done
+    }
+
+    var body: some View {
+        GeometryReader { area in
+            TimelineView(.animation) { context in
+                #if DEBUG
+                let time = Self.stands ? 0.7 : context.date.timeIntervalSince(began)
+                #else
+                let time = context.date.timeIntervalSince(began)
+                #endif
+                let fall = min(1, max(0, (time - 0.5) / 0.4))
+                let frame = area.frame(in: .global), from = MenuFocus.heart ?? CGPoint(x: frame.midX, y: frame.midY)
+                Heart()
+                    .opacity(time >= 0.5 || Int(max(0, time) * 10) % 2 == 0 ? 1 : 0)
+                    .position(x: (from.x - frame.minX) * (1 - fall) + area.size.width / 2 * fall,
+                              y: (from.y - frame.minY) * (1 - fall) + area.size.height * 0.8 * fall)
+            }
+        }
+        .background(Color.black)
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+        .task {
+            MenuMusic.shared.hush()
+            for _ in 1...3 {
+                MenuMusic.shared.speak(dark ? "1 snd_noise" : "0 snd_noise", loud: true)
+                try? await Task.sleep(for: .seconds(1.0 / 6))
+            }
+            MenuMusic.shared.speak(dark ? "1 snd_weaponpull_fast" : "0 snd_battlefall", loud: true)
+            try? await Task.sleep(for: .seconds(0.55))
+            #if DEBUG
+            if Self.stands { return }
+            #endif
+            if !Task.isCancelled { done() }
+        }
+    }
+}
+
+/// How long nobody touched anything.
+@MainActor
+enum Idle {
+    private(set) static var since = Date()
+    private static weak var window: UIWindow?
+
+    static func touched() { since = Date() }
+
+    /// Sees every touch and takes none.
+    private final class Watcher: UIGestureRecognizer {
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            Idle.touched()
+            state = .failed
+        }
+    }
+
+    static func watch() {
+        guard window == nil, let found = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first else { return }
+        window = found
+        let watcher = Watcher()
+        watcher.cancelsTouchesInView = false
+        watcher.delaysTouchesEnded = false
+        found.addGestureRecognizer(watcher)
+    }
+}
+
+struct Walker: Decodable {
+    let game: String
+    let id: String
+    /// "chapter sprite", facing left.
+    let sprite: String
+    let frames: Int
+    /// Points in a second.
+    let speed: Double
+    var rare: Bool?
+
+    static let all: [Walker] = Bundle.main.url(forResource: "walkers", withExtension: "json")
+        .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Walker].self, from: $0) } ?? []
+}
+
+/// After a while without a touch somebody from the player's game walks along the lower edge.
+struct Passersby: View {
+    let dark: Bool
+    @AppStorage(AppSettings.calm) private var calm = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var walk: (pictures: [UIImage], speed: Double, toRight: Bool, began: Date)?
+
+    init(dark: Bool) { self.dark = dark }
+
+    var body: some View {
+        GeometryReader { area in
+            if let walk {
+                TimelineView(.periodic(from: .now, by: 1 / 30)) { context in
+                    let time = context.date.timeIntervalSince(walk.began), picture = walk.pictures[Int(max(0, time) * 6) % walk.pictures.count]
+                    let side = picture.size.width * picture.scale * 2, way = time * walk.speed - side
+                    Image(uiImage: picture).interpolation(.none).resizable().frame(width: side, height: side)
+                        .scaleEffect(x: walk.toRight ? -1 : 1)
+                        .offset(x: ((walk.toRight ? way : area.size.width - side - way) / 2).rounded() * 2, y: area.size.height - side)
+                }
+            }
+        }
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: "\(dark) \(calm) \(reduceMotion)") {
+            walk = nil
+            guard !calm, !reduceMotion else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                #if DEBUG
+                let wait: TimeInterval = UserDefaults.standard.bool(forKey: "hosts") ? 1 : 20
+                #else
+                let wait: TimeInterval = 20
+                #endif
+                guard !Task.isCancelled, Date().timeIntervalSince(Idle.since) > wait, let next = pick() else { continue }
+                walk = next
+                let width = Double(UIScreen.main.bounds.width + (next.pictures.first?.size.width ?? 0) * 4)
+                try? await Task.sleep(for: .seconds(width / next.speed))
+                walk = nil
+                Idle.touched()
+            }
+        }
+    }
+
+    private func pick() -> (pictures: [UIImage], speed: Double, toRight: Bool, began: Date)? {
+        let rare = Int.random(in: 1...66) == 66
+        let ready = Walker.all.filter { $0.game == (dark ? "deltarune" : "undertale") && ($0.rare ?? false) == rare }.compactMap { walker -> (pictures: [UIImage], speed: Double)? in
+            let pictures = (0..<walker.frames).compactMap { Pictures.image("walk_\(walker.id)_\($0)") }
+            return pictures.isEmpty ? nil : (pictures: pictures, speed: walker.speed)
+        }
+        return ready.randomElement().map { ($0.pictures, $0.speed, Bool.random(), Date()) }
+    }
+}
+
+/// Snow, petals, confetti or bats, for a few days of the year.
+struct Weather: View {
+    let season: Surprises.Season
+
+    static var today: Surprises.Season? {
+        #if DEBUG
+        if let name = UserDefaults.standard.string(forKey: "season") { return Surprises.Season(rawValue: name) }
+        #endif
+        return Surprises.season(on: Date(), dark: Game.last == .deltarune)
+    }
+
+    private static let colours: [Surprises.Season: [Int]] = [
+        .snow: [0xFFFFFF], .petals: [0xFFD640, 0xFFEE90], .bats: [0xA070E0],
+        // The seven kinds of soul
+        .confetti: [0xF01838, 0xFF8C1E, 0xFFE040, 0x30D050, 0x40D8F0, 0x3C6CFF, 0xD050E0],
+    ]
+    private static let bat = [["#.......#", "##.#.#.##", "#########", "..#####..", "....#...."], ["...#.#...", "..#####..", ".#######.", "##.###.##", "#...#...#"]]
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1 / 15)) { context in
+            Canvas { canvas, size in
+                let time = context.date.timeIntervalSinceReferenceDate
+                let colours = (Self.colours[season] ?? []).map { rgb in
+                    GraphicsContext.Shading.color(Color(red: Double(rgb >> 16) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255).opacity(0.75))
+                }
+                // On a grid, as pixel art moves
+                func square(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ i: Int) {
+                    canvas.fill(Path(CGRect(x: (x / 3).rounded() * 3, y: (y / 3).rounded() * 3, width: w, height: h)), with: colours[i % colours.count])
+                }
+                if season == .bats {
+                    for i in 0..<8 {
+                        let x = (time * Double(30 + i * 11 % 25) + Double(i * 131)).truncatingRemainder(dividingBy: size.width + 60) - 30
+                        let y = size.height * (0.08 + Double(i * 37 % 80) / 100) + sin(time * 1.5 + Double(i)) * 18
+                        for (row, line) in Self.bat[Int(time * 5 + Double(i)) % 2].enumerated() {
+                            for (column, mark) in line.enumerated() where mark == "#" { square(x + Double(column * 3), y + Double(row * 3), 3, 3, i) }
+                        }
+                    }
+                    return
+                }
+                for i in 0..<45 {
+                    let y = (time * Double(18 + i * 7 % 23) + Double(i * 97)).truncatingRemainder(dividingBy: size.height + 12) - 12
+                    let x = Double(i * 61 % 100) / 100 * size.width + sin(time * 0.6 + Double(i)) * 12
+                    let turned = season != .snow && Int(time * 3 + Double(i)) % 2 == 0, side = Double(i % 3 == 0 ? 6 : 3)
+                    square(x, y, season == .snow ? side : turned ? 6 : 3, season == .snow ? side : turned ? 3 : 6, i)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}

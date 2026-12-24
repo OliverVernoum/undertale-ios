@@ -97,6 +97,7 @@ final class GameTests: XCTestCase {
         func set(_ values: [Int: String]) { for (index, value) in values { lines[index] = value } }
         set([0: "Chara", 1: "3 ", 11: "0", 547: "90", 548: "117000.00"]) // 65 minutes at 30 steps a second
         var save = try XCTUnwrap(SaveSummary.undertale(lines.joined(separator: "\r\n")))
+        XCTAssertEqual(save.clock, "\(save.seconds / 60):" + String(format: "%02d", save.seconds % 60))
         XCTAssertEqual(save.detail, "LV 3, 1 h 5 min, Waterfall, No kills")
         set([11: "40", 30 + 202: "20", 30 + 45: "4", 30 + 52: "1", 30 + 53: "1", 30 + 54: "1", 30 + 57: "2", 30 + 203: "16"])
         save = try XCTUnwrap(SaveSummary.undertale(lines.joined(separator: "\n")))
@@ -255,8 +256,14 @@ final class GameTests: XCTestCase {
         func date(_ month: Int, _ day: Int, _ hour: Int = 12) throws -> Date {
             try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour)))
         }
-        XCTAssertTrue(Surprises.snows(on: try date(12, 24), in: calendar))
-        XCTAssertFalse(Surprises.snows(on: try date(12, 27), in: calendar))
+        // The same days as in Android/tests/SeasonTest.java
+        for (month, day, light, dark) in [(12, 24, "snow", "snow"), (12, 27, "", ""), (12, 31, "confetti", "confetti"), (1, 1, "confetti", "confetti"), (1, 2, "", ""),
+                                          (9, 15, "petals", "petals"), (10, 24, "", ""), (10, 25, "bats", "bats"), (10, 31, "bats", "confetti"), (11, 1, "", "")] {
+            XCTAssertEqual(Surprises.season(on: try date(month, day), dark: false, in: calendar)?.rawValue ?? "", light)
+            XCTAssertEqual(Surprises.season(on: try date(month, day), dark: true, in: calendar)?.rawValue ?? "", dark)
+        }
+        XCTAssertNotEqual(Surprises.line(on: try date(10, 31), luck: 5, dark: true, in: calendar), Surprises.line(on: try date(10, 31), luck: 5, in: calendar))
+        XCTAssertGreaterThan(Walker.all.count, 10)
         XCTAssertTrue(Surprises.line(on: try date(12, 25), luck: 5, in: calendar).contains("snowing"))
         XCTAssertTrue(Surprises.line(on: try date(6, 2, 3), luck: 5, in: calendar).contains("late"))
         XCTAssertEqual(Surprises.line(on: try date(6, 2), luck: 66, in: calendar), "* ...")

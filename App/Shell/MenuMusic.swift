@@ -43,6 +43,7 @@ final class MenuMusic {
 
     /// One blip for one thing the user did. Never call it for a change the app makes itself.
     func blip(_ sound: BSMenuSound) {
+        Idle.touched()
         guard allowed, UserDefaults.standard.bool(forKey: Self.soundsEnabled) else { return }
         GL.makeCurrent()
         if !sessionActive { activateSession() }
@@ -93,13 +94,34 @@ final class MenuMusic {
         guard allowed else { return }
         let dark = GameLibrary.dataWin(for: .deltarune).deletingLastPathComponent()
         callSong = call.songs.lazy.map { ($0.contains("/") ? dark : GameLibrary.gameFolder).appendingPathComponent($0).path }.first { FileManager.default.fileExists(atPath: $0) }
-        stop() // loading closes the device
-        let heard = call.sounds.contains { sound in
-            let parts = sound.split(separator: " ").map(String.init)
-            return bs_menu_call_load((parts[0] == "0" ? GameLibrary.dataWin : dark.appendingPathComponent("chapter\(parts[0])_windows/data.win")).path, parts[1])
-        }
+        let heard = call.sounds.contains(where: load)
         update()
         if heard { blip(BS_MENU_CALL) }
+    }
+
+    /// "chapter sound" from the player's games into the third place, 0 = UNDERTALE.
+    private var loaded: String?
+    private func load(_ sound: String) -> Bool {
+        if loaded == sound { return true }
+        let parts = sound.split(separator: " ").map(String.init), dark = GameLibrary.dataWin(for: .deltarune).deletingLastPathComponent()
+        let good = bs_menu_call_load((parts[0] == "0" ? GameLibrary.dataWin : dark.appendingPathComponent("chapter\(parts[0])_windows/data.win")).path, parts[1])
+        loaded = good ? sound : nil
+        return good
+    }
+
+    /// One letter of somebody's voice, or a sound of a battle's start.
+    func speak(_ sound: String, loud: Bool = false) {
+        guard allowed, UserDefaults.standard.bool(forKey: Self.soundsEnabled), load(sound) else { return }
+        GL.makeCurrent()
+        if !sessionActive { activateSession() }
+        bs_menu_sound(BS_MENU_CALL, Self.level(AppSettings.effectsVolume) * (loud ? 1 : 0.6))
+    }
+
+    /// Until a game starts, or the menus' music does again.
+    func hush() {
+        fade?.cancel()
+        fade = nil
+        bs_menu_music_volume(0)
     }
 
     func hangUp() {
@@ -118,8 +140,8 @@ final class MenuMusic {
         let sounds = Cosmetic.chosen(.sounds).value.split(separator: " ").map(String.init)
         let wanted = dataWin + sounds.joined()
         if soundsFrom != wanted, FileManager.default.fileExists(atPath: dataWin) {
-            stop() // loading closes the device
             soundsFrom = wanted
+            loaded = nil
             // silent blips if it fails
             _ = bs_menu_sounds_load(dataWin, sounds.first ?? "snd_squeak", sounds.last ?? "snd_select")
         }

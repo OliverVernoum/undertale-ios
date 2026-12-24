@@ -21,6 +21,8 @@ public final class MainActivity extends Activity {
     Art art;
     Music music;
     Pictures pictures;
+    Lively lively;
+    String season; // only for the photographs in the emulator, else by the date
     Updates updates;
     Game game;
     GLSurfaceView gl;
@@ -102,6 +104,8 @@ public final class MainActivity extends Activity {
         root.addView(toast, top);
         menus = new FrameLayout(this);
         root.addView(menus, new FrameLayout.LayoutParams(-1, -1));
+        lively = new Lively(this);
+        root.addView(lively, new FrameLayout.LayoutParams(-1, -1));
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
                 DisplayCutout cut = insets.getDisplayCutout();
@@ -124,6 +128,7 @@ public final class MainActivity extends Activity {
             toast(Collections.singletonList("A Soft Landing"));
             open(pages::wardrobe);
         }
+        if (clip.isFile() && getIntent().hasExtra("season")) { season = getIntent().getStringExtra("season"); lively.wait = 1000; pictures.pretend(); }
         if (clip.isFile() && getIntent().hasExtra("report")) try { android.util.Log.i("ReportTest", report().length() + " letters"); } catch (IOException e) { android.util.Log.e("ReportTest", "failed", e); }
         if (clip.isFile() && getIntent().hasExtra("photo")) {
             android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(640, 480, android.graphics.Bitmap.Config.ARGB_8888);
@@ -286,7 +291,7 @@ public final class MainActivity extends Activity {
     }
 
     void back() {
-        if (busy) return;
+        if (busy || lively.isStarting()) return;
         if (stack.size() > 1) {
             stack.remove(stack.size() - 1);
             show(true);
@@ -324,6 +329,9 @@ public final class MainActivity extends Activity {
     }
 
     // ===[ Playing ]===
+
+    /** From a button of the menus, with the heart falling into its place first. */
+    void begin(Game.Run run) { lively.battle(run.deltarune, page == null ? null : page.heart(), () -> play(run)); }
 
     void play(Game.Run run) {
         stack.clear();
@@ -547,7 +555,14 @@ public final class MainActivity extends Activity {
         });
     }
 
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        lively.touched = System.currentTimeMillis();
+        return lively.isStarting() || super.dispatchTouchEvent(event);
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        lively.touched = System.currentTimeMillis();
+        if (lively.isStarting() && !event.isSystem()) return true;
         int code = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN, controller = event.isFromSource(InputDevice.SOURCE_GAMEPAD);
         if (pad.editing) {
