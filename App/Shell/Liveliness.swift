@@ -32,8 +32,7 @@ struct BattleStart: View {
                 let frame = area.frame(in: .global), from = MenuFocus.heart ?? CGPoint(x: frame.midX, y: frame.midY)
                 Heart()
                     .opacity(time >= 0.5 || Int(max(0, time) * 10) % 2 == 0 ? 1 : 0)
-                    .position(x: (from.x - frame.minX) * (1 - fall) + area.size.width / 2 * fall,
-                              y: (from.y - frame.minY) * (1 - fall) + area.size.height * 0.8 * fall)
+                    .position(x: between(from.x - frame.minX, area.size.width / 2, fall), y: between(from.y - frame.minY, area.size.height * 0.8, fall))
             }
         }
         .background(Color.black)
@@ -54,6 +53,8 @@ struct BattleStart: View {
         }
     }
 }
+
+private func between(_ a: CGFloat, _ b: CGFloat, _ part: Double) -> CGFloat { a + (b - a) * CGFloat(part) }
 
 /// How long nobody touched anything.
 @MainActor
@@ -141,11 +142,12 @@ struct Passersby: View {
 
     private func pick() -> (pictures: [UIImage], speed: Double, toRight: Bool, began: Date)? {
         let rare = Int.random(in: 1...66) == 66
-        let ready = Walker.all.filter { $0.game == (dark ? "deltarune" : "undertale") && ($0.rare ?? false) == rare }.compactMap { walker -> (pictures: [UIImage], speed: Double)? in
-            let pictures = (0..<walker.frames).compactMap { Pictures.image("walk_\(walker.id)_\($0)") }
-            return pictures.isEmpty ? nil : (pictures: pictures, speed: walker.speed)
+        let game = dark ? "deltarune" : "undertale"
+        for walker in Walker.all.filter({ $0.game == game && ($0.rare ?? false) == rare }).shuffled() {
+            let pictures = (0..<walker.frames).compactMap { frame in Pictures.image("walk_\(walker.id)_\(frame)") }
+            if !pictures.isEmpty { return (pictures, walker.speed, Bool.random(), Date()) }
         }
-        return ready.randomElement().map { ($0.pictures, $0.speed, Bool.random(), Date()) }
+        return nil
     }
 }
 
@@ -180,8 +182,9 @@ struct Weather: View {
                 }
                 if season == .bats {
                     for i in 0..<8 {
-                        let x = (time * Double(30 + i * 11 % 25) + Double(i * 131)).truncatingRemainder(dividingBy: size.width + 60) - 30
-                        let y = size.height * (0.08 + Double(i * 37 % 80) / 100) + sin(time * 1.5 + Double(i)) * 18
+                        let way: Double = time * Double(30 + i * 11 % 25) + Double(i * 131), height: Double = 0.08 + Double(i * 37 % 80) / 100
+                        let x: Double = way.truncatingRemainder(dividingBy: Double(size.width) + 60) - 30
+                        let y: Double = Double(size.height) * height + sin(time * 1.5 + Double(i)) * 18
                         for (row, line) in Self.bat[Int(time * 5 + Double(i)) % 2].enumerated() {
                             for (column, mark) in line.enumerated() where mark == "#" { square(x + Double(column * 3), y + Double(row * 3), 3, 3, i) }
                         }
@@ -189,8 +192,9 @@ struct Weather: View {
                     return
                 }
                 for i in 0..<45 {
-                    let y = (time * Double(18 + i * 7 % 23) + Double(i * 97)).truncatingRemainder(dividingBy: size.height + 12) - 12
-                    let x = Double(i * 61 % 100) / 100 * size.width + sin(time * 0.6 + Double(i)) * 12
+                    let way: Double = time * Double(18 + i * 7 % 23) + Double(i * 97), column: Double = Double(i * 61 % 100) / 100
+                    let y: Double = way.truncatingRemainder(dividingBy: Double(size.height) + 12) - 12
+                    let x: Double = column * Double(size.width) + sin(time * 0.6 + Double(i)) * 12
                     let turned = season != .snow && Int(time * 3 + Double(i)) % 2 == 0, side = Double(i % 3 == 0 ? 6 : 3)
                     square(x, y, season == .snow ? side : turned ? 6 : 3, season == .snow ? side : turned ? 3 : 6, i)
                 }
