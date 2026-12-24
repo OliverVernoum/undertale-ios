@@ -421,6 +421,8 @@ struct PixelBox<Content: View>: View {
 /// A place behind a menu, darkened so that text stays readable.
 enum MenuScene: String {
     case cave, snow, marsh, forge, ruins
+    /// The marsh's picture, with petals the whole year.
+    case garden
 
     /// The part of the game's picture that a tall phone puts in the middle, as a fraction of its width.
     var focus: CGFloat {
@@ -428,7 +430,7 @@ enum MenuScene: String {
         switch self {
         case .cave: return 0.47
         case .snow: return 0.31
-        case .marsh: return 0.49
+        case .marsh, .garden: return 0.49
         case .forge: return 0.44
         case .ruins: return 0.5
         }
@@ -451,13 +453,13 @@ private struct SceneBackground: View {
             } else if chosen != "black" {
                 picture(MenuScene(rawValue: chosen) ?? page)
             }
-            if !reduceMotion, !calm, let season = Weather.today { Weather(season: season) }
+            if !reduceMotion, !calm, let season = page == .garden ? .petals : Weather.today { Weather(season: season) }
         }
     }
 
     private func picture(_ scene: MenuScene) -> some View {
         GeometryReader { area in
-            if let image = Art.image("scene_" + scene.rawValue) ?? Art.image("scene_cave") {
+            if let image = Art.image("scene_" + (scene == .garden ? .marsh : scene).rawValue) ?? Art.image("scene_cave") {
                 let scale = max(area.size.width / image.size.width, area.size.height / image.size.height)
                 let width = image.size.width * scale, height = image.size.height * scale
                 let x = min(0, max(area.size.width - width, area.size.width / 2 - width * scene.focus))
@@ -885,6 +887,10 @@ struct Host: View {
         /// One for each of `lines` and `react`: "chapter sound", or "" for none.
         var clips: [String]?
         var reactClips: [String]?
+        /// For `react`, else those of `lines`.
+        var reactFaces: [String]?
+        /// While they are the one that is visited in the garden.
+        var song: String?
 
         func clip(for line: String) -> String? {
             for (lines, clips) in [(self.lines, clips), (react ?? [], reactClips)] {
@@ -894,13 +900,13 @@ struct Host: View {
         }
     }
 
-    private static let all: [String: Guest] = Bundle.main.url(forResource: "hosts", withExtension: "json")
+    static let all: [String: Guest] = Bundle.main.url(forResource: "hosts", withExtension: "json")
         .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: Guest].self, from: $0) } ?? [:]
 
     /// The pictures they need, for Pictures.
-    static var faces: [(name: String, sprite: String)] { Set(all.values.flatMap(\.faces)).sorted().flatMap(frames) }
+    static var faces: [(name: String, sprite: String)] { Set(all.values.flatMap { $0.faces + ($0.reactFaces ?? []) }).sorted().flatMap(frames) }
 
-    private static func frames(_ face: String) -> [(name: String, sprite: String)] {
+    static func frames(_ face: String) -> [(name: String, sprite: String)] {
         let parts = face.split(separator: " ")
         return parts.dropFirst(2).map { ("talk_\(parts[1].lowercased())_\($0)", "\(parts[0]) \(parts[1]) \($0)") }
     }
@@ -931,8 +937,9 @@ struct Host: View {
     }
 
     private func face(_ guest: Guest) -> [UIImage] {
-        let at = guest.lines.firstIndex(of: line) ?? 0
-        return Self.frames(guest.faces[min(at, guest.faces.count - 1)]).compactMap { Pictures.image($0.name) }
+        var face = guest.faces[min(guest.lines.firstIndex(of: line) ?? 0, guest.faces.count - 1)]
+        if let own = guest.reactFaces, let at = guest.react?.firstIndex(of: line), at < own.count { face = own[at] }
+        return Self.frames(face).compactMap { Pictures.image($0.name) }
     }
 
     private func next(_ lines: [String]) {

@@ -13,5 +13,12 @@
   {"game": "deltarune", "id": "star", "sprite": "1 spr_starwalker_walk", "frames": 4, "speed": 35},
   {"game": "undertale", "id": "man", "sprite": "0 spr_mysteryman", "frames": 1, "speed": 15, "rare": true},
   {"game": "deltarune", "id": "flowery", "sprite": "5 spr_flowery_walk_left", "frames": 4, "speed": 50, "clips": ["5 snd_flowery_voiceclip_jarona1", "5 snd_flowery_voiceclip_jarona2", "5 snd_flowery_voiceclip_jarona3", "5 snd_flowery_voiceclip_jarona4"]},
-  {"game": "deltarune", "id": "skater", "sprite": "5 spr_flowery_skateboard", "frames": 2, "speed": 130, "right": true, "clips": ["5 snd_flowery_voiceclip_hereicomesanfrandisco_strong", "5 snd_flowery_voiceclip_jarona3"]}
+  {"game": "deltarune", "id": "skater", "sprite": "5 spr_flowery_skateboard", "frames": 2, "speed": 130, "right": true, "clips": ["5 snd_flowery_voiceclip_hereicomesanfrandisco_strong", "5 snd_flowery_voiceclip_jarona3"]},
+  {"game": "deltarune", "id": "aqua", "sprite": "5 spr_aqua_walk_left", "frames": 4, "speed": 45},
+  {"game": "deltarune", "id": "seth", "sprite": "5 spr_seth_walk_left", "frames": 2, "speed": 45},
+  {"game": "deltarune", "id": "blue", "sprite": "5 spr_blue_walk_l", "frames": 4, "speed": 55},
+  {"game": "deltarune", "id": "yellow", "sprite": "5 spr_yellow_walk_left", "frames": 4, "speed": 55},
+  {"game": "deltarune", "id": "orange", "sprite": "5 spr_enemy_orange_walk_left", "frames": 2, "speed": 70, "clips": ["5 snd_jarona_orange1", "5 snd_jarona_orange2"]},
+  {"game": "deltarune", "id": "green", "sprite": "5 spr_enemy_green_walk", "frames": 2, "speed": 40},
+  {"game": "deltarune", "id": "pink", "sprite": "5 spr_pink_walk_left", "frames": 4, "speed": 55, "clips": ["5 snd_pink_mew", "5 snd_pink_laugh_short"]}
 ]

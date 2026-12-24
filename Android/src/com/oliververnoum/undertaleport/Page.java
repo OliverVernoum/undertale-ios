@@ -392,7 +392,7 @@ final class Page extends FrameLayout {
 
     @Override protected void dispatchDraw(Canvas canvas) {
         if (scene != null) drawScene(canvas);
-        String season = scene == null || Lively.calm(main) ? null : main.season != null ? main.season : Surprises.season(Surprises.today(), main.deltarune);
+        String season = scene == null || Lively.calm(main) ? null : main.season != null ? main.season : scene.equals("garden") ? "petals" : Surprises.season(Surprises.today(), main.deltarune);
         if (season != null) Lively.weather(canvas, season, getWidth(), getHeight(), dp);
         super.dispatchDraw(canvas);
         boolean rainbow = main.store.soul() == -1;
@@ -419,7 +419,7 @@ final class Page extends FrameLayout {
 
     private void drawScene(Canvas canvas) {
         boolean wall = scene.startsWith("wall");
-        Bitmap picture = scene.equals("black") ? null : wall ? main.art.get("wall", Integer.parseInt(scene.substring(4))) : main.art.get("scene_" + scene, 0);
+        Bitmap picture = scene.equals("black") ? null : scene.equals("garden") ? main.art.get("scene_marsh", 0) : wall ? main.art.get("wall", Integer.parseInt(scene.substring(4))) : main.art.get("scene_" + scene, 0);
         if (picture == null && !wall && !scene.equals("black")) picture = main.art.get("scene_cave", 0);
         if (picture == null) return;
         paint.setFilterBitmap(false);

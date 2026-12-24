@@ -15,13 +15,15 @@ final class Pictures {
     Pictures(MainActivity main) { this.main = main; folder = new File(main.getFilesDir(), "pictures"); }
 
     Bitmap get(String name) {
+        if (pretending && (name.startsWith("talk_") || name.startsWith("walk_"))) return main.art.heart(0, false);
         Bitmap known = cache.get(name);
         if (known == null && (known = BitmapFactory.decodeFile(new File(folder, name + ".png").getPath())) != null) cache.put(name, known);
         return known;
     }
 
     /** For the photographs in the emulator, which has no game. */
-    void pretend() { for (String name : new String[] { "talk_spr_temmie_lt_0", "talk_spr_temmie_lt_1", "ut_ruins", "walk_papyrus_0", "walk_susie_0" }) cache.put(name, main.art.heart(0, false)); }
+    private boolean pretending;
+    void pretend() { pretending = true; for (String name : new String[] { "talk_spr_temmie_lt_0", "talk_spr_temmie_lt_1", "ut_ruins", "walk_papyrus_0", "walk_susie_0" }) cache.put(name, main.art.heart(0, false)); }
 
     private static String talk(String[] parts, int k) { return "talk_" + parts[1].toLowerCase(Locale.ROOT) + "_" + parts[k]; }
 
@@ -41,9 +43,9 @@ final class Pictures {
         for (int i = 0; i < main.store.walkers.length(); i++) for (int frame = 0; frame < main.store.walkers.optJSONObject(i).optInt("frames"); frame++)
             want(wanted, "walk_" + main.store.walkers.optJSONObject(i).optString("id") + "_" + frame, main.store.walkers.optJSONObject(i).optString("sprite") + " " + frame);
         for (Iterator<String> hosts = main.store.hosts.keys(); hosts.hasNext();) {
-            org.json.JSONArray faces = main.store.hosts.optJSONObject(hosts.next()).optJSONArray("faces");
-            for (int i = 0; i < faces.length(); i++) {
-                String[] parts = faces.optString(i).split(" ");
+            JSONObject host = main.store.hosts.optJSONObject(hosts.next());
+            for (String kind : new String[] { "faces", "reactFaces" }) for (int i = 0; host.has(kind) && i < host.optJSONArray(kind).length(); i++) {
+                String[] parts = host.optJSONArray(kind).optString(i).split(" ");
                 for (int k = 2; k < parts.length; k++) want(wanted, talk(parts, k), parts[0] + " " + parts[1] + " " + parts[k]);
             }
         }

@@ -105,6 +105,7 @@ struct Cosmetic: Equatable {
         .init(.darkSong, "church", "Church", "quiet_church.ogg", "dr_church"),
         .init(.darkSong, "cafe", "Flower cafe", "flower_cafe.ogg", "dr_garden"),
         .init(.darkSong, "castle", "Flower Castle", "flower_castle.ogg", "dr_fcastle"),
+        .init(.darkSong, "flowery", "Flowery", "flowery.ogg", "dr_bouquet"),
         .init(.darkSong, "legend", "The legend", "legend.ogg", "dr_week"),
         .init(.darkSong, "joker", "The prisoner", "joker.ogg", "dr_jevil"),
 

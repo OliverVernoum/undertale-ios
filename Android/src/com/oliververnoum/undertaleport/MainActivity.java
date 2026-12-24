@@ -129,6 +129,7 @@ public final class MainActivity extends Activity {
             open(pages::wardrobe);
         }
         if (clip.isFile() && getIntent().hasExtra("season")) { season = getIntent().getStringExtra("season"); lively.wait = 1000; pictures.pretend(); }
+        if (clip.isFile() && getIntent().hasExtra("garden")) { deltarune = true; pictures.pretend(); open(pages::home); open(pages::garden); }
         if (clip.isFile() && getIntent().hasExtra("save")) {
             String[] save = new String[549];
             Arrays.fill(save, "0");

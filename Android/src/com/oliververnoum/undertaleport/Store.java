@@ -198,7 +198,7 @@ final class Store {
 
     // ===[ Achievements ]===
 
-    private JSONObject json(String key) {
+    JSONObject json(String key) {
         try { return new JSONObject(prefs.getString(key, "{}")); } catch (JSONException e) { return new JSONObject(); }
     }
 

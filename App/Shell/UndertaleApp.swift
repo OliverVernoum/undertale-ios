@@ -16,7 +16,7 @@ struct UndertaleApp: App {
 @MainActor
 final class AppModel: ObservableObject {
     enum Screen: Equatable {
-        case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun), awards, wardrobe, phone
+        case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun), awards, wardrobe, phone, garden
         // Only reached by the DEBUG launch argument, for screenshots.
         case page(SettingsView.Page), preview(pause: Bool), saves
     }
@@ -107,6 +107,9 @@ extension AppModel {
             _ = AwardCenter.shared.unlock(ids: ["ut_ruins", "ut_snowdin", "ut_waterfall", "ut_core", "dr_ch1"])
             screen = .wardrobe
         case "phone": screen = .phone
+        case "garden":
+            game = .deltarune
+            screen = .garden
         case "door":
             UserDefaults.standard.set(66, forKey: Extras.fun)
             screen = .page(.extras)
@@ -168,6 +171,8 @@ struct RootView: View {
                 WardrobeView { model.screen = model.homeScreen }
             case .awards:
                 AwardsView(game: model.game) { model.screen = model.homeScreen }
+            case .garden:
+                GardenView { model.screen = model.homeScreen }
             case .phone:
                 PhoneView { model.screen = model.homeScreen }
             case .preview(let pause):
@@ -190,7 +195,7 @@ struct RootView: View {
             }
         }
         .updateDialogs(isActive: !model.showSettings && looks.progress == nil && library.message == nil
-            && [.home, .chooser, .deltaruneHome, .wardrobe, .phone, .page(.extras)].contains(model.screen))
+            && [.home, .chooser, .deltaruneHome, .wardrobe, .phone, .garden, .page(.extras)].contains(model.screen))
         .onOpenURL { UpdatePacks.shared.open($0) }
         .onAppear {
             updateMusic(model.screen)

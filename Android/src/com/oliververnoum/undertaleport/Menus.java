@@ -43,6 +43,10 @@ final class Menus {
         page.button("Achievements", "icon_awards", null, () -> main.open(this::awards));
         page.button("Wardrobe", "icon_wardrobe", null, () -> main.open(this::wardrobe));
         if (!dr) page.button("Mods and extras", "icon_extras", null, () -> main.open(this::extras));
+        if (dr && main.pictures.face(store.hosts.optJSONObject("garden.aqua").optJSONArray("faces").optString(0)).length > 0) page.button("Garden", "icon_flower", null, () -> {
+            flower = FLOWERS[new Random().nextInt(FLOWERS.length)];
+            main.open(this::garden);
+        });
         page.button("Settings", "icon_settings", null, () -> main.open(this::settings));
         page.button("Saves", "icon_saves", null, () -> main.open(this::saves));
         page.box(null).typed(null, line -> "", store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines, dr), null, line -> {
@@ -69,6 +73,8 @@ final class Menus {
         Random random = new Random();
         return page.box(null).typed(line -> {
             int at = 0;
+            for (int i = 0; host.has("reactFaces") && i < host.optJSONArray("react").length(); i++)
+                if (host.optJSONArray("react").optString(i).equals(line)) return main.pictures.face(host.optJSONArray("reactFaces").optString(i));
             for (int i = 0; i < lines.length(); i++) if (lines.optString(i).equals(line)) at = i;
             return main.pictures.face(faces.optString(at));
         }, line -> {
@@ -80,6 +86,28 @@ final class Menus {
             do next = lines.optString(random.nextInt(lines.length())); while (next.equals(line));
             return next;
         });
+    }
+
+    private static final String[] FLOWERS = { "aqua", "seth", "blue", "yellow", "orange", "green", "pink", "flowery" };
+    private String flower = FLOWERS[0];
+
+    /** The flowers of DELTARUNE's chapter 5, as GardenView.swift: somebody to visit, each with their own song. */
+    Page garden() {
+        JSONObject met = store.json("garden.met");
+        boolean all = met.length() == FLOWERS.length;
+        try {
+            met.put(flower, true);
+            store.set("garden.met", met.toString());
+            main.music.call(new JSONObject().put("sounds", new org.json.JSONArray()).put("songs", new org.json.JSONArray().put(store.hosts.optJSONObject("garden." + flower).optString("song"))));
+        } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
+        Page page = host(page("GARDEN", "garden"), "garden." + flower, false).box(null);
+        for (String name : FLOWERS) {
+            android.graphics.Bitmap[] face = main.pictures.face(store.hosts.optJSONObject("garden." + name).optJSONArray("faces").optString(0));
+            page.line(face.length > 0 ? face[0] : null, "icon_flower", name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1), null, met.has(name) ? "*" : null, name.equals(flower), () -> { flower = name; main.refresh(); });
+        }
+        page.note(met.length() + " of " + FLOWERS.length + " visited");
+        if (!all && met.length() == FLOWERS.length) page.post(() -> main.found("dr_bouquet"));
+        return page.end("Back");
     }
 
     private String number = "", heard = "";

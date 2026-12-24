@@ -4,6 +4,13 @@ import SwiftUI
 struct HomeButtons: View {
     @ObservedObject var model: AppModel
     let saves: () -> Void
+    @ObservedObject private var pictures = Pictures.shared
+
+    // Explicit: the memberwise initializer would be private because of the property above.
+    init(model: AppModel, saves: @escaping () -> Void) {
+        self.model = model
+        self.saves = saves
+    }
 
     var body: some View {
         PixelButton(title: "Play", icon: "icon_play") { model.begin(.playing) }
@@ -12,6 +19,9 @@ struct HomeButtons: View {
         PixelButton(title: "Wardrobe", icon: "icon_wardrobe") { model.screen = .wardrobe }
         if model.game.hasUndertaleFeatures {
             PixelButton(title: "Mods and extras", icon: "icon_extras") { model.screen = .page(.extras) }
+        }
+        if model.game == .deltarune, Garden.isOpen {
+            PixelButton(title: "Garden", icon: "icon_flower") { model.screen = .garden }
         }
         PixelButton(title: "Settings", icon: "icon_settings") { model.showSettings = true }
         PixelButton(title: "Saves", icon: "icon_saves", action: saves)
