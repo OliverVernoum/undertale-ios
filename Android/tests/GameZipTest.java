@@ -18,11 +18,13 @@ public final class GameZipTest {
 
     static String add(File game, InputStream zip) {
         // In the made-up files the text is the name
-        try (InputStream in = zip) { return "" + GameZip.add(in, game, f -> f.length() < 100 ? new String(Files.readAllBytes(f.toPath())) : "DELTARUNE", null); }
+        try (InputStream in = zip) { return "" + GameZip.add(in, game, f -> f.length() < 100 ? text(f.getParentFile(), f.getName()) : "DELTARUNE", null); }
         catch (IOException e) { return e.getMessage(); }
     }
 
-    static String text(File game, String path) throws IOException { return new String(Files.readAllBytes(new File(game, path).toPath())); }
+    static String text(File game, String path) {
+        try { return new String(Files.readAllBytes(new File(game, path).toPath())); } catch (IOException e) { throw new UncheckedIOException(e); }
+    }
 
     public static void main(String[] zips) throws IOException {
         File game = new File(Files.createTempDirectory("zip").toFile(), "deltarune");
