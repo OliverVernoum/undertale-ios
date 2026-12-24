@@ -254,7 +254,7 @@ final class Menus {
         }
         Page page = page("ACHIEVEMENTS", dr ? "forge" : "ruins").box(null).text(have + " of " + list.size(), Art.YELLOW)
             .toggle("Tell me while I play", null, "awards.popUps", true, null);
-        page.note("Assist and practice do not count for fights without a hit. Loading an old save also counts what it has done.").box(null);
+        page.note("They count in the story and in the dojo. Assist and practice do not count for fights without a hit. Loading an old save also counts what it has done.").box(null);
         for (JSONObject award : list) {
             long when = store.earned(award.optString("id"));
             boolean secret = when == 0 && award.optBoolean("hidden");
@@ -266,7 +266,12 @@ final class Menus {
 
     Page wardrobe() {
         String[][] kinds = { { "soul", "Soul colour" }, { "backdrop", "Backdrop" }, { "song", "Menu song" }, { "darkSong", "Song in DELTARUNE's menus" }, { "sounds", "Menu sounds" } };
-        Page page = page("WARDROBE", "marsh");
+        int have = 0;
+        for (int i = 0; i < store.wardrobe.length(); i++) {
+            JSONObject item = store.wardrobe.optJSONObject(i);
+            if (item.isNull("award") || store.earned(item.optString("award")) != 0) have++;
+        }
+        Page page = page("WARDROBE", "marsh").box(null).text(have + " of " + store.wardrobe.length(), Art.YELLOW);
         page.note("Achievements unlock more. The soul's colour shows in the menus and in the Battle Dojo. In a fight, souls that change the rules keep their own colours.");
         for (String[] kind : kinds) {
             page.box(kind[1]);
