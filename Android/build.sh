@@ -23,7 +23,7 @@ done
 mkdir -p "$work/classes" "$work/assets" "$work/dex"
 cp "$root/App/Assets/awards.json" "$root/App/Assets/PixelType.ttf" "$work/assets/"
 python3 "$here/tools/wardrobe.py" "$root/App/Shell/Wardrobe.swift" > "$work/assets/wardrobe.json"
-javac -nowarn -source 8 -target 8 -bootclasspath "$jar" -d "$work/classes" $(find "$here/src" -name '*.java')
+javac -nowarn -source 8 -target 8 -bootclasspath "$jar:$tools/core-lambda-stubs.jar" -d "$work/classes" $(find "$here/src" -name '*.java')
 "$tools/d8" --release --min-api 24 --lib "$jar" --output "$work/dex" $(find "$work/classes" -name '*.class')
 "$tools/aapt2" compile --dir "$here/res" -o "$work/res.zip"
 "$tools/aapt2" link -I "$jar" --manifest "$here/AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 34 \
