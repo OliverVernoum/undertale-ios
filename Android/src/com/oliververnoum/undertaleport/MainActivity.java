@@ -260,11 +260,12 @@ public final class MainActivity extends Activity {
     void refresh() { show(false); }
 
     private void show(boolean top) {
-        int scroll = !top && page != null ? page.scroll.getScrollY() : 0;
+        int scroll = !top && page != null ? page.scroll.getScrollY() : 0, place = !top && page != null ? page.place() : -1;
         menus.removeAllViews();
         page = null;
         if (stack.isEmpty()) return;
         page = stack.get(stack.size() - 1).build();
+        page.place(place);
         menus.addView(page, new FrameLayout.LayoutParams(-1, -1));
         Page now = page;
         now.post(() -> { now.scroll.scrollTo(0, scroll); if (now.first != null && !now.isInTouchMode()) now.first.requestFocus(); });

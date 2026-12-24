@@ -16,6 +16,7 @@ final class Page extends FrameLayout {
     private final String scene;
     private final Paint paint = new Paint();
     View first;
+    private final java.util.ArrayList<View> stops = new java.util.ArrayList<>();
     private int taps;
 
     Page(MainActivity main, String title, String scene, boolean see) {
@@ -177,6 +178,7 @@ final class Page extends FrameLayout {
             LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(0, -2, 1);
             at.setMargins(px(22), px(4), 0, px(4));
             line.addView(key, at);
+            stops.add(key);
             if (first == null) { first = key; heartAt = key; }
         }
         box.addView(line);
@@ -226,6 +228,7 @@ final class Page extends FrameLayout {
         outer.leftMargin = px(24);
         outer.topMargin = outer.bottomMargin = px(boxed ? 4 : 0);
         box.addView(row, outer);
+        stops.add(row);
         if (first == null) { first = row; heartAt = row; }
         return right;
     }
@@ -286,6 +289,7 @@ final class Page extends FrameLayout {
             @Override public void onStopTrackingTouch(SeekBar b) {}
         });
         box.addView(bar);
+        stops.add(bar);
         return this;
     }
 
@@ -301,6 +305,10 @@ final class Page extends FrameLayout {
     // ===[ Behind it ]===
 
     private void point(View view) { heartAt = view; invalidate(); }
+
+    /** Where the heart is, to put it there again when the page was built anew. */
+    int place() { return stops.indexOf(heartAt); }
+    void place(int i) { if (i >= 0 && i < stops.size()) first = heartAt = stops.get(i); }
 
     @Override protected void dispatchDraw(Canvas canvas) {
         if (scene != null) drawScene(canvas);

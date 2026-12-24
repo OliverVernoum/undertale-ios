@@ -422,7 +422,10 @@ final class Menus {
             .text("It runs on Butterscotch, a free GameMaker engine. The app and the engine are free software under the GNU AGPL 3, without any warranty.", Art.WHITE);
         page.button("Source code", null, () -> main.web("https://github.com/OliverVernoum/undertale-ios"));
         page.box("Licences");
-        for (String part : store.asset("licences.txt").split("\n\n")) page.line(part, null, null, false, () -> {}).setTextSize(12); // lines, so that a remote can move through them
+        for (String part : store.asset("licences.txt").trim().split("\\n\\s*\\n")) { // lines, so that a remote can move through them
+            String[] first = part.split("\\n", 2);
+            page.line(first[0], first.length > 1 ? first[1] : null, null, false, () -> {});
+        }
         return page.end("Back");
     }
 
