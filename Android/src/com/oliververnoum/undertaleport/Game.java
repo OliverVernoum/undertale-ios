@@ -1,0 +1,187 @@
+package com.oliververnoum.undertaleport;
+
+import android.os.*;
+import java.io.File;
+import java.util.*;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
+
+/** The loop, on the GL thread: GameViewController.tick. The picture is copied to the screen at every refresh, the game steps at its own pace. */
+final class Game implements android.opengl.GLSurfaceView.Renderer {
+    /** What to run. `battles` null = the story. */
+    static final class Run {
+        boolean deltarune;
+        int[] battles;
+        int level = 1, practice;
+        boolean heal = true, slow, mewMew;
+        String title;
+        boolean isPractice() { return practice != 0 || slow; }
+    }
+
+    private final MainActivity main;
+    private int screenW, screenH, fbo, madeWall;
+    private long last, lastBuzz;
+    private double owed;
+    private int soundSpeed, buttonsBefore;
+    // Set by the UI thread
+    volatile Run run;
+    volatile boolean active;
+    volatile android.graphics.Rect picture = new android.graphics.Rect(0, 0, 640, 480);
+    final ConcurrentLinkedQueue<Integer> typed = new ConcurrentLinkedQueue<>();
+    // The dojo's result
+    double seconds;
+    int hits;
+
+    Game(MainActivity main) { this.main = main; }
+
+    @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+        boolean lost = Engine.isRunning();
+        Engine.newContext();
+        fbo = 0;
+        if (lost) { // its pictures are gone with the old context
+            Engine.stop();
+            main.runOnUiThread(() -> main.left("Android took the picture away while the game was in the background. Your last save is safe.", null));
+        }
+    }
+
+    @Override public void onSurfaceChanged(GL10 gl, int w, int h) { screenW = w; screenH = h; }
+
+    @Override public void onDrawFrame(GL10 gl) {
+        if (active && run != null) tick();
+        android.graphics.Rect p = picture;
+        Engine.present(p.left, p.top, p.width(), p.height(), screenW, screenH, run != null);
+    }
+
+    void applySettings() {
+        Store s = main.store;
+        Run now = run;
+        boolean dojo = now != null && now.battles != null, dr = now != null && now.deltarune;
+        Engine.volumes(s.volume("masterVolume"), s.volume("musicVolume"), s.volume("effectsVolume"));
+        Engine.options(s.on("calm"), s.soul(), dojo ? now.practice : 0);
+        if (dojo) Engine.assist(100, false, 0, false, false);
+        else Engine.assist(s.number("assist.damage", 100), s.on("assist.mercy"), s.number("assist.run", 0), s.on("assist.retry"), s.on("assist.skip"));
+        if (dr) Engine.extras(new int[11]);
+        else Engine.extras(new int[] {
+            main.portrait() ? 0 : s.number("extras.border", 0), s.number("extras.title", 0), bit("extras.consoleContent"), bit("extras.coloredSprites"),
+            bit("extras.battleBackgrounds"), bit("extras.damagedSprites"), bit("extras.attackSigns"), bit("extras.itemInfo"),
+            s.on("extras.madMewMew", true) ? 1 : 0, main.mewSkin(), s.number("extras.funValue", 0) });
+    }
+
+    private int bit(String key) { return main.store.on(key) ? 1 : 0; }
+
+    private boolean start() {
+        Run r = run;
+        main.music.stop();
+        applySettings();
+        seconds = 0;
+        hits = 0;
+        madeWall = 0;
+        Engine.awards(r.battles == null ? main.store.watched(r.deltarune) : "");
+        // DELTARUNE is many times larger. UNDERTALE's extras draw into its pages, so they stay loaded.
+        android.app.ActivityManager.MemoryInfo memory = new android.app.ActivityManager.MemoryInfo();
+        main.getSystemService(android.app.ActivityManager.class).getMemoryInfo(memory);
+        Engine.memory(r.deltarune, r.deltarune ? memory.totalMem / 8 : 0);
+        String data = main.store.data(r.deltarune).getPath();
+        boolean ok = r.battles == null ? Engine.start(data, main.store.saves(r.deltarune).getPath(), fbo)
+            : Engine.startDojo(r.mewMew ? 2 : r.deltarune ? 1 : 0, data, main.store.scratch().getPath(), fbo, r.battles, r.level, r.heal);
+        applySettings(); // the volumes only reach a sound device that is there
+        last = 0;
+        soundSpeed = 1;
+        return ok;
+    }
+
+    private void tick() {
+        android.graphics.Rect p = picture;
+        fbo = Engine.resize(Math.max(1, p.width()), Math.max(1, p.height()));
+        if (!Engine.isRunning()) {
+            if (!start()) leave(Engine.error().isEmpty() ? "The game could not be started." : Engine.error());
+            main.runOnUiThread(() -> main.loading(false));
+            return;
+        }
+        Run r = run;
+        double step = 1.0 / Math.max(1, Engine.hz()), slack = 0.002;
+        boolean fast = main.pad.fast || main.fastKey;
+        int fastSpeed = main.store.number("controls.fastSpeed", 3);
+        double speed = (fast ? fastSpeed : 1) * (r.slow ? 0.5 : 1);
+        int sound = fast && main.store.on("controls.fastMusic", true) ? fastSpeed : 1;
+        if (sound != soundSpeed) Engine.soundSpeed(soundSpeed = sound);
+        int most = fast ? 2 * fastSpeed : 2;
+        long now = System.nanoTime();
+        owed = last == 0 ? step : owed + Math.max(0, now - last) / 1e9 * speed;
+        last = now;
+        for (int steps = 0; owed >= step - slack && steps < most;) {
+            owed -= step;
+            steps++;
+            Engine.beginFrame();
+            for (Integer c; (c = typed.poll()) != null;) Engine.text(c);
+            main.keys.flush();
+            int result = Engine.step(p.width(), p.height(), (float) step);
+            feel(Engine.events());
+            takeAwards();
+            if (result == Engine.EXIT) { finished(); return; }
+            if (r.battles != null && !Engine.dojoWaiting()) seconds += step;
+            // A slow phone must still show pictures while it hurries.
+            if (steps > 1 && System.nanoTime() - now > 30_000_000) { owed = Math.min(owed, step); break; }
+        }
+        if (owed >= step - slack) owed = 0; // too far behind: never spiral
+        main.menuOpen = Engine.menuOpen();
+        main.wantText(!r.deltarune && Engine.wantsText());
+        int area = r.deltarune ? Engine.lookArea() : Engine.area();
+        if (area != 0 && area != madeWall) {
+            madeWall = area;
+            File wall = main.art.wallFile(area);
+            boolean made = r.deltarune && !wall.isFile() && Engine.saveWall(area, wall.getPath());
+            main.runOnUiThread(() -> main.areaChanged(area, made));
+        }
+    }
+
+    private void feel(int events) {
+        if ((events & 1) != 0) hits++;
+        if (events == 0 || !main.store.on("controls.hitHaptics", true) || System.currentTimeMillis() - lastBuzz < 120) return;
+        lastBuzz = System.currentTimeMillis();
+        Vibrator vibrator = main.getSystemService(Vibrator.class);
+        if (vibrator == null || !vibrator.hasVibrator()) return;
+        long time = (events & 1) != 0 ? 40 : 18;
+        if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createOneShot(time, VibrationEffect.DEFAULT_AMPLITUDE)); else vibrator.vibrate(time);
+    }
+
+    private void takeAwards() {
+        List<String> ids = null;
+        for (String id; (id = Engine.award()) != null;) { if (ids == null) ids = new ArrayList<>(); ids.add(id); }
+        if (ids == null) return;
+        List<String> titles = main.store.unlock(ids);
+        if (titles.isEmpty() || !main.store.on("awards.popUps", true)) return;
+        Engine.awardSound();
+        main.runOnUiThread(() -> main.toast(titles));
+    }
+
+    private void finished() {
+        Run r = run;
+        String error = Engine.error();
+        String result = null;
+        if (r.battles != null) {
+            result = main.store.finish(Engine.dojoWon(r.deltarune), r.battles.length, seconds, hits, r.title, r.isPractice());
+            for (String title : main.store.checkDojo()) result = (result == null ? "" : result + "\n") + "Achievement: " + title;
+        }
+        leave(error.isEmpty() ? null : error, result);
+    }
+
+    private void leave(String error) { leave(error, null); }
+
+    void leave(String error, String result) {
+        active = false;
+        Engine.stop();
+        main.runOnUiThread(() -> main.left(error, result));
+    }
+
+    /** From the UI thread by queueEvent: the picture and sound rest while a menu is up. */
+    void setActive(boolean on) {
+        if (Engine.isRunning() && on != active) {
+            if (on) applySettings(); else Engine.releaseKeys();
+            Engine.audio(on);
+        }
+        active = on;
+        last = 0;
+    }
+}

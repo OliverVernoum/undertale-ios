@@ -1,0 +1,46 @@
+name: Build Android app
+on:
+  push:
+    branches: [android]
+permissions:
+  contents: write # pushes the app without any game to the "apk" branch
+concurrency:
+  group: android
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir out
+          VERSION=$GITHUB_RUN_NUMBER bash Android/build.sh out/empty.apk > out/build.log 2>&1 || { grep -E 'error|undefined' out/build.log | head -60; tail -5 out/build.log; touch failed; }
+          tail -3 out/build.log
+      - name: Sign one with stand-ins and check it
+        run: |
+          [ ! -e failed ]
+          pip -q install cryptography pillow
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 30 -subj /CN=test 2>/dev/null
+          mkdir -p game/chapters dr/chapter1_windows && for f in game dr dr/chapter1_windows; do head -c 3000 /dev/urandom > $f/data.win; done
+          python3 Android/tools/apk.py out/empty.apk test.apk key.pem cert.pem --game game --deltarune dr
+          "$(ls -d $ANDROID_HOME/build-tools/3* | sort -V | tail -1)"/apksigner verify --verbose --min-sdk-version 24 test.apk | tee out/verify.log
+          "$(ls -d $ANDROID_HOME/build-tools/3[5-9]* | sort -V | tail -1)"/zipalign -c -P 16 -v 4 test.apk | tail -1 | tee -a out/verify.log
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Try it in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash Android/tools/try.sh
+      - name: Save to the apk branch
+        if: always()
+        run: |
+          cd out && git init -q -b apk && git add -A
+          git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Android app without a game, $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" apk
