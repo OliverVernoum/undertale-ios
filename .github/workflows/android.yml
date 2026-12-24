@@ -19,7 +19,7 @@ jobs:
           mkdir t
           javac -d t Android/src/com/oliververnoum/undertaleport/GameZip.java Android/tests/GameZipTest.java
           java -cp t com.oliververnoum.undertaleport.GameZipTest
-          curl -sfL -o json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          curl -sfL --retry 5 --retry-all-errors -o json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
           cp="json.jar:$(ls $ANDROID_HOME/platforms/android-3[4-9]*/android.jar | sort -V | head -1)"
           python3 Android/tools/shared.py . assets
           javac -nowarn -cp "$cp" -d t $(find Android/src Android/tests -name '*.java') || touch failed
