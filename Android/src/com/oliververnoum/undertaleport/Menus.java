@@ -63,11 +63,15 @@ final class Menus {
     /** Somebody from the player's games at the top of a page, with a word for whoever taps them. */
     private Page host(Page page, String name, boolean react) {
         JSONObject host = store.hosts.optJSONObject(name);
-        android.graphics.Bitmap picture = main.pictures.get(host.optString("picture"));
-        if (picture == null) return page;
+        org.json.JSONArray faces = host.optJSONArray("faces");
+        if (main.pictures.face(faces.optString(0)).length == 0) return page;
         org.json.JSONArray lines = host.optJSONArray("lines"), first = react && host.has("react") ? host.optJSONArray("react") : lines;
         Random random = new Random();
-        return page.box(null).typed(picture, first.optString(random.nextInt(first.length())), host.optString("voice"), line -> {
+        return page.box(null).typed(line -> {
+            int at = 0;
+            for (int i = 0; i < lines.length(); i++) if (lines.optString(i).equals(line)) at = i;
+            return main.pictures.face(faces.optString(at));
+        }, first.optString(random.nextInt(first.length())), host.optString("voice"), line -> {
             String next;
             do next = lines.optString(random.nextInt(lines.length())); while (next.equals(line));
             return next;

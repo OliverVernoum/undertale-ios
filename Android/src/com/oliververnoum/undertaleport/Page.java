@@ -137,12 +137,14 @@ final class Page extends FrameLayout {
         return view;
     }
 
-    /** Letters that come one by one, with a picture or null, and with the sound of a voice (hosts.json) or null. `tapped` gets what is there and gives the next, null = leave it. */
-    Page typed(Bitmap picture, String text, String voice, java.util.function.UnaryOperator<String> tapped) {
+    /** Letters that come one by one, with whoever says a line (one picture, or some that take turns) or null, and with the sound of a voice (hosts.json) or null. `tapped` gets what is there and gives the next, null = leave it. */
+    Page typed(java.util.function.Function<String, Bitmap[]> speaker, String text, String voice, java.util.function.UnaryOperator<String> tapped) {
         TextView[] view = new TextView[1];
         String[] now = { text };
+        Pixels[] head = new Pixels[1];
         Runnable type = () -> {
             String line = now[0];
+            Bitmap[] face = speaker == null ? new Bitmap[0] : speaker.apply(line);
             android.text.SpannableString letters = new android.text.SpannableString(line);
             android.text.style.ForegroundColorSpan none = new android.text.style.ForegroundColorSpan(0);
             view[0].post(new Runnable() { // the hidden rest keeps the box from growing
@@ -152,6 +154,7 @@ final class Page extends FrameLayout {
                     letters.removeSpan(none);
                     if (shown < line.length()) letters.setSpan(none, shown, line.length(), 0);
                     view[0].setText(letters);
+                    if (face.length > 0 && shown % 3 == 0 || face.length > 0 && shown == line.length()) head[0].show(face[shown == line.length() ? 0 : shown / 3 % face.length]);
                     if (voice != null && shown % 2 == 1 && Character.isLetter(line.charAt(shown - 1)) && view[0].isAttachedToWindow()) main.music.speak(voice, 0.6f);
                     if (shown++ < line.length() && (shown == 1 || view[0].isAttachedToWindow())) view[0].postDelayed(this, 45);
                 }
@@ -165,10 +168,15 @@ final class Page extends FrameLayout {
         });
         FrameLayout row = (FrameLayout) box.getChildAt(box.getChildCount() - 1);
         view[0] = (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(0);
-        if (picture != null) {
-            ((LayoutParams) row.getChildAt(0).getLayoutParams()).leftMargin = px(60);
-            row.setMinimumHeight(px(66));
-            row.addView(new Pixels(picture, false), new LayoutParams(px(48), px(48), Gravity.CENTER_VERTICAL | Gravity.LEFT));
+        if (speaker != null) {
+            Bitmap first = speaker.apply(text)[0];
+            head[0] = new Pixels(first, false);
+            ((LayoutParams) row.getChildAt(0).getLayoutParams()).leftMargin = px(80);
+            row.setMinimumHeight(px(88));
+            int side = Math.max(1, px(72) / first.getWidth()) * first.getWidth(); // whole pixels stay square
+            LayoutParams at = new LayoutParams(side, side, Gravity.CENTER_VERTICAL | Gravity.LEFT);
+            at.leftMargin = (px(72) - side) / 2;
+            row.addView(head[0], at);
         }
         type.run();
         return this;

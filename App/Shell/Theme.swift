@@ -816,23 +816,40 @@ struct Typewriter: View {
     let line: String
     /// The sound of the letters, as in hosts.json.
     var voice: String?
+    /// Whoever speaks: the pictures take turns while there are letters coming.
+    var face: [UIImage] = []
 
-    var body: some View { Typing(line: line, voice: voice).id(line) } // another line starts anew
+    var body: some View { Typing(line: line, voice: voice, face: face).id(line) } // another line starts anew
 }
 
 private struct Typing: View {
     let line: String
     let voice: String?
+    let face: [UIImage]
     @State private var shown = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var scale
 
     // Explicit: the memberwise initializer would be private because of the properties above.
-    init(line: String, voice: String?) {
+    init(line: String, voice: String?, face: [UIImage]) {
         self.line = line
+        self.face = face
         self.voice = voice
     }
 
     var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            if let first = face.first {
+                // Whole pixels of the screen for each of the picture
+                let unit = max(1, (72 * scale / first.size.width).rounded(.down)), side = first.size.width * unit / scale
+                Image(uiImage: shown < line.count ? face[shown / 3 % face.count] : first).interpolation(.none).resizable().frame(width: side, height: side)
+                    .frame(width: 72).accessibilityHidden(true)
+            }
+            words
+        }
+    }
+
+    private var words: some View {
         // The hidden full line keeps the box from growing while it types.
         Text(line).hidden().overlay(alignment: .topLeading) { Text(String(line.prefix(shown))) }
             .font(Theme.font(.body))
@@ -854,8 +871,9 @@ private struct Typing: View {
 /// Somebody from the player's games at the top of a page, with a word for whoever taps them. From App/Assets/hosts.json.
 struct Host: View {
     struct Guest: Decodable {
-        let picture: String
         let voice: String
+        /// One for each line: chapter, sprite and its one or two frames.
+        let faces: [String]
         let lines: [String]
         /// After a choice on the page.
         var react: [String]?
@@ -863,6 +881,14 @@ struct Host: View {
 
     private static let all: [String: Guest] = Bundle.main.url(forResource: "hosts", withExtension: "json")
         .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: Guest].self, from: $0) } ?? [:]
+
+    /// The pictures they need, for Pictures.
+    static var faces: [(name: String, sprite: String)] { Set(all.values.flatMap(\.faces)).sorted().flatMap(frames) }
+
+    private static func frames(_ face: String) -> [(name: String, sprite: String)] {
+        let parts = face.split(separator: " ")
+        return parts.dropFirst(2).map { ("talk_\(parts[1].lowercased())_\($0)", "\(parts[0]) \(parts[1]) \($0)") }
+    }
 
     private let guest: Guest?
     /// What the player chose: a change makes them react.
@@ -877,19 +903,21 @@ struct Host: View {
     }
 
     var body: some View {
-        if let guest, let picture = Pictures.image(guest.picture) {
+        if let guest, case let face = self.face(guest), !face.isEmpty {
             MenuItem(activate: { next(guest.lines) }) { _ in
                 PixelBox {
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(uiImage: picture).interpolation(.none).resizable().scaledToFit().frame(width: 48, height: 48).accessibilityHidden(true)
-                        Typewriter(line: line, voice: guest.voice)
-                    }
+                    Typewriter(line: line, voice: guest.voice, face: face)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { next(guest.lines) }
             }
             .onChange(of: choice) { next(guest.react ?? guest.lines) }
         }
+    }
+
+    private func face(_ guest: Guest) -> [UIImage] {
+        let at = guest.lines.firstIndex(of: line) ?? 0
+        return Self.frames(guest.faces[min(at, guest.faces.count - 1)]).compactMap { Pictures.image($0.name) }
     }
 
     private func next(_ lines: [String]) {

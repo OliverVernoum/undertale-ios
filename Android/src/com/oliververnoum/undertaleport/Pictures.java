@@ -21,7 +21,17 @@ final class Pictures {
     }
 
     /** For the photographs in the emulator, which has no game. */
-    void pretend() { for (String name : new String[] { "ut_temarmor", "ut_ruins", "walk_papyrus_0", "walk_susie_0" }) cache.put(name, main.art.heart(0, false)); }
+    void pretend() { for (String name : new String[] { "talk_spr_temmie_lt_0", "talk_spr_temmie_lt_1", "ut_ruins", "walk_papyrus_0", "walk_susie_0" }) cache.put(name, main.art.heart(0, false)); }
+
+    private static String talk(String[] parts, int k) { return "talk_" + parts[1].toLowerCase(Locale.ROOT) + "_" + parts[k]; }
+
+    /** Who speaks, as in hosts.json: chapter, sprite and its one or two frames. Empty if there are none. */
+    Bitmap[] face(String face) {
+        String[] parts = face.split(" ");
+        List<Bitmap> found = new ArrayList<>();
+        for (int k = 2; k < parts.length; k++) if (get(talk(parts, k)) != null) found.add(get(talk(parts, k)));
+        return found.toArray(new Bitmap[0]);
+    }
 
     void makeIfNeeded() {
         if (working || main.inGame || main.isBusy()) return;
@@ -30,6 +40,13 @@ final class Pictures {
         for (JSONObject item : main.store.cosmetics("icon")) want(wanted, "icon_" + item.optString("id"), item.optString("value"));
         for (int i = 0; i < main.store.walkers.length(); i++) for (int frame = 0; frame < main.store.walkers.optJSONObject(i).optInt("frames"); frame++)
             want(wanted, "walk_" + main.store.walkers.optJSONObject(i).optString("id") + "_" + frame, main.store.walkers.optJSONObject(i).optString("sprite") + " " + frame);
+        for (Iterator<String> hosts = main.store.hosts.keys(); hosts.hasNext();) {
+            org.json.JSONArray faces = main.store.hosts.optJSONObject(hosts.next()).optJSONArray("faces");
+            for (int i = 0; i < faces.length(); i++) {
+                String[] parts = faces.optString(i).split(" ");
+                for (int k = 2; k < parts.length; k++) want(wanted, talk(parts, k), parts[0] + " " + parts[1] + " " + parts[k]);
+            }
+        }
         List<String[]> work = new ArrayList<>();
         for (Map.Entry<String, TreeSet<String>> part : wanted.entrySet()) {
             File data = part.getKey().equals("0") ? main.store.data(false) : new File(main.store.folder(true), "chapter" + part.getKey() + "_windows/data.win");
