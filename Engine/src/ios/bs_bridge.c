@@ -17,6 +17,7 @@
 #include "gl/gl_renderer.h"
 #include "utils.h"
 #include "log.h"
+#include "gettime.h"
 #include "stb_ds.h"
 #include "video.h"
 #include "extras.h"
@@ -451,7 +452,7 @@ bool bs_save_wall(int32_t area, const char* pngPath) {
     return gRunner != nullptr && !gExtrasOn && gMappedLoading && Assist_saveWall(gRunner, area, pngPath);
 }
 
-BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSeconds) {
+static BSFrameResult stepAndDraw(int32_t widthPx, int32_t heightPx, float deltaSeconds) {
     Runner* runner = gRunner;
     if (runner == nullptr || runner->shouldExit) return BS_FRAME_EXIT;
 
@@ -530,6 +531,22 @@ BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSec
     Runner_handlePendingRoomChange(runner);
     if (roomChange) DrDojo_roomChanged(runner);
     return present ? BS_FRAME_PRESENT : BS_FRAME_SKIP_PRESENT;
+}
+
+BSFrameResult bs_step_and_draw(int32_t widthPx, int32_t heightPx, float deltaSeconds) {
+    BSFrameResult result = stepAndDraw(widthPx, heightPx, deltaSeconds);
+    // A menu reached by touch: the cursor's steps are drawn, as that is how the tap finds its way, but only the last one is shown.
+    uint64_t start = nowNanos();
+    #ifdef BS_TOUCH_LOG
+    const uint64_t most = 10000000000; // the harness draws slowly
+    #else
+    const uint64_t most = 60000000; // what is left goes on in the next frame
+    #endif
+    for (int32_t i = 0; i < 90 && result == BS_FRAME_PRESENT && Touch_hurries() && most > nowNanos() - start; i++) {
+        bs_begin_frame();
+        result = stepAndDraw(widthPx, heightPx, 0.001f);
+    }
+    return result;
 }
 
 // ===[ Input ]===

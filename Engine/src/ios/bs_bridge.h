@@ -41,8 +41,14 @@ typedef struct {
 void bs_set_assist(BSAssist assist);
 
 // Touch: a tap on the picture, in parts of the game's own 0...1 (a border left out). In a menu it chooses what was tapped, by the game's own
-// keys over the next few frames; elsewhere it is Z. A swipe is one press of an arrow key. Ignored while an earlier one is still at work.
-void bs_tap(float x, float y);
+// keys but at once; elsewhere it is Z, or X while a line is still being typed. A swipe is one press of an arrow key. Ignored while an earlier
+// one is still at work.
+typedef enum {
+    BS_TAP_CHOOSE = 0,
+    BS_TAP_POINT, // the finger rests there or slides on: marks the choice, no more. Nothing without a menu
+    BS_TAP_DROP,  // let go after BS_TAP_POINT: chooses what is there, and beside the menu nothing happens
+} BSTap;
+void bs_tap(float x, float y, BSTap kind);
 void bs_swipe(int32_t arrow);
 // False: a tap would be Z whatever it hits, and can be sent as soon as the finger is down (the bar of FIGHT wants that).
 bool bs_menu_open(void);

@@ -40,32 +40,48 @@ static struct {
     int32_t xHeld;    // steps
     bool skipping;    // X and Z are being pressed for the player
     int32_t mnfight, interact, menuno; // globals
+    int32_t halt;     // a writer's own variable: 0 while it types
+    bool finished;    // the last tap was X, to finish what is being said
     bool inBattle; // UNDERTALE's
     // The tap being carried out
     bool active;
+    BSTap kind;
+    struct { bool any; Point tap; BSTap kind; } next; // came while a finger's highlight was still at work
+    AudioSystem* audio; // whose sounds go through hookPlaySound
+    AudioSystemVtable audioVtable;
+    AudioSystemVtable* realAudio;
     Point tap;                                 // x < 0: a swipe, which is only its arrow
     int32_t key, held, wait, presses, backs, settling;
     int32_t useless;                           // presses that brought it no nearer
     float nearest;
     int32_t arrow, stuck;                      // stuck: 1 up and down do nothing here, 2 left and right
+    Point origin;                              // what was chosen before
+    bool returning;                            // to that
     Point last, from;                          // the mark a frame ago, and before the last arrow
 } g;
 
-static bool begin(Point tap) {
-    if (g.runner == nullptr || g.active) return false;
+static bool begin(Point tap, BSTap kind) {
+    if (g.runner == nullptr) return false;
+    if (g.active) {
+        if (g.kind != BS_TAP_POINT) return false;
+        g.next.any = true; g.next.tap = tap; g.next.kind = kind;
+        return false;
+    }
     g.active = true;
+    g.kind = kind;
     g.tap = tap;
     g.last = (Point) { -1, -1 };
+    g.returning = false;
     g.key = g.held = g.wait = g.presses = g.backs = g.settling = g.arrow = g.stuck = 0;
     return true;
 }
 
-void bs_tap(float x, float y) {
-    if (x >= 0 && 1 >= x && y >= 0 && 1 >= y) begin((Point) { x, y });
+void bs_tap(float x, float y, BSTap kind) {
+    if (x >= 0 && 1 >= x && y >= 0 && 1 >= y && (kind == BS_TAP_CHOOSE || bs_menu_open())) begin((Point) { x, y }, kind);
 }
 
 void bs_swipe(int32_t arrow) {
-    if (arrow < LEFT || arrow > DOWN || !begin((Point) { -1, -1 })) return;
+    if (arrow < LEFT || arrow > DOWN || !begin((Point) { -1, -1 }, BS_TAP_CHOOSE)) return;
     g.key = arrow;
     g.held = 2;
 }
@@ -160,6 +176,12 @@ static int32_t globalId(const DataWin* data, const char* name) {
     return -1;
 }
 
+// The cursor's own noises on its way would all sound at once.
+static int32_t hookPlaySound(AudioSystem* audio, int32_t sound, int32_t priority, bool loop) {
+    if (Touch_hurries() && !loop) return -1;
+    return g.realAudio->playSound(audio, sound, priority, loop);
+}
+
 void Touch_start(Runner* runner) {
     memset(&g, 0, sizeof(g));
     g.runner = runner;
@@ -172,6 +194,11 @@ void Touch_start(Runner* runner) {
     g.vtable.drawText = hookDrawText;
     g.vtable.drawTextColor = hookDrawTextColor;
     runner->renderer->vtable = &g.vtable;
+    g.audio = runner->audioSystem;
+    g.realAudio = g.audio->vtable;
+    g.audioVtable = *g.realAudio;
+    g.audioVtable.playSound = hookPlaySound;
+    g.audio->vtable = &g.audioVtable;
 
     static const char* const buttons[] = {
         "spr_fightbt", "spr_talkbt", "spr_itembt", "spr_sparebt", "spr_actbt_center", "spr_mercybutton",               // UNDERTALE's battle
@@ -182,6 +209,11 @@ void Touch_start(Runner* runner) {
     g.mnfight = globalId(data, "mnfight");
     g.interact = globalId(data, "interact");
     g.menuno = globalId(data, "menuno");
+    g.halt = -1;
+    repeat((uint32_t) data->vari.variableCount, i) {
+        const Variable* variable = &data->vari.variables[i];
+        if (variable->instanceType == INSTANCE_SELF && variable->varID >= 0 && strcmp(variable->name, "halt") == 0) { g.halt = variable->varID; break; }
+    }
     g.tpagCount = data->tpag.count;
     g.kinds = safeCalloc(g.tpagCount, 1);
     repeat((uint32_t) data->sprt.count, i) {
@@ -205,6 +237,7 @@ void Touch_start(Runner* runner) {
 void Touch_stop(void) {
     if (g.runner == nullptr) return;
     g.runner->renderer->vtable = g.real;
+    g.audio->vtable = g.realAudio;
     free(g.kinds);
     memset(&g, 0, sizeof(g));
 }
@@ -259,12 +292,22 @@ static Item* itemAt(Point p, float reach) {
     return best;
 }
 
-static bool exists(const char* object) {
+static Instance* find(const char* object) {
     ptrdiff_t slot = shgeti(g.runner->assetsByName, (char*) object);
-    if (0 > slot) return false;
+    if (0 > slot) return nullptr;
     Instance** list = g.runner->instancesByObject[g.runner->assetsByName[slot].value];
-    repeat((int32_t) arrlen(list), i) if (!list[i]->destroyed && list[i]->active) return true;
-    return false;
+    repeat((int32_t) arrlen(list), i) if (!list[i]->destroyed && list[i]->active) return list[i];
+    return nullptr;
+}
+static bool exists(const char* object) { return find(object) != nullptr; }
+
+// Somebody is speaking and not done with the line. The bars of FIGHT come first.
+static bool isTyping(void) {
+    Instance* writer = find("obj_base_writer");
+    if (writer == nullptr) writer = find("obj_writer");
+    if (writer == nullptr || 0 > g.halt || exists("obj_targetchoice") || exists("obj_attackpress")) return false;
+    RValue halt = Instance_getSelfVar(writer, g.halt);
+    return halt.type != RVALUE_UNDEFINED && RValue_toInt32(halt) == 0;
 }
 
 static int32_t global(int32_t id) {
@@ -304,12 +347,45 @@ bool bs_menu_open(void) {
 }
 
 static void press(int32_t key) {
+    // A finger resting on a choice only marks it, and one let go beside the menu changed its mind
+    if ((g.kind == BS_TAP_POINT && key >= 'A') || (g.kind == BS_TAP_DROP && key == 'X' && g.backs == 0)) { g.active = false; return; }
     g.key = key;
     g.held = 2;
     g.presses++;
 }
 
 static float apart(Point a, Point b) { return hypotf(a.x - b.x, (a.y - b.y) * 0.75f); }
+
+// DELTARUNE draws the buttons of the heroes who are not choosing too, behind their names.
+static bool together(const Item* a, const Item* b) {
+    float width = a->x1 - a->x0, from = fminf(a->x1, b->x1), to = fmaxf(a->x0, b->x0);
+    if (width > 0.055f || fabsf(a->y0 - b->y0) > 0.012f) return true; // UNDERTALE's, or another menu's
+    while (to - from > width) { // is there one in between?
+        float next = from;
+        repeat((int32_t) g.count, i) {
+            const Item* item = &g.items[i];
+            if (item->button && 0.012f > fabsf(item->y0 - a->y0) && from + width > item->x0 && item->x1 > next) next = item->x1;
+        }
+        if (next <= from) return false;
+        from = next;
+    }
+    return true;
+}
+
+// The menu does not lead there. The price of a thing stands for it; after anything else the mark goes back to where it was.
+static void giveUp(const Item* now, const Item* target) {
+    float gap = target->x0 - now->x1;
+    if (!now->button && !target->button && gap > 0 && 0.3f > gap && 0.012f > fabsf(target->y0 + target->y1 - now->y0 - now->y1)) {
+        press('Z');
+    } else if (g.presses > 0 && !g.returning) {
+        g.returning = true;
+        g.tap = g.origin;
+        g.kind = BS_TAP_POINT;
+        g.presses = g.arrow = g.stuck = g.useless = 0;
+    } else {
+        g.active = false;
+    }
+}
 
 static void think(void) {
     words();
@@ -341,8 +417,11 @@ static void think(void) {
         return;
     }
     if (now == nullptr) { // no menu: go on, talk, or strike; or a page of the menu without a choice, like STAT: close it
-        if (g.presses == 0) press(global(g.interact) == 5 ? 'X' : 'Z');
+        // Z does nothing while a line is typed, X finishes it. Where that is not allowed, the next tap is Z.
+        bool page = global(g.interact) == 5, finish = !page && !g.finished && isTyping();
+        if (g.presses == 0 && g.kind != BS_TAP_DROP) press(page || finish ? 'X' : 'Z');
         else g.active = false;
+        g.finished = finish;
         return;
     }
     if (target == nullptr && (g.hearts || global(g.interact) == 5) && g.presses == 0) { // beside a menu: back
@@ -350,6 +429,7 @@ static void think(void) {
         return;
     }
     if (target == nullptr || (now->button && !target->button)) { g.active = false; return; }
+    if (now->button && now != target && !together(now, target)) { g.active = false; return; }
 
     // Some hearts glide: wait until this one stands
     if (apart(mark, g.last) > 0.004f && g.settling++ < 20) { g.last = mark; return; }
@@ -362,9 +442,10 @@ static void think(void) {
         else g.active = false;
         return;
     }
+    if (g.presses == 0 && !g.returning) g.origin = (Point) { (now->x0 + now->x1) / 2, (now->y0 + now->y1) / 2 };
     float dx = target->x0 - now->x0, dy = (target->y0 + target->y1 - now->y0 - now->y1) / 2, far = hypotf(dx, dy);
     if (g.presses == 0 || g.nearest - 0.01f > far) { g.nearest = far; g.useless = 0; }
-    else if (++g.useless > 4) { g.active = false; return; }
+    else if (++g.useless > 4) { giveUp(now, target); return; }
 
     // The second line of a choice: the mark stands above it, then below it. The nearer place is meant.
     float up = g.tap.y - mark.y, before = g.tap.y - g.from.y;
@@ -388,7 +469,7 @@ static void think(void) {
     else if (fabsf(dx) > 0.012f && (g.stuck & 2) == 0) arrow = dx > 0 ? RIGHT : LEFT;
     g.arrow = arrow;
     if (arrow != 0) press(arrow);
-    else g.active = false; // not something this menu can choose
+    else giveUp(now, target); // not something this menu can choose
 }
 
 static bool gSkipText;
@@ -413,8 +494,15 @@ static void skipText(void) {
     if (beat == 3) { RunnerKeyboard_onKeyUp(keyboard, 'Z'); g.skipping = false; }
 }
 
+// The way to a choice is no business of the player's: bs_step_and_draw goes through it within one frame. The Z at its end is seen and heard.
+bool Touch_hurries(void) { return g.runner != nullptr && g.active && g.tap.x >= 0 && g.key != 'Z' && !(g.key == 'X' && g.backs == 0); }
+
 void Touch_beforeStep(void) {
     if (g.runner == nullptr) return;
+    if (!g.active && g.next.any) {
+        g.next.any = false;
+        begin(g.next.tap, g.next.kind);
+    }
     if (!g.active) { skipText(); return; }
     if (g.key == 0 && g.wait == 0) think();
     if (g.key == 0) { if (g.wait > 0) g.wait--; return; }

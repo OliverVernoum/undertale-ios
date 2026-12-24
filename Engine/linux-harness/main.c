@@ -128,7 +128,7 @@ static int probeTests(const char* dataWin, const char* dir) {
 
     // every call must be safe without a runner
     bs_begin_frame(); bs_key(90, true); bs_release_all_keys(); bs_audio_suspend(); bs_audio_resume(); bs_stop();
-    bs_text('a'); bs_set_extras((BSExtras) { 0 }); bs_set_music_volume(1); bs_set_effects_volume(1);
+    bs_text('a'); bs_set_extras((BSExtras) { 0 }); bs_set_music_volume(1); bs_set_effects_volume(1); bs_tap(0.5f, 0.5f, BS_TAP_CHOOSE); bs_swipe(39);
     assert(!bs_is_running() && !bs_wants_text() && bs_target_hz() == 30 && bs_step_and_draw(1, 1, 0) == BS_FRAME_EXIT);
     puts("probe tests passed");
     return 0;
@@ -588,9 +588,9 @@ int main(int argc, char** argv) {
                 if (f == frame) bs_key(vk, true);
                 if (f + hold == frame) bs_key(vk, false);
             }
-            for (const char* p = getenv("TAP"); p; p = next(p)) { // frame:x:y in 640x480, or frame:arrow
-                float x, y; int f, n = sscanf(p, "%d:%f:%f", &f, &x, &y);
-                if (f == frame && n == 3) bs_tap(x / 640, y / 480);
+            for (const char* p = getenv("TAP"); p; p = next(p)) { // frame:x:y[:BSTap] in 640x480, or frame:arrow
+                float x, y; int f, kind = 0, n = sscanf(p, "%d:%f:%f:%d", &f, &x, &y, &kind);
+                if (f == frame && n >= 3) bs_tap(x / 640, y / 480, (BSTap) kind);
                 if (f == frame && n == 2) bs_swipe((int) x);
             }
             const char* spawn = getenv("SPAWN"); // frame:object, as its script would; a choice gets four words

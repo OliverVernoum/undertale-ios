@@ -64,7 +64,7 @@ final class GameViewController: UIViewController {
     private var dojoSteps = 0.0 // seconds of game time
     private var dojoHits = 0
     private var fastTouched = false
-    private var menuTouch: (UITouch, CGPoint)?
+    private var menuTouch: MenuTouch?
     private var lastSoundSpeed: Int32 = 0
     private var settings = ControlsSettings.load()
     private let hurtHaptic = UIImpactFeedbackGenerator(style: .heavy)
@@ -256,31 +256,67 @@ final class GameViewController: UIViewController {
 
     // MARK: Taps on the game's picture. The controls take theirs before this sees them.
 
+    /// A finger on a menu. Quick and still: a tap. Quick and far: a swipe. Resting: the choice under it is marked, follows it, and is taken where it lifts.
+    private struct MenuTouch {
+        let touch: UITouch
+        let start: CGPoint
+        let time = CACurrentMediaTime()
+        var marked: CGPoint?
+    }
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard settings.touchMenus, menuTouch == nil, let touch = touches.first,
               controls.pictureFrame.contains(touch.location(in: view)) else { return }
+        let start = touch.location(in: view)
         // Without a menu there is nothing to aim at, and the bar of FIGHT needs the very moment.
-        if !bs_menu_open() { tapGame(at: touch.location(in: view)) }
-        else { menuTouch = (touch, touch.location(in: view)) }
+        guard bs_menu_open() else { return tapGame(at: start) }
+        menuTouch = MenuTouch(touch: touch, start: start)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { [weak self] in
+            guard let self, let resting = self.menuTouch, resting.touch === touch, resting.start == start, resting.marked == nil,
+                  Self.distance(touch.location(in: self.view), start) < 12 else { return }
+            self.mark(at: start)
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let menuTouch, touches.contains(menuTouch.touch) else { return }
+        let now = menuTouch.touch.location(in: view)
+        // Slow from the beginning is no swipe either.
+        guard menuTouch.marked != nil || CACurrentMediaTime() - menuTouch.time > 0.3 else { return }
+        if menuTouch.marked.map({ Self.distance($0, now) > 8 }) ?? true { mark(at: now) }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let (touch, start) = menuTouch, touches.contains(touch) else { return }
-        menuTouch = nil
-        let end = touch.location(in: view), dx = end.x - start.x, dy = end.y - start.y
-        if max(abs(dx), abs(dy)) < 24 { tapGame(at: start) }
-        else if abs(dx) > abs(dy) { bs_swipe(dx > 0 ? 39 : 37) }
-        else { bs_swipe(dy > 0 ? 40 : 38) }
+        guard let menuTouch, touches.contains(menuTouch.touch) else { return }
+        self.menuTouch = nil
+        let end = menuTouch.touch.location(in: view), dx = end.x - menuTouch.start.x, dy = end.y - menuTouch.start.y
+        if menuTouch.marked != nil {
+            // Slid away and beside the menu: nothing. Never moved: as good as a tap.
+            tapGame(at: end, hypot(dx, dy) > 24 ? BS_TAP_DROP : BS_TAP_CHOOSE)
+        } else if hypot(dx, dy) < 32 {
+            tapGame(at: menuTouch.start)
+        } else if abs(dx) > abs(dy) {
+            bs_swipe(dx > 0 ? 39 : 37)
+        } else {
+            bs_swipe(dy > 0 ? 40 : 38)
+        }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        if let menuTouch, touches.contains(menuTouch.0) { self.menuTouch = nil }
+        if let menuTouch, touches.contains(menuTouch.touch) { self.menuTouch = nil }
     }
 
-    private func tapGame(at point: CGPoint) {
+    private static func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+
+    private func mark(at point: CGPoint) {
+        menuTouch?.marked = point
+        tapGame(at: point, BS_TAP_POINT)
+    }
+
+    private func tapGame(at point: CGPoint, _ kind: BSTap = BS_TAP_CHOOSE) {
         let picture = controls.pictureFrame
         guard picture.width > 0, picture.height > 0 else { return }
-        bs_tap(Float((point.x - picture.minX) / picture.width), Float((point.y - picture.minY) / picture.height))
+        bs_tap(Float((point.x - picture.minX) / picture.width), Float((point.y - picture.minY) / picture.height), kind)
     }
 
     /// Exact 4:3 (16:9 with a border), so the engine's own letterboxing has nothing to do. Portrait: at the
