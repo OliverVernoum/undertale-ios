@@ -112,7 +112,10 @@ final class Installed {
         let date = DateFormatter()
         date.locale = Locale(identifier: "en_US_POSIX")
         date.dateFormat = "yyyy-MM-dd HH-mm-ss"
-        let path = backups.appendingPathComponent("\(name) \(date.string(from: Date())).zip"), part = path.appendingPathExtension("part"), zip = Process()
+        let title = "\(name) \(date.string(from: Date()))"
+        var path = backups.appendingPathComponent(title + ".zip"), n = 2
+        while FileManager.default.fileExists(atPath: path.path) { path = backups.appendingPathComponent("\(title) (\(n)).zip"); n += 1 }
+        let part = path.appendingPathExtension("part"), zip = Process()
         zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
         zip.arguments = ["-q", "-X", "-j", part.path] + files.map(\.path)
         try zip.run()

@@ -67,6 +67,7 @@ enum SelfTest {
         try list.run()
         try same(String(decoding: said.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), "file0\nother.txt\nundertale.ini\n")
         try same(try FileManager.default.contentsOfDirectory(atPath: backups.path), [name]) // no half one is left
+        try same(try game.backUp(to: backups) == name, false) // two in one second
     }
 
     private static func pieces(_ folder: URL) throws {

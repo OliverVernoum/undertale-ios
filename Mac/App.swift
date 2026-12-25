@@ -13,7 +13,7 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     private let own = Launcher.own, art = Launcher.own.appendingPathComponent("art"), look = Launcher.own.appendingPathComponent("look"), backups = Launcher.own.appendingPathComponent("Backups"), settingsFile = Launcher.own.appendingPathComponent("settings.json")
     private let files = Files()
     private var window: NSWindow!, view: WKWebView!, discord: Discord!, awake: NSObjectProtocol?
-    private var settings: [String: Any] = [:], lastGames: NSDictionary?, lastSaves = "", discordStatus = "off", ready = false, extracting = false, made = 0
+    private var settings: [String: Any] = [:], lastGames: NSDictionary?, lastSaves = "", discordStatus = "off", ready = false, extracting = false, made = 0, wantedArt: [[String: Any]]?
 
     static func main() {
         if CommandLine.arguments.contains("--selftest") { exit(SelfTest.run()) }
@@ -202,18 +202,23 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     private func have() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: art.path)) ?? []).map { ($0 as NSString).deletingPathExtension } }
 
     private func extract(_ jobs: [[String: Any]]) {
-        if extracting { return }
-        extracting = true
+        wantedArt = jobs // another folder was chosen meanwhile: that comes next
+        if !extracting { extractNext() }
+    }
+
+    private func extractNext() {
+        guard let jobs = wantedArt else { return }
+        (wantedArt, extracting) = (nil, true)
         let work = jobs.compactMap { job in (job["chapter"] as? Int).flatMap { chapter in Installed.data(chapter).map { ArtJob(chapter: chapter, data: $0, lists: ["icons": job["icons"] as? String ?? "", "sounds": job["sounds"] as? String ?? ""]) } } }
         let own = self.own, art = self.art
         DispatchQueue.global(qos: .userInitiated).async {
-            var problem: String?
-            do { for job in work { try job.run(own: own, art: art) } } catch { problem = error.localizedDescription }
+            let done = Result { for job in work { try job.run(own: own, art: art) } }
             DispatchQueue.main.async {
-                if let problem = problem { self.toast("The pictures could not be made: " + problem) }
+                if case .failure(let problem) = done { self.toast("The pictures could not be made: " + problem.localizedDescription) }
                 self.extracting = false
                 self.made += 1
                 self.post(["have": self.have(), "made": self.made])
+                self.extractNext()
             }
         }
     }
@@ -232,14 +237,14 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     private func photograph() {
         var steps: [(TimeInterval, () -> Void)] = []
         func picture(_ name: String) {
-            steps.append((1, { self.view.takeSnapshot(with: nil) { image, error in
+            steps.append((2, { self.view.takeSnapshot(with: nil) { image, error in
                 guard let bytes = image?.tiffRepresentation, let png = NSBitmapImageRep(data: bytes)?.representation(using: .png, properties: [:]) else { print("no picture of \(name): \(String(describing: error))"); return }
                 try? png.write(to: self.own.appendingPathComponent(name + ".png"))
             } }))
         }
         func say(_ script: String, wait: Double = 0.5) { steps.append((wait, { self.view.evaluateJavaScript(script) { found, error in print(script, "=>", found ?? "", error ?? ""); fflush(stdout) } })) }
         say("JSON.stringify({ sound: audio.state, song: music.src, at: music.currentTime, length: music.duration, paused: music.paused, problem: music.error?.message, focus: document.hasFocus(), secure: isSecureContext, pads: typeof navigator.getGamepads, have: [...have], games: state.games, discord: state.discord })")
-        for page in ["chooser", "home", "awards", "wardrobe", "saves", "settings"] { say("open('\(page)')", wait: 3); picture(page) }
+        for page in ["chooser", "home", "awards", "wardrobe", "garden", "saves", "settings"] { say("open('\(page)')", wait: 3); picture(page) }
         say("globalThis.played = null; play('0 snd_select').then(done => played = done); 0")
         say("game = 'undertale', open('home'), tell('play', { game }); 0")
         steps.append((8, {}))
