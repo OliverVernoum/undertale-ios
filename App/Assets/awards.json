@@ -88,5 +88,6 @@
   {"id": "ut_phone", "game": "undertale", "icon": "0 spr_toriel_d_phone 0", "title": "Wrong Number", "text": "Find three numbers that somebody picks up.", "secret": true, "hidden": true},
   {"id": "ut_door", "game": "undertale", "icon": "0 spr_greydoor 0", "title": "Nobody Home", "text": "Open the grey door.", "secret": true, "hidden": true},
   {"id": "dr_jarona", "game": "deltarune", "icon": "5 spr_flowery_equipchar 0", "title": "JARONA", "text": "Call the one who always says it.", "secret": true, "hidden": true},
-  {"id": "dr_bouquet", "game": "deltarune", "icon": "5 spr_green_laurel 0", "title": "The Whole Bouquet", "text": "Talk to all eight flowers in the garden.", "secret": true}
+  {"id": "dr_bouquet", "game": "deltarune", "icon": "5 spr_green_laurel 0", "title": "The Whole Bouquet", "text": "Talk to all eight flowers in the garden.", "secret": true},
+  {"id": "dr_water", "game": "deltarune", "icon": "5 spr_blue_laugh 0", "title": "Green Fingers", "text": "Water the garden seven days in a row.", "secret": true}
 ]

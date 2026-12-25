@@ -25,6 +25,7 @@ public final class MainActivity extends Activity {
     String season; // only for the photographs in the emulator, else by the date
     Updates updates;
     Game game;
+    Discord discord;
     GLSurfaceView gl;
     Pad pad;
     final Keys keys = new Keys();
@@ -51,6 +52,7 @@ public final class MainActivity extends Activity {
         music = new Music(this);
         pictures = new Pictures(this);
         game = new Game(this);
+        discord = new Discord(getApplicationContext(), store);
         pages = new Menus(this);
         updates = new Updates(this);
         touch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
@@ -128,6 +130,7 @@ public final class MainActivity extends Activity {
             toast(Collections.singletonList("A Soft Landing"));
             open(pages::wardrobe);
         }
+        if (clip.isFile() && getIntent().hasExtra("discord")) { Discord.id = getIntent().getStringExtra("discord"); store.set("discord", true); }
         if (clip.isFile() && getIntent().hasExtra("season")) { season = getIntent().getStringExtra("season"); lively.wait = 1000; pictures.pretend(); }
         if (clip.isFile() && getIntent().hasExtra("garden")) { deltarune = true; pictures.pretend(); open(pages::home); open(pages::garden); }
         if (clip.isFile() && getIntent().hasExtra("save")) {
@@ -355,6 +358,7 @@ public final class MainActivity extends Activity {
         page = null;
         inGame = true;
         deltarune = run.deltarune;
+        discord.playing(run.deltarune, run.battles != null);
         pad.area = run.deltarune ? store.number("lastLook", 6) : store.number("lastArea", 1);
         loading(true);
         pad.layoutGame();
@@ -384,6 +388,7 @@ public final class MainActivity extends Activity {
         getSystemService(AudioManager.class).requestAudioFocus(otherSound, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         gl.queueEvent(() -> game.setActive(true));
+        playingSince = android.os.SystemClock.elapsedRealtime();
         gl.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         pad.requestFocus();
     }
@@ -394,7 +399,16 @@ public final class MainActivity extends Activity {
         open(pages::pause);
     }
 
+    private long playingSince;
+
     private void rest() {
+        if (playingSince != 0) {
+            String of = deltarune ? "deltarune" : "undertale";
+            store.set("stats.time." + of, store.number("stats.time." + of, 0) + (int) ((android.os.SystemClock.elapsedRealtime() - playingSince) / 1000));
+            if (store.number("stats.day." + of, 0) != Surprises.dayNumber()) store.set("stats.days." + of, store.number("stats.days." + of, 0) + 1);
+            store.set("stats.day." + of, Surprises.dayNumber());
+            playingSince = 0;
+        }
         pad.letGo();
         keys.clear();
         fastKey = false;
@@ -418,6 +432,7 @@ public final class MainActivity extends Activity {
         inGame = false;
         loading(false);
         rest();
+        discord.playing(null, false);
         gl.queueEvent(() -> game.run = null);
         gl.requestRender();
         home();
@@ -730,12 +745,14 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         front = true;
+        discord.front(true);
         gl.onResume();
         music.update();
     }
 
     @Override protected void onPause() {
         front = false;
+        discord.front(false);
         pause();
         gl.queueEvent(music::stop);
         gl.onPause(); // waits until what was queued is done

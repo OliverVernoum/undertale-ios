@@ -65,6 +65,11 @@ struct AwardsView: View {
                 Text("\(count) of \(awards.count)").font(Theme.font(.title2)).foregroundStyle(Color(Theme.yellow))
                 PixelToggle(title: "Tell me while I play", isOn: $popUps)
             }
+            PixelBox(header: "Your numbers") {
+                ForEach(Stats.lines(game: game.rawValue), id: \.name) { one in
+                    PixelButton(title: one.name, mark: one.value, boxed: false) {}
+                }
+            }
             PixelBox {
                 ForEach(awards, id: \.id) { row($0) }
             }

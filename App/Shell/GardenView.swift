@@ -33,6 +33,8 @@ struct GardenView: View {
     @State private var flower = Garden.flowers.randomElement() ?? "aqua"
     @State private var met = Garden.met
     @State private var speaker = ""
+    @AppStorage("garden.watered") private var last = 0
+    @AppStorage("garden.row") private var row = 0
 
     // Explicit: the memberwise initializer would be private because of the properties above.
     init(back: @escaping () -> Void) { self.back = back }
@@ -42,9 +44,23 @@ struct GardenView: View {
             GardenStage(flower: flower, speaker: speaker, met: met, visit: visit).overlay(Rectangle().strokeBorder(.white, lineWidth: 4).allowsHitTesting(false))
             Host("garden." + flower) { speaker = $0 }.id(flower)
             Text("\(met.count) of \(Garden.flowers.count) visited").font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
+            if last == today {
+                Text(row == 1 ? "Watered today." : "Watered \(row) days in a row.").font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
+            } else {
+                PixelButton(title: "Water the flowers", action: water)
+            }
         }
         .onAppear { visit(flower) }
         .onDisappear { MenuMusic.shared.hangUp() }
+    }
+
+    private var today: Int { Surprises.dayNumber() }
+
+    private func water() {
+        row = Surprises.watered(last: last, row: row, today: today)
+        last = today
+        speaker = GardenStage.everybody
+        if row >= 7 { AwardCenter.shared.findSecret("dr_water") }
     }
 
     private func visit(_ name: String) {
@@ -58,6 +74,9 @@ struct GardenView: View {
 
 /// Flowery's tree and a field of blossoms, with everybody standing in it. Measured in the game's pixels, 320 wide.
 private struct GardenStage: View {
+    /// As `speaker`, when they were watered.
+    static let everybody = "all"
+
     let flower: String
     /// Who hops.
     let speaker: String
@@ -173,7 +192,7 @@ private struct GardenStage: View {
             if !pictures.isEmpty {
                 let picture = pictures[beat % pictures.count], side = picture.size.width * unit
                 Image(uiImage: picture).interpolation(.none).resizable().frame(width: side, height: side)
-                    .offset(y: name == speaker && beat % 2 == 0 && !reduceMotion ? -3 * unit : 0) // whoever is visited hops
+                    .offset(y: (name == speaker || speaker == Self.everybody) && beat % 2 == 0 && !reduceMotion ? -3 * unit : 0) // whoever is visited hops
             }
         }
     }

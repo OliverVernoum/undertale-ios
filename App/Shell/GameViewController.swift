@@ -48,6 +48,7 @@ final class GameViewController: UIViewController {
     private let previewPicture = UIView()
 
     private var displayLink: CADisplayLink?
+    private var playingSince: CFTimeInterval = 0
     private var cancellables: [AnyCancellable] = []
     private var lastTimestamp: CFTimeInterval?
     private var accumulator: CFTimeInterval = 0
@@ -506,7 +507,9 @@ final class GameViewController: UIViewController {
             let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
             link.add(to: .main, forMode: .common)
             displayLink = link
+            playingSince = CACurrentMediaTime()
         } else {
+            Stats.played(CACurrentMediaTime() - playingSince, game: game.rawValue, today: Surprises.dayNumber())
             displayLink?.invalidate()
             displayLink = nil
             fastTouched = false

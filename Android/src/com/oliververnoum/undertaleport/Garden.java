@@ -20,6 +20,8 @@ final class Garden extends FrameLayout {
     private final Bitmap[] scenery;
     /** Who hops. */
     String speaker;
+    /** They were watered: everybody does. */
+    boolean happy;
     private final String sky = Surprises.sky(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY));
     private final float dp;
 
@@ -80,7 +82,7 @@ final class Garden extends FrameLayout {
         for (int i = -1; i < 2; i++) draw(canvas, scenery[1], left + (160 + i * 320) * unit, 318 * unit, unit);
         if (!sky.equals("day")) canvas.drawColor(sky.equals("dusk") ? 0x24F08A5A : 0x60080622);
         for (int i = 0; i < FLOWERS.length; i++) if (pictures[i].length > 0) // whoever is visited hops
-            draw(canvas, pictures[i][(int) (beat % pictures[i].length)], left + FEET[i][0] * unit, (FEET[i][1] - (FLOWERS[i].equals(speaker) && beat % 2 == 0 && !calm ? 3 : 0)) * unit, unit);
+            draw(canvas, pictures[i][(int) (beat % pictures[i].length)], left + FEET[i][0] * unit, (FEET[i][1] - ((happy || FLOWERS[i].equals(speaker)) && beat % 2 == 0 && !calm ? 3 : 0)) * unit, unit);
         super.dispatchDraw(canvas); // their names
         if (!calm) Lively.weather(canvas, "blossom", getWidth(), getHeight(), dp);
         paint.setColor(Art.WHITE);

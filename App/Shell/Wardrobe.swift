@@ -173,6 +173,14 @@ enum Surprises {
         return lines[luck % lines.count]
     }
 
+    /// Days in a row that the garden was watered, with today. Days are counted from any one day on.
+    static func watered(last: Int, row: Int, today: Int) -> Int { last == today ? row : last == today - 1 ? row + 1 : 1 }
+
+    /// The number of a day in this time zone.
+    static func dayNumber(_ date: Date = Date(), in zone: TimeZone = .current) -> Int {
+        Int(((date.timeIntervalSince1970 + Double(zone.secondsFromGMT(for: date))) / 86400).rounded(.down))
+    }
+
     enum Sky { case day, dusk, night }
 
     /// The garden's, by the hour.
