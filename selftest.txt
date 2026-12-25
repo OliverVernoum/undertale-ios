@@ -1,0 +1,4 @@
+find fine
+presence fine
+It is in the menu of programs now. To take it out again, delete /tmp/launcher é vkervcdd/home/.local/share/applications/undertale-deltarune-launcher.desktop
+page fine

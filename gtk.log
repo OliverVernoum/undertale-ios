@@ -1,0 +1,8 @@
+Openbox-Message: Unable to find a valid menu file "/var/lib/openbox/debian-menu.xml"
+
+(launcher.py:4209): dbind-WARNING **: 22:58:11.239: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+gtk window: True pictures from the games: 0
+gtk closed
+X connection to :99 broken (explicit kill or server shutdown).
