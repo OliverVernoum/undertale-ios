@@ -71,9 +71,9 @@ final class Garden extends FrameLayout {
         int unit = unit(), left = (getWidth() - WIDTH * unit) / 2;
         boolean calm = Lively.calm(main);
         long beat = System.currentTimeMillis() / 500;
-        if (sky.equals("night")) for (int i = 0; i < 40; i++) { // stars, some of which twinkle
+        if (sky.equals("night")) for (int i = 0; i < 90; i++) { // stars, some of which twinkle
             paint.setColor(i % 5 == beat % 5 && !calm ? 0x60FFFFFF : 0xC0FFFFFF);
-            int x = i * 71 % 320 * getWidth() / 320, y = i * 43 % 130 * unit;
+            int x = (i * i * 53 + i * 71) % 320 * getWidth() / 320, y = (i * i * 29 + i * 17) % 150 * unit;
             canvas.drawRect(x, y, x + unit, y + unit, paint);
         }
         draw(canvas, scenery[0], left + 160 * unit, 172 * unit, unit);

@@ -151,8 +151,8 @@ private struct GardenStage: View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
             Canvas { canvas, _ in
                 let beat = Int(context.date.timeIntervalSinceReferenceDate * 2)
-                for i in 0..<40 { // some of them twinkle
-                    let x = CGFloat(i * 71 % 320) / 320 * width, y = CGFloat(i * 43 % 130) * unit
+                for i in 0..<90 { // some of them twinkle
+                    let x = CGFloat((i * i * 53 + i * 71) % 320) / 320 * width, y = CGFloat((i * i * 29 + i * 17) % 150) * unit
                     let bright = i % 5 == beat % 5 && !calm && !reduceMotion ? 0.4 : 0.75
                     canvas.fill(Path(CGRect(x: x, y: y, width: unit, height: unit)), with: .color(.white.opacity(bright)))
                 }
