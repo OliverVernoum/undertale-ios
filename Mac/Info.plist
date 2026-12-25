@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>com.oliververnoum.undertalelauncher</string>
+	<key>CFBundleName</key><string>Undertale Launcher</string>
+	<key>CFBundleExecutable</key><string>Launcher</string>
+	<key>CFBundleIconFile</key><string>Launcher</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>0.1</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>LSMinimumSystemVersion</key><string>12.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSHumanReadableCopyright</key><string>Fan-made and free, not by Toby Fox or 8-4.</string>
+	<key>NSRemovableVolumesUsageDescription</key><string>Your Steam library with the games is on this disk.</string>
+</dict>
+</plist>

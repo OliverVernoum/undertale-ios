@@ -1,0 +1,46 @@
+name: Build Mac launcher
+on:
+  push:
+    branches: [mac]
+permissions:
+  contents: write # pushes the launcher without any game to the "mac-build" branch
+concurrency:
+  group: mac
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir out
+          sw_vers; swiftc --version
+          set -o pipefail
+          bash Mac/build.sh macout 2>&1 | tee out/build.log
+          lipo -info "macout/Undertale Launcher.app/Contents/MacOS/"*; ls -la "macout/Undertale Launcher.app/Contents"/*
+      - name: Test
+        run: |
+          brew install -q vorbis-tools >/dev/null 2>&1 || true
+          app="$PWD/macout/Undertale Launcher.app/Contents/MacOS"
+          python3 PC/sample.py sample && "$app/art" sounds sample/list.txt sample/data.win sample && cmp sample/one.snd sample/expected
+          bash Mac/stand-in.sh
+          "$app/Launcher" --selftest "$HOME/Library/Application Support/Steam/steamapps/common/Undertale/UNDERTALE.app/Contents/Resources/mus_shop.ogg" 2>&1 | tee out/selftest.txt
+          grep -qx fine out/selftest.txt
+      - name: Photograph it
+        if: always()
+        run: |
+          export LAUNCHER_FOLDER="$PWD/photo"
+          mkdir -p photo
+          "$PWD/macout/Undertale Launcher.app/Contents/MacOS/Launcher" --photograph > out/photograph.txt 2>&1 & launcher=$!
+          for i in $(seq 90); do kill -0 $launcher 2>/dev/null || break; sleep 1; [ $i = 20 ] && screencapture -x out/screen.png; done
+          kill $launcher 2>/dev/null && echo "it did not close" | tee -a out/photograph.txt
+          cat out/photograph.txt; cat /tmp/steam-asked.txt | tee out/steam-asked.txt; ls -laR photo; cp photo/*.png photo/settings.json out/ || true
+      - name: Save it to the mac-build branch
+        if: always()
+        run: |
+          mkdir "Undertale Launcher" && cp Mac/README.txt "Undertale Launcher/" && cp -R "macout/Undertale Launcher.app" "Undertale Launcher/" && ditto -c -k --norsrc --keepParent "Undertale Launcher" out/Launcher.zip
+          cd out && git init -q -b mac-build && git add -A
+          git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Mac launcher without a game, $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" mac-build
