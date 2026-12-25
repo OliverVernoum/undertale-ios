@@ -48,7 +48,7 @@ final class Store {
     float volume(String key) { return number(key, 100) / 100f; }
 
     /** 0 D-pad, 1 joystick, 2 joystick that starts under the thumb. Before version 0.14 it was a switch, as was the look. */
-    int movement() { return number("controls.style", on("controls.stick") ? 1 : 0); }
+    int movement() { return number("controls.style", on("controls.stick", true) ? 1 : 0); }
     /** The wall in portrait: 0 by area, 1...7 one area, -1 none. */
     int wall() { return number("controls.look", on("controls.handheld", true) ? 0 : -1); }
 

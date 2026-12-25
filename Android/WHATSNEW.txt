@@ -1,1 +1,1 @@
-New Flower rush in the Battle Dojo: all of chapter 5's flower bosses in a row, with an achievement of its own. The garden has day, dusk and night by your clock, and the flowers sometimes talk to each other: keep tapping the text. Seven new app icons in the wardrobe. Fixed: a crash when a song's file is missing.
+HOTFIX 4L3X: the joystick is now the default way of moving. If you like the D-pad better, turn "Joystick" off in Settings.

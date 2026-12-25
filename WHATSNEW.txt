@@ -1,1 +1,1 @@
-Icons that are new in an update now work: tap one in the wardrobe, or take "Put my icons in" there, once after this update. New since last time: the Flower rush in the Battle Dojo with an achievement of its own, day, dusk and night in the garden, flowers that talk to each other, seven new icons, and no more crash when a song's file is missing.
+HOTFIX 4L3X: the joystick is now the default way of moving. If you like the D-pad better, turn "Joystick" off in Settings.
