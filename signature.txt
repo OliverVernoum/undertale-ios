@@ -1,0 +1,4 @@
+--prepared:/Users/runner/work/undertale-ios/undertale-ios/unpacked/Undertale Launcher/Undertale Launcher.app/Contents/MacOS/art
+--validated:/Users/runner/work/undertale-ios/undertale-ios/unpacked/Undertale Launcher/Undertale Launcher.app/Contents/MacOS/art
+unpacked/Undertale Launcher/Undertale Launcher.app: valid on disk
+unpacked/Undertale Launcher/Undertale Launcher.app: satisfies its Designated Requirement

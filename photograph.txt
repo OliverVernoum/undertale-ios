@@ -1,0 +1,11 @@
+JSON.stringify({ sound: audio.state, song: music.src, at: music.currentTime, length: music.duration, paused: music.paused, problem: music.error?.message, focus: document.hasFocus(), secure: isSecureContext, pads: typeof navigator.getGamepads, have: [...have], games: state.games, discord: state.discord }) => {"sound":"running","song":"launcher://ut.local/mus_shop.ogg","at":2.654752304000003,"length":20,"paused":false,"focus":true,"secure":true,"pads":"function","have":["s0_snd_select","s0_snd_squeak"],"games":{"undertale":{"running":false,"folder":"/Users/runner/Library/Application Support/Steam/steamapps/common/Undertale","chapters":[]},"deltarune":{"folder":"/Users/runner/Library/Application Support/Steam/steamapps/common/DELTARUNE","running":false,"chapters":[1]}},"discord":"none"} 
+open('chooser') =>  
+open('home') =>  
+open('awards') =>  
+open('wardrobe') =>  
+open('garden') =>  
+open('saves') =>  
+open('settings') =>  
+globalThis.played = null; play('0 snd_select').then(done => played = done); 0 => 0 
+game = 'undertale', open('home'), tell('play', { game }); 0 => 0 
+JSON.stringify([played, state.games, music.paused]) => [true,{"undertale":{"running":true,"folder":"/Users/runner/Library/Application Support/Steam/steamapps/common/Undertale","chapters":[]},"deltarune":{"running":false,"chapters":[1],"folder":"/Users/runner/Library/Application Support/Steam/steamapps/common/DELTARUNE"}},true] 
