@@ -32,6 +32,24 @@ struct DojoRecord: Codable, Equatable {
     }
 }
 
+/// The numbers on the page of the achievements.
+enum Stats {
+    static func played(_ seconds: Double, game: String, today: Int, in defaults: UserDefaults = .standard) {
+        defaults.set(defaults.double(forKey: "stats.time." + game) + seconds, forKey: "stats.time." + game)
+        guard defaults.integer(forKey: "stats.day." + game) != today else { return }
+        defaults.set(today, forKey: "stats.day." + game)
+        defaults.set(defaults.integer(forKey: "stats.days." + game) + 1, forKey: "stats.days." + game)
+    }
+
+    static func lines(game: String, in defaults: UserDefaults = .standard) -> [(name: String, value: String)] {
+        let records = DojoRecords.all(in: defaults).filter { $0.key.hasPrefix(game + "|") }.map(\.value)
+        let minutes = Int(defaults.double(forKey: "stats.time." + game)) / 60
+        return [("Time played", "\(minutes / 60) h \(minutes % 60) min"), ("Days played", "\(defaults.integer(forKey: "stats.days." + game))"),
+                ("Dojo wins", "\(records.map(\.wins).reduce(0, +))"), ("Won without a hit", "\(records.filter(\.noHit).count)"),
+                ("Longest streak", "\(records.map(\.longest).max() ?? 0)")]
+    }
+}
+
 /// Kept for every fight and ready-made rush by itself. Practice runs and hand-picked mixes are not recorded.
 enum DojoRecords {
     private static let key = "dojo.records"

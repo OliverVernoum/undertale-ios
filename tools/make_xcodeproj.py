@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Regenerates Undertale.xcodeproj from Engine/sources.txt and App/. Run from the project root after adding files."""
-import hashlib, os, pathlib
+import hashlib, json, os, pathlib, re
 
 root = pathlib.Path(__file__).resolve().parent.parent
 os.chdir(root)
@@ -31,8 +31,11 @@ def add(key, isa, **kw):
     objs.append(f'\t\t{uid(key)} = {{isa = {isa}; ' + ' '.join(f'{k} = {v};' for k, v in kw.items()) + ' };')
     return uid(key)
 
+# The icons of the wardrobe, for the version before: it packs the update and does not know the new ones
+with open('App/Assets/icons.json', 'w') as f:
+    json.dump(dict(re.findall(r'\.init\(\.icon, "(\w+)", "[^"]*", "([^"]+)"', open('App/Shell/Wardrobe.swift').read())), f, indent=1)
 engine = ['Engine/' + f for f in files]
-assets = ['App/Assets/Assets.xcassets', 'App/Assets/PixelType.ttf', 'App/Assets/awards.json', 'App/Assets/phone.json', 'App/Assets/hosts.json', 'App/Assets/walkers.json']
+assets = ['App/Assets/Assets.xcassets', 'App/Assets/PixelType.ttf', 'App/Assets/awards.json', 'App/Assets/phone.json', 'App/Assets/hosts.json', 'App/Assets/walkers.json', 'App/Assets/duets.json', 'App/Assets/icons.json']
 paths = sorted(set(engine + swift + tests + other + assets))
 for p in paths:
     add('ref ' + p, 'PBXFileReference', lastKnownFileType=q(TYPES[os.path.splitext(p)[1]]), name=q(os.path.basename(p)), path=q(p), sourceTree='SOURCE_ROOT')

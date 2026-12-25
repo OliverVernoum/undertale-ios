@@ -3,8 +3,14 @@ A launcher for your own copies of UNDERTALE and DELTARUNE on Windows 10 and 11.
 Unpack the whole zip into a folder and start Launcher.exe. It finds the games that Steam has installed.
 Windows may say that it does not know the app, because it is not signed: "More info", then "Run anyway".
 
-It starts the games through Steam. It never changes them or your saves; it only reads them for its pictures,
-sounds, songs and achievements. What it makes is in %LOCALAPPDATA%\UndertaleDeltaruneLauncher.
+It starts the games through Steam. It never changes them; it only reads them for its pictures, sounds, songs
+and achievements. What it makes is in %LOCALAPPDATA%\UndertaleDeltaruneLauncher.
+
+Your saves are only changed when you restore a backup (Saves, Restore a backup). It asks first, and backs up the
+saves you have before it replaces them. Steam Cloud may bring its own copy back: keep the files on this PC if
+Steam asks.
+
+Time played counts while a game runs and the launcher is open.
 
 Discord shows what you play once there is an application ID (Settings, Discord). It can be switched off there.
 

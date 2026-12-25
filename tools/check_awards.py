@@ -24,11 +24,18 @@ for a in awards:
         if known and name in ('room', 'object'):
             for n in value.split('|'): assert n in known[a['game']][name == 'object'], (n, a)
 if path == root / 'App/Assets/awards.json':
+    assert json.loads((root / 'App/Assets/icons.json').read_text()) == dict(re.findall(r'\.init\(\.icon, "(\w+)", "[^"]*", "([^"]+)"', (root / 'App/Shell/Wardrobe.swift').read_text())), 'run tools/make_xcodeproj.py'
     for award in re.findall(r'\.init\(\.\w+, "\w+", "[^"]*", "[^"]*", "(\w+)"\)', (root / 'App/Shell/Wardrobe.swift').read_text()): assert award in ids, award
     for name, host in json.loads((root / 'App/Assets/hosts.json').read_text()).items():
         assert len(host['faces']) == len(host['lines']) and all(re.fullmatch(r'[0-7] [A-Za-z0-9_]+( [0-9]+)+', f) for f in host['faces'] + host.get('reactFaces', []) + host.get('stand', []) + host.get('scenery', [])), name
         for lines, clips in (('lines', 'clips'), ('react', 'reactClips'), ('react', 'reactFaces')): assert clips not in host or len(host[lines]) == len(host[clips]), name
         assert all(len(set(host[k])) > 1 for k in ('lines', 'react') if k in host), name
+    said = [line['text'] for duet in json.loads((root / 'App/Assets/duets.json').read_text()) for line in duet]
+    assert len(said) == len(set(said)) # the menus find a line again by its text
+    for duet in json.loads((root / 'App/Assets/duets.json').read_text()):
+        assert len({line['who'] for line in duet}) == 2, duet
+        hosts = json.loads((root / 'App/Assets/hosts.json').read_text())
+        for line in duet: assert line['face'] in hosts['garden.' + line['who']]['faces'] and line['text'] not in hosts['garden.' + line['who']]['lines'], line
     sprite = r'[0-7] [A-Za-z0-9_]+'
     for host in json.loads((root / 'App/Assets/hosts.json').read_text()).values(): assert re.fullmatch(sprite, host['voice']), host
     for walker in json.loads((root / 'App/Assets/walkers.json').read_text()):

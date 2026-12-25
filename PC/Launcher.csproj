@@ -8,7 +8,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>Launcher</AssemblyName>
     <RootNamespace>PC</RootNamespace>
-    <Version>0.1</Version>
+    <Version>0.2</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>launcher.ico</ApplicationIcon>
     <DebugType>none</DebugType>

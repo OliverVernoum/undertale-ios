@@ -1,1 +1,1 @@
-The garden is a garden now: all eight flowers stand in the field under the big tree, tap one to visit. DELTARUNE starts with the heart flying to where the game has it. Clearer words in a few places. New with the Flower update: visit Aqua, Seth, Blue, Yellow, Orange, Green, Pink and Flowery (needs chapter 5).
+HOTFIX 4L3X: the joystick is now the default way of moving. If you like the D-pad better, turn "Joystick" off in Settings.

@@ -103,14 +103,19 @@ jobs:
             shot pack-dojo -screen dojo
             shot pack-awards -screen awards
             shot toast -screen controls -toast YES
-            mkdir -p Payload && rm -f in.ipa in.ipa.new && cp -R "$app" Payload/ && zip -qry in.ipa Payload
-            shot icon -screen home -iconipa "$PWD/in.ipa"
-            unzip -tq in.ipa.new && python3 - <<'PY'
+            mkdir -p Payload && rm -f in.ipa in.ipa.new && cp -R "$app" Payload/
+            # An icon that only the update knows
+            echo '{"future": "5 spr_future 0"}' > "Payload/$(basename "$app")/icons.json" && zip -qry in.ipa Payload
+            shot icon -screen home -iconipa "$PWD/in.ipa" -hosts YES
+            for i in $(seq 20); do [ -f in.ipa.new ] || sleep 3; done; cat in.ipa.error 2>/dev/null || true
+            unzip -tq in.ipa.new
+            python3 - <<'PY'
           import plistlib, zipfile
           z = zipfile.ZipFile('in.ipa.new'); old = zipfile.ZipFile('in.ipa'); app = 'Payload/Undertale.app/'
           info = plistlib.loads(z.read(app + 'Info.plist'))
           assert info['CFBundleIcons'] and 'CFBundleIconName' not in info and info['CFBundleVersion'] == plistlib.loads(old.read(app + 'Info.plist'))['CFBundleVersion']
-          assert set(z.namelist()) - set(old.namelist()) == {app + f for f in ('GameIcon60x60@2x.png', 'GameIcon60x60@3x.png', 'GameIcon76x76@2x~ipad.png')}
+          assert {app + i + f for i in ('GameIcon', 'Icon-dog', 'Icon-future') for f in ('60x60@2x.png', '60x60@3x.png', '76x76@2x~ipad.png')} <= set(z.namelist()) - set(old.namelist())
+          assert 'future' in info['CFBundleIcons']['CFBundleAlternateIcons']
           open('out/icon.png', 'wb').write(z.read(app + 'GameIcon60x60@3x.png')); print('ICON OK')
           PY
             shot pack-hotland -screen controls -look 4

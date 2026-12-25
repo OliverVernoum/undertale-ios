@@ -6,6 +6,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -30,7 +31,8 @@ namespace PC
         private readonly System.Windows.Forms.Timer watch = new System.Windows.Forms.Timer { Interval = 2000 };
         private Dictionary<string, object> settings = new Dictionary<string, object>();
         private Discord discord;
-        private string lastGames, lastSaves, mapped, discordStatus = "off";
+        private string lastGames, lastSaves, mapped, shownIcon, discordStatus = "off";
+        private List<Dictionary<string, object>> wantedArt;
         private bool ready, extracting;
         private int made;
 
@@ -40,12 +42,34 @@ namespace PC
             if (arguments.Contains("--selftest")) return SelfTest.Run();
             using (var only = new Mutex(true, "UndertaleDeltaruneLauncher", out bool first))
             {
-                if (!first) return 0; // it is open already
+                if (!first) { ShowTheOther(); return 0; }
                 Application.EnableVisualStyles();
+                // Started from inside the zip, Windows unpacks the program alone
+                if (!File.Exists(Path.Combine(Here, "ui", "index.html")) || !File.Exists(Path.Combine(Here, "Microsoft.Web.WebView2.WinForms.dll")))
+                {
+                    MessageBox.Show("Some of the launcher's files are missing. Unpack the whole zip into a folder and start Launcher.exe there.", "UNDERTALE and DELTARUNE");
+                    return 1;
+                }
                 Application.Run(new Program(arguments.Contains("--photograph")));
                 GC.KeepAlive(only);
             }
             return 0;
+        }
+
+        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int how);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
+
+        /// <summary>It is open already: that window comes to the front.</summary>
+        private static void ShowTheOther()
+        {
+            var me = Process.GetCurrentProcess();
+            foreach (var other in Process.GetProcessesByName(me.ProcessName))
+                if (other.Id != me.Id && other.MainWindowTitle == "UNDERTALE and DELTARUNE")
+                {
+                    if (IsIconic(other.MainWindowHandle)) ShowWindow(other.MainWindowHandle, 9); // restore
+                    SetForegroundWindow(other.MainWindowHandle);
+                }
         }
 
         private Program(bool photograph)
@@ -53,37 +77,46 @@ namespace PC
             Text = "UNDERTALE and DELTARUNE";
             BackColor = Color.Black;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            ClientSize = new Size(1100, 760);
-            MinimumSize = new Size(760, 560);
+            // Sizes are for a screen at 100 %; a sharper one needs more pixels, and a small one has fewer
+            float scale;
+            using (var screen = Graphics.FromHwnd(IntPtr.Zero)) scale = screen.DpiX / 96;
+            var room = Screen.PrimaryScreen.WorkingArea.Size;
+            ClientSize = new Size(Math.Min((int) (1100 * scale), room.Width - (int) (20 * scale)), Math.Min((int) (760 * scale), room.Height - (int) (48 * scale)));
+            MinimumSize = new Size(Math.Min((int) (760 * scale), room.Width), Math.Min((int) (560 * scale), room.Height));
             StartPosition = FormStartPosition.CenterScreen;
             Controls.Add(view);
             Directory.CreateDirectory(Art);
             try { if (File.Exists(SettingsFile)) settings = json.Deserialize<Dictionary<string, object>>(File.ReadAllText(SettingsFile)) ?? settings; }
             catch (Exception e) when (e is IOException || e is ArgumentException || e is InvalidOperationException) { File.Copy(SettingsFile, SettingsFile + ".broken", true); } // begins anew, keeps the old one
-            foreach (var game in Installed.Both) game.Find(Setting("folder." + game.Id));
+            foreach (var game in Installed.Both)
+            {
+                game.Find(Setting("folder." + game.Id));
+                try { game.Recover(); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            }
             discord = new Discord(now => { try { BeginInvoke((Action) (() => { discordStatus = now; Post(new Dictionary<string, object> { ["discord"] = now }); })); } catch (InvalidOperationException) { } });
             watch.Tick += (sender, e) => Watch();
             FormClosed += (sender, e) => discord.Dispose();
-            Load += async (sender, e) => { await Begin(); if (photograph) await Photograph(); };
+            Load += async (sender, e) => { if (await Begin() && photograph) await Photograph(); };
+            Activated += (sender, e) => { if (ready) view.Focus(); }; // or a controller does nothing until the page is clicked
         }
 
         private string Setting(string key) => settings.TryGetValue(key, out var value) ? value as string : null;
 
         // ===[ The page ]===
 
-        private async Task Begin()
+        private async Task<bool> Begin()
         {
             try
             {
                 var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
                 await view.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, Path.Combine(Own, "browser"), options));
             }
-            catch (Exception e) when (e is WebView2RuntimeNotFoundException || e is DllNotFoundException || e is System.Runtime.InteropServices.COMException)
+            catch (Exception e) when (e is WebView2RuntimeNotFoundException || e is DllNotFoundException || e is COMException || e is UnauthorizedAccessException)
             {
                 if (MessageBox.Show(this, "This needs Microsoft's WebView2, which Windows 11 brings along and Windows 10 usually has too.\n\nOpen Microsoft's page to get it?", Text, MessageBoxButtons.YesNo) == DialogResult.Yes)
                     Process.Start(new ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/") { UseShellExecute = true });
                 Close();
-                return;
+                return false;
             }
             var core = view.CoreWebView2;
             core.Settings.AreDevToolsEnabled = core.Settings.AreDefaultContextMenusEnabled = core.Settings.IsStatusBarEnabled = core.Settings.IsZoomControlEnabled = core.Settings.AreBrowserAcceleratorKeysEnabled = false;
@@ -96,7 +129,13 @@ namespace PC
             core.NewWindowRequested += (sender, e) => e.Handled = true;
             core.PermissionRequested += (sender, e) => e.State = CoreWebView2PermissionState.Deny;
             core.WebMessageReceived += (sender, e) => { if (e.Source.StartsWith("https://app.local/", StringComparison.Ordinal)) Asked(json.Deserialize<Dictionary<string, object>>(e.WebMessageAsJson)); };
+            core.ProcessFailed += (sender, e) =>
+            {
+                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) core.Reload();
+                else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke((Action) (() => { MessageBox.Show(this, "The page of the menus has stopped. Start the launcher again.", Text); Close(); }));
+            };
             core.Navigate("https://app.local/index.html");
+            return true;
         }
 
         /// <summary>The songs are played from the games' own folders.</summary>
@@ -109,14 +148,14 @@ namespace PC
             if (Installed.Deltarune.Folder != null) view.CoreWebView2.SetVirtualHostNameToFolderMapping("dr.local", Installed.Deltarune.Folder, CoreWebView2HostResourceAccessKind.Allow);
         }
 
-        private void Post(object news) { if (ready && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsJson(json.Serialize(news)); }
+        private void Post(object news) { if (ready && !IsDisposed && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsJson(json.Serialize(news)); }
         private void Toast(string text) => Post(new Dictionary<string, object> { ["toast"] = text });
 
         private void Asked(Dictionary<string, object> message)
         {
             string Word(string key) => message.TryGetValue(key, out var value) ? value as string : null;
             var game = Installed.Both.FirstOrDefault(one => one.Id == Word("game"));
-            try
+            Carefully(() =>
             {
                 switch (Word("command"))
                 {
@@ -124,6 +163,7 @@ namespace PC
                         ready = true;
                         lastGames = lastSaves = null;
                         Post(new Dictionary<string, object> { ["version"] = Assembly.GetExecutingAssembly().GetName().Version.ToString(2), ["settings"] = settings, ["have"] = Have(), ["discord"] = discordStatus, ["builtInId"] = DiscordId != "",
+                            ["can"] = new[] { "restore" },
                             ["look"] = Directory.Exists(Look) ? Directory.GetFiles(Look, "game_*").Select(Path.GetFileName).ToArray() : new string[0], ["games"] = Games(), ["saves"] = Saves() });
                         watch.Start();
                         break;
@@ -132,7 +172,9 @@ namespace PC
                         Keep();
                         break;
                     case "play": game?.Play(); break;
-                    case "choose": if (game != null) Choose(game); break;
+                    // A dialog waits until the page's message has been dealt with: WebView2 does not like one inside
+                    case "choose": if (game != null) BeginInvoke((Action) (() => Carefully(() => Choose(game)))); break;
+                    case "restore": if (game != null) BeginInvoke((Action) (() => Carefully(() => Restore(game)))); break;
                     case "backup": if (game != null) Toast("Saved as " + game.BackUp(Backups)); break;
                     case "show":
                         var folder = Word("what") == "backups" ? Backups : Installed.Both.FirstOrDefault(one => one.Id == Word("what"))?.SavesFolder;
@@ -146,8 +188,30 @@ namespace PC
                         break;
                     case "icon": WindowIcon(Word("id")); break;
                 }
+            });
+        }
+
+        private void Carefully(Action what)
+        {
+            try { what(); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception || e is InvalidDataException || e is ArgumentException) { Toast("That did not work: " + e.Message); }
+        }
+
+        private void Restore(Installed game)
+        {
+            if (game.IsRunning) { Toast(game.Process + " is running. Close it first."); return; }
+            Directory.CreateDirectory(Backups);
+            using (var dialog = new OpenFileDialog { Title = "A backup of " + game.Process, Filter = "Zip files|*.zip", InitialDirectory = Backups })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                var found = game.ReadBackup(dialog.FileName);
+                var question = "Restore " + Path.GetFileName(dialog.FileName) + "?\n\nIts saves replace the ones " + game.Process + " has now. Those are backed up first.\n\n" +
+                    "Steam Cloud may bring its own copy back when you start the game. If Steam asks, keep the files on this PC. To be sure, switch Steam Cloud off for the game first (in Steam: the game's Properties).";
+                if (MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                var kept = game.Restore(found, Backups);
+                Toast(kept == null ? "Restored." : "Restored. The saves from before are in " + kept);
+                Watch();
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception) { Toast("That did not work: " + e.Message); }
         }
 
         private void Keep()
@@ -165,6 +229,11 @@ namespace PC
 
         /// <summary>Every two seconds: is a game running, did it save?</summary>
         private void Watch()
+        {
+            try { LookAround(); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } // a folder went away: the next look
+        }
+
+        private void LookAround()
         {
             var games = Games();
             var text = json.Serialize(games);
@@ -194,12 +263,20 @@ namespace PC
 
         private async void Extract(IEnumerable jobs)
         {
+            wantedArt = jobs.Cast<Dictionary<string, object>>().ToList(); // another folder was chosen meanwhile: that comes next
             if (extracting) return;
             extracting = true;
-            var work = jobs.Cast<Dictionary<string, object>>().ToList();
-            try { await Task.Run(() => { foreach (var job in work) Extract(Convert.ToInt32(job["chapter"]), job); }); }
+            try
+            {
+                while (wantedArt != null)
+                {
+                    var work = wantedArt;
+                    wantedArt = null;
+                    await Task.Run(() => { foreach (var job in work) Extract(Convert.ToInt32(job["chapter"]), job); });
+                }
+            }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception) { Toast("The pictures could not be made: " + e.Message); }
-            extracting = false;
+            finally { extracting = false; }
             Post(new Dictionary<string, object> { ["have"] = Have(), ["made"] = ++made });
         }
 
@@ -222,6 +299,8 @@ namespace PC
 
         private void WindowIcon(string id)
         {
+            if (id == shownIcon) return; // asked for at every page, and each new one keeps a handle
+            shownIcon = null;
             var path = string.IsNullOrEmpty(id) || id.Any(letter => !char.IsLetterOrDigit(letter) && letter != '_') ? null : Path.Combine(Art, id + ".png");
             if (path == null || !File.Exists(path)) { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); return; }
             using (var picture = new Bitmap(path))
@@ -233,7 +312,8 @@ namespace PC
                     draw.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
                     draw.DrawImage(picture, 0, 0, 64, 64);
                 }
-                Icon = Icon.FromHandle(large.GetHicon()); // shortcut: a handle stays for each change of the icon, a few in a lifetime
+                Icon = Icon.FromHandle(large.GetHicon());
+                shownIcon = id; // shortcut: a handle stays for each change of the icon, a few in a lifetime
             }
         }
 
@@ -242,7 +322,7 @@ namespace PC
         private async Task Photograph()
         {
             await Task.Delay(9000);
-            foreach (var page in new[] { "chooser", "home", "awards", "saves", "settings" })
+            foreach (var page in new[] { "chooser", "home", "awards", "garden", "saves", "settings" })
             {
                 await view.CoreWebView2.ExecuteScriptAsync("open('" + page + "')");
                 await Task.Delay(2500);

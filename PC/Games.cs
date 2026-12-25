@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -14,15 +15,13 @@ namespace PC
     {
         public readonly string Id, Process;
         public readonly int SteamId;
-        private readonly string saves;
+        public string SavesFolder; // settable for the test
         public string Folder; // null = not found
 
-        private Installed(string id, int steamId, string process) { Id = id; SteamId = steamId; Process = process; saves = process; }
+        private Installed(string id, int steamId, string process) { Id = id; SteamId = steamId; Process = process; SavesFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), process); }
 
         public static readonly Installed Undertale = new Installed("undertale", 391540, "UNDERTALE"), Deltarune = new Installed("deltarune", 1671210, "DELTARUNE");
         public static readonly Installed[] Both = { Undertale, Deltarune };
-
-        public string SavesFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), saves);
 
         public bool IsRunning
         {
@@ -93,9 +92,9 @@ namespace PC
             if (!Directory.Exists(SavesFolder)) return found;
             foreach (var file in new DirectoryInfo(SavesFolder).GetFiles())
             {
-                if (!Known.IsMatch(file.Name) || file.Length > 1000000) continue; // a save is about 20 kB
                 try
                 {
+                    if (!Known.IsMatch(file.Name) || file.Length > 1000000) continue; // a save is about 20 kB
                     using (var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) // the game may be writing
                     using (var reader = new StreamReader(stream, Encoding.UTF8)) found[file.Name.ToLowerInvariant()] = reader.ReadToEnd();
                 }
@@ -111,9 +110,10 @@ namespace PC
             var files = Directory.Exists(SavesFolder) ? new DirectoryInfo(SavesFolder).GetFiles() : new FileInfo[0];
             if (files.Length == 0) throw new IOException("There are no saves yet.");
             Directory.CreateDirectory(backups);
-            var path = Path.Combine(backups, Process + " " + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ".zip");
+            string name = Process + " " + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss"), path = Path.Combine(backups, name + ".zip");
+            for (int n = 2; File.Exists(path); n++) path = Path.Combine(backups, name + " (" + n + ").zip");
             using (var to = new FileStream(path + ".part", FileMode.Create))
-            using (var zip = new System.IO.Compression.ZipArchive(to, System.IO.Compression.ZipArchiveMode.Create))
+            using (var zip = new ZipArchive(to, ZipArchiveMode.Create))
                 foreach (var file in files)
                     using (var from = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                     using (var entry = zip.CreateEntry(file.Name).Open()) from.CopyTo(entry);
@@ -121,7 +121,77 @@ namespace PC
             return Path.GetFileName(path);
         }
 
+        // ===[ Putting a backup back: Saves.java ]===
+
+        /// <summary>The files that make up the saves; a zip can bring nothing else.</summary>
+        private bool IsSave(string name) => Regex.IsMatch(name, this == Undertale ? @"^(file\d+|undertale\.ini|config\.ini|system_information_\d+)\z"
+            : @"^(filech\d+_\d+|dr\.ini|true_config\.ini|(keyconfig|config)_\d+\.ini)\z");
+
+        /// <summary>The saves in a zip, without its folders, so nothing can land beside them. Throws if it holds none of this game.</summary>
+        public Dictionary<string, byte[]> ReadBackup(string path)
+        {
+            var found = new Dictionary<string, byte[]>();
+            using (var zip = ZipFile.OpenRead(path))
+                foreach (var entry in zip.Entries)
+                {
+                    var name = entry.FullName.Replace('\\', '/').ToLowerInvariant();
+                    name = name.Substring(name.LastIndexOf('/') + 1);
+                    if (!IsSave(name)) continue;
+                    if (found.ContainsKey(name)) throw new IOException("That zip has more than one " + name + ". Nothing was changed.");
+                    var bytes = new byte[1 << 20];
+                    int length = 0;
+                    using (var from = entry.Open())
+                        for (int n; length < bytes.Length && (n = from.Read(bytes, length, bytes.Length - length)) > 0;) length += n;
+                    if (length == bytes.Length) throw new IOException(name + " is too large for a save. Nothing was changed.");
+                    Array.Resize(ref bytes, length);
+                    found[name] = bytes;
+                }
+            // Settings alone do not count: both games have files of those
+            if (!found.Keys.Any(name => name.StartsWith("file") || name == (this == Undertale ? "undertale.ini" : "dr.ini") || this == Undertale && name.StartsWith("system_information_")))
+                throw new IOException("There are no " + Process + " saves in that zip. Nothing was changed.");
+            return found;
+        }
+
+        /// <summary>Makes the saves those of `found`: backs up first, builds the new folder beside the old and swaps them. Returns the backup's name, or null.</summary>
+        public string Restore(Dictionary<string, byte[]> found, string backups)
+        {
+            if (IsRunning) throw new IOException(Process + " is running. Close it first. Nothing was changed.");
+            Recover();
+            string staged = SavesFolder + ".launcher-new", old = SavesFolder + ".launcher-old";
+            var before = new DirectoryInfo(SavesFolder);
+            if (before.Exists && (before.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("The save folder is a link to another place, so it is left alone. Unpack the backup there yourself.");
+            var kept = before.Exists && before.GetFiles().Length > 0 ? BackUp(backups) : null;
+            if (Directory.Exists(staged)) Directory.Delete(staged, true);
+            if (Directory.Exists(old)) Directory.Delete(old, true);
+            Directory.CreateDirectory(staged);
+            if (before.Exists) Copy(before, staged, file => !IsSave(file.ToLowerInvariant())); // what is no save stays
+            foreach (var save in found) File.WriteAllBytes(Path.Combine(staged, save.Key), save.Value);
+            if (before.Exists) Directory.Move(SavesFolder, old);
+            try { Directory.Move(staged, SavesFolder); }
+            catch { Recover(); throw; }
+            try { if (Directory.Exists(old)) Directory.Delete(old, true); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } // the next restore tries again
+            return kept;
+        }
+
+        /// <summary>The PC went off between the two moves: the old saves come back.</summary>
+        public void Recover()
+        {
+            var old = SavesFolder + ".launcher-old";
+            if (!Directory.Exists(SavesFolder) && Directory.Exists(old)) Directory.Move(old, SavesFolder);
+        }
+
+        private static void Copy(DirectoryInfo from, string to, Func<string, bool> wanted)
+        {
+            Directory.CreateDirectory(to);
+            foreach (var file in from.GetFiles()) if (wanted(file.Name)) file.CopyTo(Path.Combine(to, file.Name));
+            foreach (var folder in from.GetDirectories()) Copy(folder, Path.Combine(to, folder.Name), name => true);
+        }
+
         /// <summary>Through Steam, so that its overlay, cloud and hours work as always.</summary>
-        public void Play() => System.Diagnostics.Process.Start(new ProcessStartInfo("steam://rungameid/" + SteamId) { UseShellExecute = true });
+        public void Play()
+        {
+            if (SteamFolder() == null) throw new IOException("Steam was not found on this PC, and the games are started through it.");
+            System.Diagnostics.Process.Start(new ProcessStartInfo("steam://rungameid/" + SteamId) { UseShellExecute = true });
+        }
     }
 }

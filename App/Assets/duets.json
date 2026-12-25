@@ -1,0 +1,69 @@
+[
+  [
+    {"who": "seth", "text": "* Our formation is flawless.\n* I stand here. You stand there.", "face": "5 spr_seth_point 0 1"},
+    {"who": "aqua", "text": "* And then I stand there! And there!\n* And on you!", "face": "5 spr_enemy_aqua_dance 0 1"},
+    {"who": "seth", "text": "* ...That is not a formation, Aqua.", "face": "5 spr_seth_facepalm 0"},
+    {"who": "aqua", "text": "* It is now! Uee hee hee!", "face": "5 spr_enemy_aqua_laugh 0 1"}
+  ],
+  [
+    {"who": "blue", "text": "* Slowly now, dear. Like a petal.", "face": "5 spr_blue_poses 0 1"},
+    {"who": "aqua", "text": "* Like a petal! Like a petal!\n* Like a petal in a STORM!", "face": "5 spr_enemy_aqua_dance 0 1"},
+    {"who": "blue", "text": "* ...Yes. That is also a dance.", "face": "5 spr_blue_laugh 0 1"}
+  ],
+  [
+    {"who": "yellow", "text": "* Blue! I done wrote ya a poem.\n* It rhymes an' everythin'.", "face": "5 spr_yellow_doffcap 0 1"},
+    {"who": "blue", "text": "* Read it to me, dear.", "face": "5 spr_blue_crouch 0"},
+    {"who": "yellow", "text": "* \"Blue.\"\n* ...That's it. It rhymes with \"you\".", "face": "5 spr_yellow_embarassed 0"},
+    {"who": "blue", "text": "* Blu hu hu! I shall dance it all week.", "face": "5 spr_blue_present_flowers 0 1"}
+  ],
+  [
+    {"who": "green", "text": "* (Green holds out an open hand to Blue.)\n* (It has been two dollars for a while.)", "face": "5 spr_green_gesture 1"},
+    {"who": "blue", "text": "* What a graceful pose, Green!\n* Hold it just like that.", "face": "5 spr_blue_crouch_sideeye 0"},
+    {"who": "green", "text": "* (Green holds it.)\n* (Green begins to suspect something.)", "face": "5 spr_green_shrug 0 1"}
+  ],
+  [
+    {"who": "orange", "text": "Green! I chopped ALL the carrots!\nWith my FISTS!!", "face": "5 spr_orange_ready_fight 0 1"},
+    {"who": "green", "text": "* (Green looks at the orange puddle.)\n* (Green nods. It is soup now.)", "face": "5 spr_green_nods 0 1"},
+    {"who": "orange", "text": "See!? I'm the STRONGEST chef!!", "face": "5 spr_orange_proud 0"}
+  ],
+  [
+    {"who": "orange", "text": "Big sis! Who'd win, me or a hundred robots!?", "face": "5 spr_orange_yell_left 0 1"},
+    {"who": "pink", "text": "* A hundred? Please.\n* Those poor robots.", "face": "5 spr_pink_front_ohoho 0 1"},
+    {"who": "orange", "text": "JARONA!! I KNEW it!!", "face": "5 spr_orange_ready_fight 0 1"},
+    {"who": "pink", "text": "* Now brush your whiskers, champ.\n* It's nearly bedtime, mew.", "face": "5 spr_pink_front 0 1"}
+  ],
+  [
+    {"who": "flowery", "text": "* Hey, who's that giant over there?\n* You're blocking my sun!", "face": "5 spr_face_flowery 0 5"},
+    {"who": "orange", "text": "It's ME! It's Orange!!", "face": "5 spr_orange_yell_left 0 1"},
+    {"who": "flowery", "text": "* No way. Orange is THIS tall.\n* You're this tall and a bit.", "face": "5 spr_face_flowery 3 4"},
+    {"who": "orange", "text": "...H-heh. A whole bit!?", "face": "5 spr_enemy_orange_idle_base_blush 0"}
+  ],
+  [
+    {"who": "seth", "text": "* According to my book, I should lead this garden.", "face": "5 spr_seth_adjust_glasses 0 1"},
+    {"who": "flowery", "text": "* Great book. Who wrote it?", "face": "5 spr_face_flowery 0 9"},
+    {"who": "seth", "text": "* ...That is not relevant.", "face": "5 spr_seth_blush 0 1"},
+    {"who": "flowery", "text": "* It's all yours, champ.\n* The leader waters everybody at six.", "face": "5 spr_face_flowery 3 9"},
+    {"who": "seth", "text": "* At SIX!?", "face": "5 spr_seth_nervous 0 1"}
+  ],
+  [
+    {"who": "pink", "text": "* I'm the star of this garden. Obviously.", "face": "5 spr_pink_peace_sign 0"},
+    {"who": "flowery", "text": "* Sure. And I'm the sun.\n* The stars come on after me.", "face": "5 spr_face_flowery 17"},
+    {"who": "pink", "text": "* UGH!\n* ...That was quite good, mew.", "face": "5 spr_pink_yelling 0 1"}
+  ],
+  [
+    {"who": "yellow", "text": "* Somebody took a pie off the window sill.\n* I got one suspect.", "face": "5 spr_yellow_cool_stance 0"},
+    {"who": "green", "text": "* (Green points at Yellow's hat.)\n* (There is pie on it.)", "face": "5 spr_green_gesture 1"},
+    {"who": "yellow", "text": "* Dang.\n* I'm gonna have to bring myself in.", "face": "5 spr_yellow_down_hatdown 0"}
+  ],
+  [
+    {"who": "seth", "text": "* Checkmate in four moves.", "face": "5 spr_seth_glasses_shiny 0 1"},
+    {"who": "yellow", "text": "* Pard'ner, this here's a picnic blanket.", "face": "5 spr_yellow_scratchinghead 0 1"},
+    {"who": "seth", "text": "* And you have already lost the sandwich.", "face": "5 spr_seth_point 0 1"}
+  ],
+  [
+    {"who": "aqua", "text": "* Pink, Pink! There are two of you!\n* So both can play!", "face": "5 spr_aqua_wave 0 1"},
+    {"who": "pink", "text": "* We're an idol, twerp, not a playground!", "face": "5 spr_pink_front_angry 0"},
+    {"who": "pink", "text": "* ...One round. The body wants to, mew.", "face": "5 spr_pink_front 0 1"},
+    {"who": "aqua", "text": "* One round, two Pinks!\n* That is two rounds!", "face": "5 spr_aqua_clapping 0 1"}
+  ]
+]
