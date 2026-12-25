@@ -174,7 +174,7 @@ private struct UpdateDialogs: ViewModifier {
                          message: updater.message ?? "", choices: [DialogChoice("OK")])
             .pixelDialog(isPresented: Binding(get: { isActive && packs.pending == nil && !updater.offering && updater.message == nil && updater.offeringIcons },
                                               set: { if !$0 { updater.offeringIcons = false } }),
-                         message: "Give the app the heart from your own game as its icon?\nThis gets the app once more with your icons in it. Choose AltStore or SideStore in the list and install it over this one: saves and games stay. After that you can change the icon in the Wardrobe.",
+                         message: (AppIcon.inside.isEmpty ? "Give the app the heart from your own game as its icon?" : "This icon is newer than your installation. Put it in?") + "\nThis gets the app once more with your icons in it. Choose AltStore or SideStore in the list and install it over this one: saves and games stay. After that you can change the icon in the Wardrobe.",
                          choices: [DialogChoice("Put my icons in") { updater.putIconsIn() }, DialogChoice("Not now, it is in the Wardrobe")])
     }
 }

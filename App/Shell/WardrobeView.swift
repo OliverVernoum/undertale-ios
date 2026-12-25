@@ -26,7 +26,7 @@ struct WardrobeView: View {
                 // They are cut from the player's own game.
                 if kind != .icon || Art.fromGame {
                     PixelBox(header: kind.title, footer: kind == .icon ? iconNote : nil) {
-                        if kind == .icon, AppIcon.inside.isEmpty {
+                        if kind == .icon, AppIcon.someMissing {
                             PixelButton(title: updater.isChecking ? "Getting the app…" : "Put my icons in") { updater.putIconsIn() }.disabled(updater.isChecking)
                         }
                         ForEach(Cosmetic.of(kind), id: \.id) { row($0, chosen: choice(kind)) }
@@ -39,6 +39,8 @@ struct WardrobeView: View {
     private var iconNote: String {
         AppIcon.inside.isEmpty
             ? "iOS only takes icons that came with an installation, and this one had none. “Put my icons in” gets the app again with them. Choose AltStore or SideStore in the list and install it over this one: saves and games stay. After that you change the icon here at once."
+            : AppIcon.someMissing
+            ? "Some icons are newer than your installation, and iOS only takes icons that came with one. “Put my icons in” gets the app again with all of them. Choose AltStore or SideStore in the list and install it over this one: saves and games stay."
             : "The icon on your home screen changes at once. When the app updates, take “Update, keep my icon”: iOS only takes icons that came with an installation."
     }
 
@@ -71,7 +73,7 @@ struct WardrobeView: View {
                            spoken: [unlocked ? item.name : "Locked", unlocked ? nil : hint(item), worn ? "chosen" : nil].compactMap { $0 }.joined(separator: ", ")) {
             guard unlocked else { return }
             chosen.wrappedValue = item.id
-            if item.kind == .icon { AppIcon.apply() }
+            if AppIcon.isMissing(item) { updater.offeringIcons = true } else if item.kind == .icon { AppIcon.apply() }
         }
     }
 

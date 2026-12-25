@@ -68,6 +68,13 @@ enum AppIcon {
         return Set((icons?["CFBundleAlternateIcons"] as? [String: Any] ?? [:]).keys)
     }()
 
+    /// The version before packs an update, and does not know the icons that are new in it.
+    static func isMissing(_ item: Cosmetic) -> Bool {
+        item.kind == .icon && !item.value.isEmpty && !inside.contains(item.id) && Pictures.image("icon_" + item.id) != nil
+    }
+
+    static var someMissing: Bool { inside.isEmpty || Cosmetic.of(.icon).contains(where: isMissing) }
+
     /// Once, for an app that came without icons: nobody would look for them.
     static func offerOnce() {
         #if !DEBUG
