@@ -14,7 +14,7 @@ final class Store {
     final SharedPreferences prefs;
     final JSONArray awards, wardrobe, lines;
     final JSONObject hosts;
-    final JSONArray walkers;
+    final JSONArray walkers, duets;
     private final JSONObject phone;
     private final Saves savesOfUndertale, savesOfDeltarune;
 
@@ -27,6 +27,7 @@ final class Store {
             lines = new JSONArray(asset("lines.json"));
             hosts = new JSONObject(asset("hosts.json"));
             walkers = new JSONArray(asset("walkers.json"));
+            duets = new JSONArray(asset("duets.json"));
             phone = new JSONObject(asset("phone.json"));
             JSONObject areas = new JSONObject(asset("areas.json"));
             savesOfUndertale = new Saves(context.getFilesDir(), false, areas);
@@ -47,7 +48,7 @@ final class Store {
     float volume(String key) { return number(key, 100) / 100f; }
 
     /** 0 D-pad, 1 joystick, 2 joystick that starts under the thumb. Before version 0.14 it was a switch, as was the look. */
-    int movement() { return number("controls.style", on("controls.stick") ? 1 : 0); }
+    int movement() { return number("controls.style", on("controls.stick", true) ? 1 : 0); }
     /** The wall in portrait: 0 by area, 1...7 one area, -1 none. */
     int wall() { return number("controls.look", on("controls.handheld", true) ? 0 : -1); }
 

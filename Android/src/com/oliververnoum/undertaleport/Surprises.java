@@ -32,5 +32,29 @@ final class Surprises {
         return day >= 1025 && day <= 1031 ? "bats" : null;
     }
 
+    /** The garden's sky, by the hour. */
+    static String sky(int hour) { return hour >= 7 && hour < 17 ? "day" : hour >= 5 && hour < 21 ? "dusk" : "night"; }
+
+    /** Days in a row that the garden was watered, with today. Days are counted from any one day on. */
+    static int watered(int last, int row, int today) { return last == today ? row : last == today - 1 ? row + 1 : 1; }
+
+    /** The numbers on the page of the achievements: { what, how much }. `records` are those of the dojo. */
+    static List<String[]> stats(String game, int seconds, int days, org.json.JSONObject records) {
+        int wins = 0, clean = 0, longest = 0;
+        for (Iterator<String> keys = records.keys(); keys.hasNext();) {
+            String key = keys.next();
+            org.json.JSONObject record = records.optJSONObject(key);
+            if (record == null || !key.startsWith(game + "|")) continue;
+            wins += record.optInt("wins");
+            if (record.optBoolean("noHit")) clean++;
+            longest = Math.max(longest, record.optInt("longest"));
+        }
+        return Arrays.asList(new String[] { "Time played", seconds / 3600 + " h " + seconds / 60 % 60 + " min" }, new String[] { "Days played", "" + days },
+            new String[] { "Dojo wins", "" + wins }, new String[] { "Won without a hit", "" + clean }, new String[] { "Longest streak", "" + longest });
+    }
+
+    /** The number of this day in this time zone. */
+    static int dayNumber() { long now = System.currentTimeMillis(); return (int) Math.floorDiv(now + TimeZone.getDefault().getOffset(now), 86400000L); }
+
     static int today() { Calendar now = Calendar.getInstance(); return (now.get(Calendar.MONTH) + 1) * 100 + now.get(Calendar.DAY_OF_MONTH); }
 }

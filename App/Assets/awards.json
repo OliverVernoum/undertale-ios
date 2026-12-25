@@ -77,6 +77,7 @@
   {"id": "dr_dojo_mini", "game": "deltarune", "icon": "1 spr_lancer_dt 0", "title": "Side Quests", "text": "Win the Mini-boss rush.", "dojo": "Mini-boss rush"},
   {"id": "dr_dojo_secret", "game": "deltarune", "icon": "1 spr_savepoint 0", "title": "Everyone's Secret", "text": "Win the Secret boss rush.", "dojo": "Secret boss rush", "hidden": true},
   {"id": "dr_dojo_every", "game": "deltarune", "icon": "1 spr_dkris_glowheart 0", "title": "Party of Legends", "text": "Win the Every boss rush.", "dojo": "Every boss"},
+  {"id": "dr_dojo_flower", "game": "deltarune", "icon": "5 spr_blue_present_flowers 0", "title": "Flower Arranging", "text": "Win the Flower rush.", "dojo": "Flower rush"},
   {"id": "dr_dojo_25", "game": "deltarune", "icon": "2 spr_castle_dojo 0", "title": "Practice Makes Kris", "text": "Win 25 different fights or rushes in the dojo.", "wins": 25},
   {"id": "ut_tapper", "game": "undertale", "icon": "0 spr_heartyellow 0", "title": "Still Tapping", "text": "Tap the title of a menu ten times. The rainbow soul is yours.", "secret": true, "hidden": true},
   {"id": "ut_daily", "game": "undertale", "icon": "0 spr_temmie_egg 0", "title": "Daily Bread", "text": "Win a daily challenge.", "daily": 1},
@@ -87,5 +88,6 @@
   {"id": "ut_phone", "game": "undertale", "icon": "0 spr_toriel_d_phone 0", "title": "Wrong Number", "text": "Find three numbers that somebody picks up.", "secret": true, "hidden": true},
   {"id": "ut_door", "game": "undertale", "icon": "0 spr_greydoor 0", "title": "Nobody Home", "text": "Open the grey door.", "secret": true, "hidden": true},
   {"id": "dr_jarona", "game": "deltarune", "icon": "5 spr_flowery_equipchar 0", "title": "JARONA", "text": "Call the one who always says it.", "secret": true, "hidden": true},
-  {"id": "dr_bouquet", "game": "deltarune", "icon": "5 spr_green_laurel 0", "title": "The Whole Bouquet", "text": "Talk to all eight flowers in the garden.", "secret": true}
+  {"id": "dr_bouquet", "game": "deltarune", "icon": "5 spr_green_laurel 0", "title": "The Whole Bouquet", "text": "Talk to all eight flowers in the garden.", "secret": true},
+  {"id": "dr_water", "game": "deltarune", "icon": "5 spr_blue_laugh 0", "title": "Green Fingers", "text": "Water the garden seven days in a row.", "secret": true}
 ]

@@ -213,6 +213,7 @@ final class GameTests: XCTestCase {
         let packed = try (plist as NSData).compressed(using: .zlib) as Data, name = Data("Payload/A.app/Info.plist".utf8)
         func le(_ value: Int, _ bytes: Int) -> Data { Data((0..<bytes).map { UInt8(value >> (8 * $0) & 255) }) }
         func join(_ parts: Data...) -> Data { parts.reduce(into: Data()) { $0.append($1) } }
+        XCTAssertEqual(try IpaIcon.wanted(by: empty), [:])
         let common = join(le(20, 2), le(0, 2), le(8, 2), le(0, 4), le(IpaIcon.crc(plist), 4), le(packed.count, 4), le(plist.count, 4), le(name.count, 2), le(0, 2))
         let local = join(le(0x04034B50, 4), common, name, packed)
         let record = join(le(0x02014B50, 4), le(20, 2), common, le(0, 6), le(0, 4), le(0, 4), name)
@@ -226,6 +227,10 @@ final class GameTests: XCTestCase {
         XCTAssertNil(info["CFBundleIconName"])
         XCTAssertEqual((info["CFBundleIcons"] as? [String: [String: Any]])?["CFBundleAlternateIcons"]?.keys.sorted(), ["dog"])
         XCTAssertEqual(info["CFBundleVersion"] as? String, "46")
+
+        XCTAssertEqual(try IpaIcon.wanted(by: made), [:])
+        let list = Data(#"{"new": "5 spr_new 0", "../bad": "5 spr_new 0", "worse": "5 ../x 0"}"#.utf8)
+        XCTAssertEqual(try IpaIcon.wanted(by: IpaIcon.add(["icons.json": list], to: ipa)), ["new": "5 spr_new 0"])
     }
 
     // MARK: The wardrobe
@@ -250,12 +255,27 @@ final class GameTests: XCTestCase {
         XCTAssertEqual([Cosmetic.soulColour(""), Cosmetic.soulColour("rainbow"), Cosmetic.soulColour("FFFFFF")], [0, -1, 0xFFFFFF])
     }
 
+    func testStats() throws {
+        let name = "stats-test", defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        defer { defaults.removePersistentDomain(forName: name) }
+        for (seconds, day) in [(7000.0, 1), (400, 1), (100, 2)] { Stats.played(seconds, game: "deltarune", today: day, in: defaults) }
+        let won = DojoResult(won: 1, of: 1, seconds: 5, hits: 0), hit = DojoResult(won: 1, of: 1, seconds: 5, hits: 2)
+        for (result, title) in [(won, "deltarune|A|LV 1"), (won, "deltarune|A|LV 1"), (hit, "deltarune|B|LV 1"), (won, "undertale|A|LV 1")] { _ = DojoRecords.finish(result, title: title, practice: false, in: defaults) }
+        XCTAssertEqual(Stats.lines(game: "deltarune", in: defaults).map(\.value), ["2 h 5 min", "2", "3", "1", "2"])
+    }
+
     func testSurprises() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
         func date(_ month: Int, _ day: Int, _ hour: Int = 12) throws -> Date {
             try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour)))
         }
+        for (hour, sky) in [(0, Surprises.Sky.night), (4, .night), (5, .dusk), (7, .day), (16, .day), (17, .dusk), (20, .dusk), (21, .night)] { XCTAssertEqual(Surprises.sky(hour: hour), sky) }
+        for (last, row, now) in [(0, 0, 1), (9, 3, 3), (8, 3, 4), (7, 3, 1), (10, 3, 1)] { XCTAssertEqual(Surprises.watered(last: last, row: row, today: 9), now) }
+        let zone = try XCTUnwrap(TimeZone(secondsFromGMT: 3600))
+        XCTAssertEqual(Surprises.dayNumber(Date(timeIntervalSince1970: 86400 - 3601), in: zone), 0)
+        XCTAssertEqual(Surprises.dayNumber(Date(timeIntervalSince1970: 86400 - 3600), in: zone), 1)
         // The same days as in Android/tests/SeasonTest.java
         for (month, day, light, dark) in [(12, 24, "snow", "snow"), (12, 27, "", ""), (12, 31, "confetti", "confetti"), (1, 1, "confetti", "confetti"), (1, 2, "", ""),
                                           (9, 15, "petals", "petals"), (10, 24, "", ""), (10, 25, "bats", "bats"), (10, 31, "bats", "confetti"), (11, 1, "", "")] {

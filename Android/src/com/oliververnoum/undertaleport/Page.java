@@ -137,14 +137,14 @@ final class Page extends FrameLayout {
         return view;
     }
 
-    /** Letters that come one by one, with whoever says a line (one picture, or some that take turns) or null, and with the sound of a voice (hosts.json) or null. `clips`: a whole sentence for a line, "" = none. `tapped` gets what is there and gives the next, null = leave it. */
-    Page typed(java.util.function.Function<String, Bitmap[]> speaker, java.util.function.UnaryOperator<String> clips, String text, String voice, java.util.function.UnaryOperator<String> tapped) {
+    /** Letters that come one by one, with whoever says a line (one picture, or some that take turns) or null, and with the sound of a line's voice (hosts.json) or null. `clips`: a whole sentence for a line, "" = none. `tapped` gets what is there and gives the next, null = leave it. */
+    Page typed(java.util.function.Function<String, Bitmap[]> speaker, java.util.function.UnaryOperator<String> clips, String text, java.util.function.UnaryOperator<String> voices, java.util.function.UnaryOperator<String> tapped) {
         TextView[] view = new TextView[1];
         String[] now = { text };
         Pixels[] head = new Pixels[1];
         Runnable type = () -> {
             String line = now[0];
-            String clip = clips.apply(line);
+            String clip = clips.apply(line), voice = voices.apply(line);
             if (!clip.isEmpty()) main.music.speak(clip, 1);
             Bitmap[] face = speaker == null ? new Bitmap[0] : speaker.apply(line);
             android.text.SpannableString letters = new android.text.SpannableString(line);

@@ -26,6 +26,26 @@ final class Pictures: ObservableObject {
         return nil
     }
 
+    /// `chapter`: 0 = UNDERTALE.
+    private static func dataWin(_ chapter: String) -> URL {
+        chapter == "0" ? GameLibrary.dataWin
+            : GameLibrary.dataWin(for: .deltarune).deletingLastPathComponent().appendingPathComponent("chapter\(chapter)_windows/data.win")
+    }
+
+    /// Icons that only an update knows, before it is packed.
+    static func make(icons: [String: String]) async {
+        let missing = icons.filter { image("icon_" + $0.key) == nil }
+        guard !missing.isEmpty, !bs_is_running() else { return }
+        let work = Dictionary(grouping: missing, by: { String($0.value.prefix(1)) }).map { chapter, items in
+            (file: dataWin(chapter).path, list: items.map { "icon_\($0.key)\($0.value.dropFirst())" }.joined(separator: "\n"))
+        }
+        let folder = folder
+        await Task.detached {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for part in work { bs_make_icons(part.list, part.file, folder.path) }
+        }.value
+    }
+
     func makeIfNeeded() {
         guard !isWorking, !bs_is_running(), !GameLibrary.shared.isImporting else { return }
         var wanted: [(String, String)] = []
@@ -36,8 +56,7 @@ final class Pictures: ObservableObject {
         var made = UserDefaults.standard.dictionary(forKey: Self.madeKey) as? [String: String] ?? [:]
         var work: [(chapter: String, file: String, list: String)] = []
         for (chapter, items) in Dictionary(grouping: wanted, by: { String($0.1.prefix { $0 != " " }) }) {
-            let file = chapter == "0" ? GameLibrary.dataWin
-                : GameLibrary.dataWin(for: .deltarune).deletingLastPathComponent().appendingPathComponent("chapter\(chapter)_windows/data.win")
+            let file = Self.dataWin(chapter)
             guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize else { continue }
             let list = items.map { $0.0 + $0.1.dropFirst(chapter.count) }.sorted().joined(separator: "\n"), mark = "2 \(size) \(IpaIcon.crc(Data(list.utf8)))"
             guard made[chapter] != mark else { continue }
@@ -67,6 +86,13 @@ enum AppIcon {
         let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]
         return Set((icons?["CFBundleAlternateIcons"] as? [String: Any] ?? [:]).keys)
     }()
+
+    /// The version before packs an update, and does not know the icons that are new in it.
+    static func isMissing(_ item: Cosmetic) -> Bool {
+        item.kind == .icon && !item.value.isEmpty && !inside.contains(item.id) && Pictures.image("icon_" + item.id) != nil
+    }
+
+    static var someMissing: Bool { inside.isEmpty || Cosmetic.of(.icon).contains(where: isMissing) }
 
     /// Once, for an app that came without icons: nobody would look for them.
     static func offerOnce() {

@@ -73266,6 +73266,9 @@ done:
     /* We can only change the status away from MA_BUSY. If it's set to anything else it means an error has occurred somewhere or the uninitialization process has started (most likely). */
     ma_atomic_compare_and_swap_i32(&pDataStream->result, MA_BUSY, result);
 
+    /* Local fix: before the signal, not at the end. When the file could not be opened, whoever waits for the signal frees the stream. */
+    ma_atomic_fetch_add_32(&pDataStream->executionPointer, 1);
+
     /* Only signal the other threads after the result has been set just for cleanliness sake. */
     if (pJob->data.resourceManager.loadDataStream.pInitNotification != NULL) {
         ma_async_notification_signal(pJob->data.resourceManager.loadDataStream.pInitNotification);
@@ -73273,8 +73276,6 @@ done:
     if (pJob->data.resourceManager.loadDataStream.pInitFence != NULL) {
         ma_fence_release(pJob->data.resourceManager.loadDataStream.pInitFence);
     }
-
-    ma_atomic_fetch_add_32(&pDataStream->executionPointer, 1);
     return result;
 }
 
