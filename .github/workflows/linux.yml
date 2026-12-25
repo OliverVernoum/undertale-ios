@@ -1,0 +1,43 @@
+name: Build Linux launcher
+on:
+  push:
+    branches: [linux]
+permissions:
+  contents: write # pushes the launcher without any game to the "linux-build" branch
+concurrency:
+  group: linux
+  cancel-in-progress: true
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          bash Linux/build.sh launcher/Undertale-Launcher
+          ls -la launcher launcher/Undertale-Launcher
+          (cd launcher && python3 -m zipfile -c check.zip Undertale-Launcher) && python3 tools/check_public.py launcher/check.zip
+      - name: Test
+        run: |
+          mkdir -p out test && tar -C test -xzf launcher/Undertale-Launcher.tar.gz
+          python3 PC/sample.py sample && ./test/Undertale-Launcher/art sounds sample/list.txt sample/data.win sample | tee out/art.log; cmp sample/one.snd sample/expected
+          cp Linux/selftest.py test/Undertale-Launcher/ && /usr/bin/python3 test/Undertale-Launcher/selftest.py > out/selftest.txt 2>&1 || { cat out/selftest.txt; exit 1; }
+      - name: Photograph it
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox xdotool imagemagick python3-gi gir1.2-webkit2-4.1 gstreamer1.0-plugins-good > /dev/null
+          mkdir -p ~/.config/UNDERTALE && python3 -c "
+          l = ['0'] * 549; l[0] = 'Chara'; l[1] = '3'; l[547] = '137'; l[548] = '117000'
+          open('$HOME/.config/UNDERTALE/file0', 'w').write('\n'.join(l))"
+          for kind in gtk browser; do
+            LAUNCHER_FOLDER="$PWD/photo-$kind" timeout 240 dbus-run-session xvfb-run -a -s "-screen 0 1140x800x24" sh -c "openbox & sleep 1; exec /usr/bin/python3 Linux/photograph.py test/Undertale-Launcher out $kind chooser home awards saves settings" > out/$kind.log 2>&1 || true
+            tail -5 out/$kind.log
+          done
+          grep "gtk closed" out/gtk.log && grep "browser closed" out/browser.log
+      - name: Save it to the linux-build branch
+        if: always()
+        run: |
+          mkdir -p out && cp launcher/Undertale-Launcher.tar.gz out/ || true
+          cd out && git init -q -b linux-build && git add -A
+          git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Linux launcher without a game, $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" linux-build
