@@ -548,7 +548,7 @@ final class Menus {
 
     private Page remoteKeys(Page page) {
         for (String[] key : new String[][] { { "OK", "confirm (Z)" }, { "Play/Pause or Rewind", "cancel, run, skip text (X)" }, { "Menu (\u2261)", "the game's menu (C)" },
-            { "Fast-forward", "hold to speed up" }, { "Back", "pause" }, { "Controller", "A confirm, B cancel, X, Y or Start menu, Select pause, R1 or R2 fast. Change them under Settings, Controls" } })
+            { "Fast-forward", "hold to speed up" }, { "Back", "pause" }, { "Controller", "A confirm, B cancel, X, Y or Start menu, Select pause, R1 or R2 fast" } })
             page.text(key[0] + ": " + key[1], Art.WHITE);
         return page;
     }

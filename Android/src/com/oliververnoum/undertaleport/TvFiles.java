@@ -35,8 +35,8 @@ final class TvFiles implements Receive.Handler {
         if (server == null) page.text("This was closed. Go back and open it again.", Art.WHITE);
         else if (address == null) page.text("This TV is not on a network. Connect it to your Wi-Fi and open this again.", Art.WHITE);
         else {
-            page.text("On a computer or phone on the same Wi-Fi, open this in the browser:", Art.WHITE).text("http://" + address + ":" + server.port(), Art.YELLOW)
-                .text("Then type this code:", Art.WHITE).text(server.code, Art.YELLOW);
+            page.text("On a computer or phone on the same Wi-Fi, open this in the browser:", Art.WHITE).big("http://" + address + ":" + server.port())
+                .text("Then type this code:", Art.WHITE).big(server.code);
             state = page.status(said.isEmpty() ? "Waiting…" : said);
         }
         page.note("Only while this screen is open, and only with the code. Nothing goes to the internet.");

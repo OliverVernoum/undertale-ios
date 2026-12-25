@@ -111,6 +111,14 @@ final class Page extends FrameLayout {
         return this;
     }
 
+    /** To be typed on another device, from across the room. */
+    Page big(String text) {
+        TextView view = status(text);
+        view.setTextSize(36);
+        view.setTextColor(Art.YELLOW);
+        return this;
+    }
+
     /** A line that changes while it is shown. */
     TextView status(String text) {
         text(text, Art.GREY);
@@ -160,6 +168,7 @@ final class Page extends FrameLayout {
         LayoutParams at = new LayoutParams(px(26), px(26), Gravity.CENTER_VERTICAL | Gravity.LEFT);
         at.leftMargin = px(4);
         row.addView(new Pixels(picture, false), at);
+        if (main.tv) row.setPadding(px(34), row.getPaddingTop(), px(34), row.getPaddingBottom()); // half as wide there: the words stay clear of the picture
         return view;
     }
 
@@ -349,11 +358,16 @@ final class Page extends FrameLayout {
         outer.leftMargin = px(24);
         outer.topMargin = outer.bottomMargin = px(boxed ? 4 : 0);
         if (pairs && boxed) {
-            if (pair == null || pair.getChildCount() == 2) box.addView(pair = new LinearLayout(main));
             outer.width = 0;
             outer.weight = 1;
-            pair.addView(row, outer);
-            if (pair.getChildCount() == 1) pair.setWeightSum(2);
+            if (pair != null && pair.getChildAt(1) instanceof android.widget.Space) {
+                pair.removeViewAt(1);
+                pair.addView(row, outer);
+            } else {
+                box.addView(pair = new LinearLayout(main));
+                pair.addView(row, outer);
+                pair.addView(new android.widget.Space(main), new LinearLayout.LayoutParams(outer)); // so that a single one is no wider
+            }
         } else box.addView(row, outer);
         lastRow = row;
         stops.add(row);
