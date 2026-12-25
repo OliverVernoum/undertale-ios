@@ -14,6 +14,9 @@ public final class SeasonTest {
         StringBuilder stats = new StringBuilder();
         for (String[] one : Surprises.stats("deltarune", 7500, 2, new org.json.JSONObject("{\"deltarune|A|LV 1\": {\"wins\": 2, \"noHit\": true, \"longest\": 2}, \"deltarune|B|LV 1\": {\"wins\": 1, \"longest\": 1}, \"undertale|A|LV 1\": {\"wins\": 9}}"))) stats.append(one[1]).append(';');
         if (!stats.toString().equals("2 h 5 min;2;3;1;2;")) throw new AssertionError(stats);
+        java.util.List<Double> now = java.util.Arrays.asList(10.0, 19.5);
+        org.json.JSONArray best = new org.json.JSONArray("[12, 18, 25]");
+        if (!Store.split(now, best).equals("0:19.5 (+1.5)") || !Store.split(now.subList(0, 1), best).equals("0:10.0 (-2.0)") || !Store.split(now, null).equals("0:19.5")) throw new AssertionError(Store.split(now, best));
         System.out.println("Seasons fine");
     }
 }

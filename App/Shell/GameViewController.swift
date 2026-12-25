@@ -65,6 +65,8 @@ final class GameViewController: UIViewController {
     private var dojoSteps = 0.0 // seconds of game time
     private var dojoHits = 0
     private var fastTouched = false
+    /// Of the setting "Tap instead of hold".
+    private var fastHeld = false, fastOn = false
     private var menuTouch: MenuTouch?
     private let toast = AwardToast()
     private var lastSoundSpeed: Int32 = 0
@@ -513,6 +515,7 @@ final class GameViewController: UIViewController {
             displayLink?.invalidate()
             displayLink = nil
             fastTouched = false
+            fastOn = false
             setTextEntry(false)
             InputHub.shared.releaseAll()
             if bs_is_running() {
@@ -539,7 +542,10 @@ final class GameViewController: UIViewController {
         }
         let step = 1.0 / Double(hz)
         let slack = 0.002 // Absorbs display link jitter so 30 Hz steps do not alternate 1 and 3 refreshes.
-        let fast = fastTouched || ControllerManager.shared.fastForward
+        let held = fastTouched || ControllerManager.shared.fastForward
+        if held, !fastHeld { fastOn.toggle() }
+        fastHeld = held
+        let fast = settings.fastTap ? fastOn : held
         let speed = (fast ? Double(settings.fastSpeed) : 1) * (dojo?.slow == true ? 0.5 : 1) * (dojo?.rules.fast == true ? DojoRules.speed : 1)
         let soundSpeed = fast && settings.fastMusic ? max(1, Int32(speed)) : 1
         if soundSpeed != lastSoundSpeed {
@@ -573,6 +579,7 @@ final class GameViewController: UIViewController {
             }
             present = result == BS_FRAME_PRESENT
             if dojo != nil, !bs_dojo_waiting() { dojoSteps += step }
+            takeSplit()
             // The rest can wait: a slow device must still show pictures while it hurries.
             if steps > 1, CACurrentMediaTime() - link.timestamp > 0.03 { accumulator = min(accumulator, step); break }
         }
@@ -619,10 +626,23 @@ final class GameViewController: UIViewController {
         if UserDefaults.standard.object(forKey: AwardCenter.popUps) as? Bool ?? true { toast.show(new) }
     }
 
+    private var splits: [Double] = []
+    private var dojoWon: Int { Int(game == .deltarune ? bs_dr_dojo_won() : bs_dojo_won()) }
+
+    /// The time at the end of each fight of a rush, beside that of the best run.
+    private func takeSplit() {
+        guard let dojo, dojo.battles.count > 1, dojoWon > splits.count else { return }
+        splits.append(dojoSteps)
+        guard splits.count < dojo.battles.count, UserDefaults.standard.object(forKey: DojoRecords.showSplits) as? Bool ?? true else { return }
+        let best = dojo.isPractice ? nil : dojo.title.flatMap { DojoRecords.all()[$0]?.splits }
+        toast.show(heading: "\(splits.count) of \(dojo.battles.count) won", title: DojoRecords.split(splits, best: best))
+    }
+
     private func keepDojoResult() {
         guard let dojo else { return }
-        let won = game == .deltarune ? bs_dr_dojo_won() : bs_dojo_won()
-        Self.dojoResult = DojoResult(won: Int(won), of: dojo.battles.count, seconds: dojoSteps, hits: dojoHits)
+        let won = dojoWon
+        if won > splits.count { splits.append(dojoSteps) }
+        Self.dojoResult = DojoResult(won: Int(won), of: dojo.battles.count, seconds: dojoSteps, hits: dojoHits, splits: splits)
         if let day = dojo.challenge, Self.dojoResult?.complete == true { ChallengeLog.win(day, game: game) }
     }
 

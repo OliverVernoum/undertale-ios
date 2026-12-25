@@ -67,7 +67,7 @@ final class Discord implements ServiceConnection {
             if (activity.toString().equals(sent)) return;
             send(activity);
             sent = activity.toString();
-        } catch (RemoteException | JSONException | RuntimeException e) { lost(); }
+        } catch (Exception e) { lost(); }
     }
 
     static JSONObject activity(Boolean game, boolean dojo, java.util.List<String[]> saves, long since) throws JSONException {
@@ -113,7 +113,7 @@ final class Discord implements ServiceConnection {
     }
 
     private void leave() {
-        if (ready) try { send(null); } catch (RemoteException | JSONException | RuntimeException e) { /* it is gone, and what it showed with it */ }
+        if (ready) try { send(null); } catch (Exception e) { /* it is gone, and what it showed with it */ }
         lost();
     }
 
@@ -155,7 +155,7 @@ final class Discord implements ServiceConnection {
             if (getCallingUid() != discord) throw new SecurityException("not Discord");
             data.enforceInterface(CALLBACK);
             String event = "";
-            if (code == FIRST_CALL_TRANSACTION) try { event = new JSONObject(data.readString()).optString("evt"); } catch (JSONException | RuntimeException e) { /* nothing for us */ }
+            if (code == FIRST_CALL_TRANSACTION) try { event = new JSONObject(data.readString()).optString("evt"); } catch (Exception e) { /* nothing for us */ }
             String now = event;
             handler.post(() -> {
                 if (code != FIRST_CALL_TRANSACTION) lost();

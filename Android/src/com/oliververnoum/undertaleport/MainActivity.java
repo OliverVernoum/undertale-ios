@@ -30,7 +30,7 @@ public final class MainActivity extends Activity {
     Pad pad;
     final Keys keys = new Keys();
     boolean deltarune, touch;
-    volatile boolean front, inGame, menuOpen, fastKey;
+    volatile boolean front, inGame, menuOpen, fastKey, fastAxis;
     /** The heart of the menus is broken for a minute after walking out of a battle. */
     long brokenUntil;
 
@@ -411,7 +411,7 @@ public final class MainActivity extends Activity {
         }
         pad.letGo();
         keys.clear();
-        fastKey = false;
+        fastKey = fastAxis = false;
         wantText(false);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         gl.queueEvent(() -> game.setActive(false));
@@ -451,10 +451,14 @@ public final class MainActivity extends Activity {
     }
 
     void toast(List<String> titles) {
-        toast.setText(titles.size() > 3 ? "Achievements\n" + titles.size() + " new ones, see the menu" : "Achievement\n" + String.join("\n", titles));
-        int side = (int) (14 * getResources().getDisplayMetrics().density);
         android.graphics.Bitmap picture = null;
         for (int i = 0; titles.size() == 1 && i < store.awards.length(); i++) if (store.awards.optJSONObject(i).optString("title").equals(titles.get(0))) picture = pictures.get(store.awards.optJSONObject(i).optString("id"));
+        toast(titles.size() > 3 ? "Achievements" : "Achievement", titles.size() > 3 ? titles.size() + " new ones, see the menu" : String.join("\n", titles), picture);
+    }
+
+    void toast(String heading, String text, android.graphics.Bitmap picture) {
+        toast.setText(heading + "\n" + text);
+        int side = (int) (14 * getResources().getDisplayMetrics().density);
         android.graphics.drawable.BitmapDrawable beside = picture == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), picture);
         if (beside != null) { beside.setFilterBitmap(false); beside.setBounds(0, 0, 3 * side, 3 * side); }
         toast.setCompoundDrawables(beside, null, null, null);
@@ -591,6 +595,9 @@ public final class MainActivity extends Activity {
         return lively.isStarting() || super.dispatchTouchEvent(event);
     }
 
+    /** A, B, X, Y and L1 of a controller, and what they do in a game: 0 Z, 1 X, 2 C, 3 fast-forward, 4 nothing. The menus always take A and B. */
+    static final int[] BUTTONS = { KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L1 }, ACTIONS = { 0, 1, 2, 2, 4 };
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         lively.touched = System.currentTimeMillis();
         if (lively.isStarting() && !event.isSystem()) return true;
@@ -617,15 +624,21 @@ public final class MainActivity extends Activity {
         if (controller) padInput();
         String source = "keys" + event.getDeviceId();
         int key = 0;
+        for (int i = 0; i < BUTTONS.length; i++) if (code == BUTTONS[i]) {
+            int action = store.number("controls.button" + i, ACTIONS[i]);
+            if (action == 3) fastKey = down;
+            else if (action < 3 && event.getRepeatCount() == 0) keys.set(new int[] { Keys.Z, Keys.X, Keys.C }[action], down, source + "-" + i); // two buttons may be the same key
+            return true;
+        }
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT: key = Keys.LEFT; break;
             case KeyEvent.KEYCODE_DPAD_UP: key = Keys.UP; break;
             case KeyEvent.KEYCODE_DPAD_RIGHT: key = Keys.RIGHT; break;
             case KeyEvent.KEYCODE_DPAD_DOWN: key = Keys.DOWN; break;
             // A remote control has no more than these: OK, play/pause and menu are Z, X and C.
-            case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: key = Keys.Z; break;
-            case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_SHIFT_LEFT: case KeyEvent.KEYCODE_SHIFT_RIGHT: key = Keys.X; break;
-            case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y: case KeyEvent.KEYCODE_BUTTON_START: case KeyEvent.KEYCODE_MENU:
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: key = Keys.Z; break;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_SHIFT_LEFT: case KeyEvent.KEYCODE_SHIFT_RIGHT: key = Keys.X; break;
+            case KeyEvent.KEYCODE_BUTTON_START: case KeyEvent.KEYCODE_MENU:
             case KeyEvent.KEYCODE_CTRL_LEFT: case KeyEvent.KEYCODE_CTRL_RIGHT: key = Keys.C; break;
             case KeyEvent.KEYCODE_Z: if (!typing) key = Keys.Z; break;
             case KeyEvent.KEYCODE_X: if (!typing) key = Keys.X; break;
@@ -650,7 +663,7 @@ public final class MainActivity extends Activity {
         // The right stick is Mad Mew Mew's red half: J I L K
         redBefore = typing ? 0 : Keys.sectors(event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ), 0.35f, redBefore);
         for (int i = 0; i < 4; i++) keys.set(new int[] { 74, 73, 76, 75 }[i], (redBefore >> i & 1) != 0, source);
-        fastKey = Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS)) > 0.4f;
+        fastAxis = Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS)) > 0.4f;
         return true;
     }
 

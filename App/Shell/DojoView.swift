@@ -78,6 +78,7 @@ struct DojoView: View {
     @AppStorage private var accepted: Bool
     @AppStorage private var heal: Bool
     @AppStorage private var shuffle: Bool
+    @AppStorage(DojoRecords.showSplits) private var showSplits = true
     @AppStorage("dojo.level") private var level = 1
     @AppStorage("dojo.practice") private var practice = 0
     @AppStorage("dojo.slow") private var slow = false
@@ -164,6 +165,7 @@ struct DojoView: View {
             }
             PixelToggle(title: "Heal between fights", isOn: $heal)
             PixelToggle(title: "Random order", isOn: $shuffle)
+            PixelToggle(title: "Show times in a rush", note: "After each fight, beside your best run.", isOn: $showSplits)
             PixelPicker(title: "Practice", selection: $practice,
                         options: [(value: 0, name: "Off"), (value: 1, name: "No damage"), (value: 2, name: "Endless HP")])
             PixelToggle(title: "Slow motion", isOn: $slow)

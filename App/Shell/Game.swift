@@ -85,6 +85,20 @@ enum Game: String, CaseIterable, Decodable {
             && !name.unicodeScalars.contains { $0.value < 32 || "/\\:".unicodeScalars.contains($0) }
     }
 
+    /// The saves in a zip, without its folders, so nothing can land beside them.
+    func saves(inZip zip: Data) throws -> [String: Data] {
+        guard let entries = try? IpaIcon.read(zip).0 else { throw ShellError("This zip cannot be read. Nothing was changed.") }
+        var found: [String: Data] = [:]
+        for entry in entries where !entry.name.hasSuffix("/") {
+            let name = (entry.name.replacingOccurrences(of: "\\", with: "/") as NSString).lastPathComponent.lowercased()
+            guard takesSave(named: name), self == .deltarune || isKnownSave(name) else { continue }
+            guard entry.packed < 1 << 20, entry.size < 1 << 20 else { throw ShellError("\(name) is too large for a save. Nothing was changed.") }
+            guard let data = entry.size == 0 ? Data() : try? IpaIcon.contents(of: entry, in: zip) else { throw ShellError("\(name) in the zip is damaged. Nothing was changed.") }
+            found[name] = data
+        }
+        return found
+    }
+
     /// At least one of these must be picked, so that a wrong folder is not merged into the saves.
     func isKnownSave(_ name: String) -> Bool {
         switch self {

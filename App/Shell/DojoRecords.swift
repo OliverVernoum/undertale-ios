@@ -9,6 +9,8 @@ struct DojoResult {
     /// Game time, so neither slow motion nor fast-forward changes it.
     let seconds: Double
     let hits: Int
+    /// When each fight of a rush was won.
+    var splits: [Double] = []
     var complete: Bool { of > 0 && won == of }
 }
 
@@ -18,6 +20,8 @@ struct DojoRecord: Codable, Equatable {
     var streak = 0
     var longest = 0
     var wins = 0
+    /// Of the best run of a rush; none from before version 0.80.
+    var splits: [Double]?
 
     static func time(_ seconds: Double) -> String {
         let tenths = Int((seconds * 10).rounded())
@@ -53,6 +57,14 @@ enum Stats {
 /// Kept for every fight and ready-made rush by itself. Practice runs and hand-picked mixes are not recorded.
 enum DojoRecords {
     private static let key = "dojo.records"
+    static let showSplits = "dojo.splits"
+
+    /// The time now, and how far from the best run: "1:12.4 (-3.2)".
+    static func split(_ splits: [Double], best: [Double]?) -> String {
+        guard let now = splits.last else { return "" }
+        guard let best, best.count >= splits.count else { return DojoRecord.time(now) }
+        return DojoRecord.time(now) + String(format: " (%+.1f)", now - best[splits.count - 1])
+    }
 
     static func all(in defaults: UserDefaults = .standard) -> [String: DojoRecord] {
         defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([String: DojoRecord].self, from: $0) } ?? [:]
@@ -76,6 +88,7 @@ enum DojoRecords {
                 if let best = record.best {
                     lines.append(result.seconds < best ? "New best! Before: \(DojoRecord.time(best))" : "Best: \(DojoRecord.time(best))")
                 }
+                if result.of > 1, result.seconds < record.best ?? .infinity { record.splits = result.splits }
                 record.best = min(record.best ?? .infinity, result.seconds)
                 record.noHit = record.noHit || result.hits == 0
                 record.wins += 1

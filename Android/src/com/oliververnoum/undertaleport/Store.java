@@ -279,8 +279,19 @@ final class Store {
             + (longest > Math.max(streak, 1) ? ", longest " + longest : "");
     }
 
+    JSONArray bestSplits(String title) {
+        JSONObject record = title == null ? null : json("dojo.records").optJSONObject(title);
+        return record == null ? null : record.optJSONArray("splits");
+    }
+
+    /** The time now, and how far from the best run: "1:12.4 (-3.2)". */
+    static String split(List<Double> splits, JSONArray best) {
+        int last = splits.size() - 1;
+        return time(splits.get(last)) + (best == null || best.length() <= last ? "" : String.format(Locale.ROOT, " (%+.1f)", splits.get(last) - best.optDouble(last)));
+    }
+
     /** `title` is null for what is not recorded. Returns what to tell the player, or null. */
-    String finish(int won, int of, double seconds, int hits, String title, boolean practice) {
+    String finish(int won, int of, double seconds, int hits, List<Double> splits, String title, boolean practice) {
         ArrayList<String> lines = new ArrayList<>();
         boolean complete = of > 0 && won == of;
         if (complete) {
@@ -296,6 +307,7 @@ final class Store {
             if (complete) {
                 double best = r.optDouble("best", Double.MAX_VALUE);
                 if (r.has("best")) lines.add(seconds < best ? "New best! Before: " + time(best) : "Best: " + time(best));
+                if (of > 1 && seconds < best) r.put("splits", new JSONArray(splits)); // none from before version 0.44
                 int streak = r.optInt("streak") + 1;
                 r.put("best", Math.min(best, seconds)).put("noHit", r.optBoolean("noHit") || hits == 0).put("wins", r.optInt("wins") + 1)
                     .put("streak", streak).put("longest", Math.max(streak, r.optInt("longest")));

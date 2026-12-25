@@ -308,6 +308,7 @@ final class Menus {
             page.pick("Your LV", "dojo.level", 1, levels, names);
         }
         page.toggle("Heal between fights", null, "dojo.heal", true, main::refresh).toggle("Random order", null, "dojo.shuffle", false, null)
+            .toggle("Show times in a rush", "After each fight, beside your best run.", "dojo.splits", true, null)
             .pick("Practice", "dojo.practice", 0, new int[] { 0, 1, 2 }, new String[] { "Off", "No damage", "Endless HP" })
             .toggle("Slow motion", null, "dojo.slow", false, null).note("Practice and slow motion are not recorded.");
         page.box("Harder rules").pick("Hits until it is over", "dojo.hits", 0, new int[] { 0, 3, 1 }, new String[] { "As many as you can take", "Three", "One" })
@@ -532,13 +533,16 @@ final class Menus {
             page.button("Reset layout", null, () -> main.ask("Reset all control positions and sizes?", "Reset", () -> { store.prefs.edit().remove("controls.layouts").apply(); main.pad.layoutGame(); }));
         }
         page.box("Fast-forward").toggle("Show the button", null, "controls.fast", true, null)
+            .toggle("Tap instead of hold", "One press starts it, the next ends it.", "controls.fastTap", false, null)
             .pick("Speed", "controls.fastSpeed", 3, new int[] { 2, 3, 4 }, new String[] { "2x", "3x", "4x" })
             .toggle("Speed up music too", "Keeps scenes that follow the music in step.", "controls.fastMusic", true, null)
             .note("Hold the >> button, R1 or R2 on a controller, fast-forward on a remote, or Tab on a keyboard.");
         page.box("Controller");
         if (main.touch) page.toggle("Hide touch controls when one is used", null, "controls.hide", true, main::showControls);
         else page.text("On a remote: OK is Z, play/pause is X, the menu button is C, back pauses.", Art.WHITE);
-        return page.note("The right stick moves the red half in Mad Mew Mew's fight. Select pauses.").end("Back");
+        for (int i = 0; i < MainActivity.BUTTONS.length; i++)
+            page.pick("Button " + new String[] { "A", "B", "X", "Y", "L1" }[i], "controls.button" + i, MainActivity.ACTIONS[i], new int[] { 0, 1, 2, 3, 4 }, new String[] { "Z: confirm", "X: cancel, run", "C: menu", "Fast-forward", "Nothing" });
+        return page.note("In the menus A always chooses and B goes back. The right stick moves the red half in Mad Mew Mew's fight. Select pauses.").end("Back");
     }
 
     private Page mods() {

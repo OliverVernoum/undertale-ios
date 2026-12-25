@@ -49,6 +49,13 @@ enum SaveStore {
         func take(_ source: URL) throws {
             // PC file names are case-insensitive; the game asks for lower case.
             let name = source.lastPathComponent.lowercased()
+            if name.hasSuffix(".zip") {
+                for (name, data) in try coordinatedRead(source, { try game.saves(inZip: Data(contentsOf: $0)) }) {
+                    try data.write(to: staged.appendingPathComponent(name))
+                    imported.append(name)
+                }
+                return
+            }
             guard game.takesSave(named: name) else { return }
             let target = staged.appendingPathComponent(name)
             try coordinatedRead(source) { readURL in
@@ -104,7 +111,7 @@ struct SavesView: View {
     var body: some View {
         PixelScreen(title: "SAVES", backTitle: "Done", back: { if !busy { dismiss() } }, scene: .ruins) {
             Host(game == .undertale ? "saves" : "saves.deltarune")
-            PixelBox(footer: "Pick the save files, or the folder holding them (on Windows: %LOCALAPPDATA%\\\(game.name)). Files with the same name are replaced, after your current saves are backed up.") {
+            PixelBox(footer: "Pick the save files, a zip of them, or the folder holding them (on Windows: %LOCALAPPDATA%\\\(game.name)). Files with the same name are replaced, after your current saves are backed up.") {
                 PixelButton(title: "Import PC saves") { picking = true }
                 if !files.isEmpty {
                     // A system share button: reached by touch, not by controller.

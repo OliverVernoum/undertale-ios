@@ -127,6 +127,11 @@ final class AwardToast: UIView {
         if alpha == 0 { showNext() }
     }
 
+    func show(heading: String, title: String) {
+        waiting.append((heading, title, nil))
+        if alpha == 0 { showNext() }
+    }
+
     private func showNext() {
         guard !waiting.isEmpty, let host = superview else { return }
         (heading.text, title.text, picture.image) = waiting.removeFirst()

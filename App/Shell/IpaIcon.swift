@@ -7,7 +7,7 @@ import Foundation
 enum IpaIcon {
     struct Entry {
         let name: String
-        let method: Int, packed: Int, offset: Int
+        let method: Int, packed: Int, size: Int, offset: Int
         /// Its part of the table at the end.
         let record: Data
     }
@@ -77,7 +77,7 @@ enum IpaIcon {
             let name = number(zip, at + 28, 2), size = 46 + name + number(zip, at + 30, 2) + number(zip, at + 32, 2)
             guard at + size <= end else { throw damaged }
             entries.append(Entry(name: String(decoding: zip[at + 46..<at + 46 + name], as: UTF8.self), method: number(zip, at + 10, 2),
-                                 packed: number(zip, at + 20, 4), offset: number(zip, at + 42, 4), record: zip[at..<at + size]))
+                                 packed: number(zip, at + 20, 4), size: number(zip, at + 24, 4), offset: number(zip, at + 42, 4), record: zip[at..<at + size]))
             at += size
         }
         return (entries, table)

@@ -1,6 +1,14 @@
 import Foundation
 import CoreGraphics
 
+enum PadAction: Int, CaseIterable {
+    case confirm, cancel, menu, fast, nothing
+
+    static let buttons = ["A", "B", "X", "Y", "L1"]
+    static let names = [(value: 0, name: "Z: confirm"), (value: 1, name: "X: cancel, run"), (value: 2, name: "C: menu"), (value: 3, name: "Fast-forward"), (value: 4, name: "Nothing")]
+    var key: GameKey? { switch self { case .confirm: return .confirm; case .cancel: return .cancel; case .menu: return .menu; default: return nil } }
+}
+
 struct ControlsSettings: Codable, Equatable {
     var touchEnabled = true
     var opacity = 0.5
@@ -12,6 +20,10 @@ struct ControlsSettings: Codable, Equatable {
     var fastButton = true
     var fastSpeed = 3
     var fastMusic = true
+    /// One press starts it, the next ends it.
+    var fastTap = false
+    /// What A, B, X, Y and L1 of a controller do in a game, see PadAction. The menus always take A and B.
+    var buttons = [0, 1, 2, 2, 4]
     /// Taps and swipes on the game's picture.
     var touchMenus = true
     var style = Style.joystick
@@ -46,6 +58,9 @@ struct ControlsSettings: Codable, Equatable {
         fastButton = (try? c.decode(Bool.self, forKey: .fastButton)) ?? true
         fastSpeed = ((try? c.decode(Int.self, forKey: .fastSpeed)) ?? 3).clamped(to: 2...4)
         fastMusic = (try? c.decode(Bool.self, forKey: .fastMusic)) ?? true
+        fastTap = (try? c.decode(Bool.self, forKey: .fastTap)) ?? false
+        let stored = (try? c.decode([Int].self, forKey: .buttons)) ?? []
+        if stored.count == buttons.count, stored.allSatisfy({ PadAction(rawValue: $0) != nil }) { buttons = stored }
         touchMenus = (try? c.decode(Bool.self, forKey: .touchMenus)) ?? true
         style = (try? c.decode(Style.self, forKey: .style)) ?? .joystick
         portraitLook = ((try? c.decode(Int.self, forKey: .portraitLook)) ?? 0).clamped(to: -1...7)

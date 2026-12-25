@@ -36,6 +36,9 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
     // The dojo's result
     double seconds;
     int hits;
+    private final ArrayList<Double> splits = new ArrayList<>();
+    /** Of the setting "Tap instead of hold". */
+    private boolean fastHeld, fastOn;
 
     Game(MainActivity main) { this.main = main; }
 
@@ -81,6 +84,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         applySettings();
         seconds = 0;
         hits = 0;
+        splits.clear();
         madeWall = 0;
         Engine.awards(r.battles == null ? main.store.watched(r.deltarune) : "");
         // DELTARUNE is many times larger. UNDERTALE's extras draw into its pages, so they stay loaded.
@@ -107,7 +111,10 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         }
         Run r = run;
         double step = 1.0 / Math.max(1, Engine.hz()), slack = 0.002;
-        boolean fast = main.pad.fast || main.fastKey;
+        boolean held = main.pad.fast || main.fastKey || main.fastAxis;
+        if (held && !fastHeld) fastOn = !fastOn;
+        fastHeld = held;
+        boolean fast = main.store.on("controls.fastTap") ? fastOn : held;
         int fastSpeed = main.store.number("controls.fastSpeed", 3);
         double speed = (fast ? fastSpeed : 1) * (r.slow ? 0.5 : 1) * (r.fast ? 1.5 : 1);
         int sound = fast && main.store.on("controls.fastMusic", true) ? fastSpeed : 1;
@@ -127,6 +134,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
             takeAwards();
             if (result == Engine.EXIT || r.hits > 0 && hits >= r.hits) { finished(); return; }
             if (r.battles != null && !Engine.dojoWaiting()) seconds += step;
+            takeSplit(r);
             // A slow phone must still show pictures while it hurries.
             if (steps > 1 && System.nanoTime() - now > 30_000_000) { owed = Math.min(owed, step); break; }
         }
@@ -162,13 +170,23 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         main.runOnUiThread(() -> main.toast(titles));
     }
 
+    /** The time at the end of each fight of a rush, beside that of the best run. */
+    private void takeSplit(Run r) {
+        if (r.battles == null || r.battles.length < 2 || Engine.dojoWon(r.deltarune) <= splits.size()) return;
+        splits.add(seconds);
+        if (splits.size() >= r.battles.length || !main.store.on("dojo.splits", true)) return;
+        String heading = splits.size() + " of " + r.battles.length + " won", text = Store.split(splits, r.isPractice() ? null : main.store.bestSplits(r.title));
+        main.runOnUiThread(() -> main.toast(heading, text, null));
+    }
+
     private void finished() {
         Run r = run;
         String error = Engine.error();
         String result = null;
         if (r.battles != null) {
             int won = Engine.dojoWon(r.deltarune);
-            result = main.store.finish(won, r.battles.length, seconds, hits, r.title, r.isPractice());
+            if (won > splits.size()) splits.add(seconds);
+            result = main.store.finish(won, r.battles.length, seconds, hits, splits, r.title, r.isPractice());
             if (r.challenge != 0 && won == r.battles.length) {
                 main.store.winChallenge(r.challenge, r.deltarune);
                 result = (result == null ? "" : result + "\n") + "Challenge of the day: " + main.store.challengeSummary(r.challenge, r.deltarune);
@@ -221,6 +239,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
             Engine.audio(on);
         }
         active = on;
+        fastOn = false;
         last = 0;
     }
 }

@@ -141,6 +141,33 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(record, DojoRecord(best: 50, noHit: true, streak: 0, longest: 2, wins: 2))
         XCTAssertEqual(fight(2, 5, hits: 9, of: 3), "You won 2 of 3 fights.")
         XCTAssertNil(DojoRecords.all(in: defaults)["b"])
+
+        for (seconds, splits) in [(30.0, [10.0, 20, 30]), (40, [1, 2, 40]), (25, [12, 18, 25])] {
+            _ = DojoRecords.finish(DojoResult(won: 3, of: 3, seconds: seconds, hits: 1, splits: splits), title: "rush", practice: false, in: defaults)
+        }
+        let best = DojoRecords.all(in: defaults)["rush"]?.splits
+        XCTAssertEqual(best, [12, 18, 25])
+        XCTAssertEqual(DojoRecords.split([10, 19.5], best: best), "0:19.5 (+1.5)")
+        XCTAssertEqual(DojoRecords.split([10], best: best), "0:10.0 (-2.0)")
+        XCTAssertEqual(DojoRecords.split([10], best: nil), "0:10.0")
+    }
+
+    func testSavesInZip() throws {
+        func join(_ numbers: (Int, Int)...) -> [UInt8] { numbers.flatMap { value, bytes in (0..<bytes).map { UInt8(value >> (8 * $0) & 255) } } }
+        func zip(_ files: [(String, String)], claim: Int? = nil) -> Data {
+            var body: [UInt8] = [], table: [UInt8] = []
+            for (name, text) in files {
+                let size = text.utf8.count
+                table += join((0x02014B50, 4), (20, 2), (20, 2), (0, 2), (0, 2), (0, 4), (0, 4), (size, 4), (claim ?? size, 4), (name.utf8.count, 2), (0, 2), (0, 2), (0, 2), (0, 2), (0, 4), (body.count, 4)) + Array(name.utf8)
+                body += join((0x04034B50, 4), (20, 2), (0, 2), (0, 2), (0, 4), (0, 4), (size, 4), (size, 4), (name.utf8.count, 2), (0, 2)) + Array(name.utf8) + Array(text.utf8)
+            }
+            return Data(body + table + join((0x06054B50, 4), (0, 2), (0, 2), (files.count, 2), (files.count, 2), (table.count, 4), (body.count, 4), (0, 2)))
+        }
+        let mixed = zip([("UNDERTALE/File0", "a"), ("../../undertale.ini", "b"), ("readme.txt", "no"), ("DELTARUNE\\filech1_0", "c"), ("__MACOSX/._file0", "no")])
+        XCTAssertEqual(try Game.undertale.saves(inZip: mixed), ["file0": Data("a".utf8), "undertale.ini": Data("b".utf8)])
+        XCTAssertEqual(try Game.deltarune.saves(inZip: zip([("x/filech1_0", "c"), ("x/empty_0", "")])), ["filech1_0": Data("c".utf8), "empty_0": Data()])
+        XCTAssertThrowsError(try Game.undertale.saves(inZip: zip([("file0", "a")], claim: 1 << 30)))
+        XCTAssertThrowsError(try Game.undertale.saves(inZip: Data("not a zip".utf8)))
     }
 
     // MARK: Updates

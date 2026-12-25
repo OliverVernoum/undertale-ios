@@ -10,6 +10,7 @@ final class ControllerManager: NSObject {
     static let connectionDidChange = Notification.Name("ControllerManager.connectionDidChange")
 
     private var started = false
+    private var actions: [PadAction] = []
     /// While the game takes typed text, the keyboard's letter keys must not also act as game keys.
     var textEntry = false {
         didSet {
@@ -53,6 +54,8 @@ final class ControllerManager: NSObject {
         guard !started else { return }
         started = true
         let center = NotificationCenter.default
+        readButtons()
+        center.addObserver(self, selector: #selector(readButtons), name: ControlsSettings.didChange, object: nil)
         center.addObserver(self, selector: #selector(controllerConnected(_:)),
                            name: .GCControllerDidConnect, object: nil)
         center.addObserver(self, selector: #selector(controllerDisconnected(_:)),
@@ -65,6 +68,8 @@ final class ControllerManager: NSObject {
         configureKeyboard()
         center.post(name: Self.connectionDidChange, object: self)
     }
+
+    @objc private func readButtons() { actions = ControlsSettings.load().buttons.compactMap(PadAction.init) }
 
     // MARK: Controllers
 
@@ -93,17 +98,19 @@ final class ControllerManager: NSObject {
         if pad.dpad.left.isPressed { keys.insert(.left) }
         if pad.dpad.right.isPressed { keys.insert(.right) }
         if keys.isEmpty { keys = stick }   // D-pad wins, so the two can never give left+right
-        if pad.buttonA.isPressed { keys.insert(.confirm) }
-        if pad.buttonB.isPressed { keys.insert(.cancel) }
-        if pad.buttonX.isPressed || pad.buttonY.isPressed || pad.buttonMenu.isPressed { keys.insert(.menu) }
+        if pad.buttonMenu.isPressed { keys.insert(.menu) }
+        let pressed = zip([pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY, pad.leftShoulder], actions).filter { $0.0.isPressed }.map { $0.1 }
+        // The menus always take the same buttons, so nobody can lock themselves out.
+        let fixed = keys.union(pad.buttonA.isPressed ? [.confirm] : []).union(pad.buttonB.isPressed ? [.cancel] : [])
+        keys.formUnion(pressed.compactMap(\.key))
 
-        let new = keys.subtracting(lastKeys[id] ?? [])
-        lastKeys[id] = keys
+        let new = fixed.subtracting(lastKeys[id] ?? [])
+        lastKeys[id] = fixed
         let options = pad.buttonOptions?.isPressed ?? false
         let optionsPressed = options && !optionsDown
         optionsDown = options
 
-        setFast(pad.rightShoulder.isPressed || pad.rightTrigger.isPressed, source: source(for: controller))
+        setFast(pad.rightShoulder.isPressed || pad.rightTrigger.isPressed || pressed.contains(.fast), source: source(for: controller))
         if let menuHandler {
             swallowed[id] = keys
             InputHub.shared.hold([], source: source(for: controller))
