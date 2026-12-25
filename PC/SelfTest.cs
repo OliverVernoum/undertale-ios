@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.IO.Pipes;
 using System.Linq;
 using System.Text;
@@ -17,7 +18,7 @@ namespace PC
         public static int Run()
         {
             var said = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "selftest.txt");
-            try { Steam(); DiscordFrames(); File.WriteAllText(said, "fine"); return 0; }
+            try { Steam(); Restoring(); DiscordFrames(); File.WriteAllText(said, "fine"); return 0; }
             catch (Exception e) { File.WriteAllText(said, e.ToString()); return 1; }
         }
 
@@ -40,6 +41,58 @@ namespace PC
             Same(Installed.LooksRight(other + "\\steamapps\\common\\DELTARUNE", Installed.Deltarune), true);
             Directory.Delete(steam, true);
             Directory.Delete(other, true);
+        }
+
+        private static void Restoring()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "restore " + Guid.NewGuid());
+            string saves = Path.Combine(root, "UNDERTALE"), backups = Path.Combine(root, "Backups"), zip = Path.Combine(root, "in.zip");
+            var game = Installed.Undertale;
+            var real = game.SavesFolder;
+            game.SavesFolder = saves;
+            try
+            {
+                Directory.CreateDirectory(saves + "\\sub");
+                File.WriteAllText(saves + "\\file0", "old");
+                File.WriteAllText(saves + "\\file9", "gone after");
+                File.WriteAllText(saves + "\\notes.txt", "mine");
+                File.WriteAllText(saves + "\\sub\\x", "kept");
+                void Zip(params string[] names)
+                {
+                    File.Delete(zip);
+                    using (var to = ZipFile.Open(zip, ZipArchiveMode.Create))
+                        foreach (var name in names) using (var writer = new StreamWriter(to.CreateEntry(name).Open())) writer.Write("new");
+                }
+                void Refused(params string[] names)
+                {
+                    Zip(names);
+                    try { game.ReadBackup(zip); } catch (IOException) { return; }
+                    throw new Exception("taken: " + string.Join(" ", names));
+                }
+                Refused("filech1_0", "dr.ini"); // the other game's
+                Refused("config.ini", "evil.exe");
+                Refused("file0", "folder/File0");
+                Zip("Folder/File0", "../undertale.ini", "evil.exe");
+                var found = game.ReadBackup(zip);
+                Same(string.Join(" ", found.Keys.OrderBy(name => name)), "file0 undertale.ini");
+                var kept = game.Restore(found, backups);
+                Same(File.ReadAllText(saves + "\\file0"), "new");
+                Same(File.Exists(saves + "\\file9"), false);
+                Same(File.ReadAllText(saves + "\\notes.txt"), "mine");
+                Same(File.ReadAllText(saves + "\\sub\\x"), "kept");
+                Same(Directory.GetDirectories(root).Length, 2); // saves and backups, nothing left beside them
+                Same(game.ReadBackup(Path.Combine(backups, kept))["file9"].Length, "gone after".Length);
+                game.BackUp(backups); game.BackUp(backups); // twice in one second
+                Same(Directory.GetFiles(backups, "*.zip").Length, 3);
+                Directory.Move(saves, saves + ".launcher-old"); // stopped between the two moves
+                game.Recover();
+                Same(File.ReadAllText(saves + "\\file0"), "new");
+            }
+            finally
+            {
+                game.SavesFolder = real;
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
         }
 
         private static void DiscordFrames()

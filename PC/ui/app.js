@@ -1,6 +1,20 @@
 'use strict';
 // The menus of the phone apps for the games that are installed on this PC. Everything about files, Steam and Discord is in Program.cs:
 // it posts its state here, and does what `tell` asks. The games are only started, never changed.
+//
+// The protocol, the same for every launcher that uses this page. Only add to it; a host ignores a command it does not know.
+// Page to host, {command, ...}:
+//   ready                                  once; answered with everything below
+//   set {key, value}                       keep a setting
+//   play {game}  choose {game}             start a game; ask for its folder            (game: 'undertale' | 'deltarune')
+//   backup {game}  show {what}             zip the saves; open a folder ('backups' or a game)
+//   restore {game}                         only if `can` has it: the host asks for a zip, asks again, backs up, then replaces the saves
+//   extract {jobs: [{chapter, icons, sounds}]}   make the pictures and sounds, then post have and made
+//   presence {details, state, start}       for Discord
+//   icon {id}                              the window's icon, '' = the launcher's own
+// Host to page, any of these fields in one object:
+//   version, settings, have [ids], made (a number), look [file names], games {id: {folder, running, chapters}}, saves {id: {name: text}},
+//   discord ('off' | 'none' | 'waiting' | 'on'), builtInId, can ['restore']; or {toast: text} alone
 const $ = id => document.getElementById(id);
 const tell = (command, more = {}) => window.chrome?.webview?.postMessage({ command, ...more });
 const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -92,7 +106,7 @@ const deltaruneProof = {
     dr_castletown: been(1, 'Castle Town'), dr_cyber: been(2, 'Cyber Field'), dr_city: been(2, 'Cyber City'), dr_green: been(3, 'Green Room', false), dr_church: been(4, 'Dark Sanctuary'), dr_garden: been(5, 'Garden'), dr_fcastle: been(5, 'Flower Castle'),
     dr_rich: s => s.gold >= 5000,
 };
-const secrets = ['ut_tapper', 'ut_dog', 'ut_phone', 'dr_jarona', 'dr_bouquet'];
+const secrets = ['ut_tapper', 'ut_dog', 'ut_phone', 'dr_jarona', 'dr_bouquet', 'dr_water'];
 const isHere = award => award.id in undertaleProof || award.id in deltaruneProof || secrets.includes(award.id);
 
 function check() {
@@ -231,7 +245,8 @@ function talk(line, next, { voice: sound, face = () => [], clip = () => '' } = {
             rest.textContent = line.slice(shown);
             if (pictures.length > 1 && shown % 3 === 0) head.src = art(pictures[shown >= line.length ? 0 : shown / 3 % pictures.length]);
             if (shown >= line.length) { if (pictures.length) head.src = art(pictures[0]); return; }
-            if (sound && !own && shown % 2 && /\p{L}/u.test(line[shown])) play(sound, 0.6);
+            const speaks = typeof sound === 'function' ? sound(line) : sound;
+            if (speaks && !own && shown % 2 && /\p{L}/u.test(line[shown])) play(speaks, 0.6);
             shown++;
             setTimeout(step, 45);
         };
@@ -241,13 +256,32 @@ function talk(line, next, { voice: sound, face = () => [], clip = () => '' } = {
     return view;
 }
 
-/** Somebody from the games who looks after a page, see hosts.json. */
+/** The line of a conversation in duets.json with this text, and the one after it: none of both = it is no such line. */
+function duet(text) {
+    for (const talking of data.duets) { const at = talking.findIndex(line => line.text === text); if (at >= 0) return [talking[at], talking[at + 1]]; }
+    return [];
+}
+
+/** Somebody from the games who looks after a page, see hosts.json. In the garden two of them talk to each other now and then. */
 function host(name, reacts = false) {
     const guest = data.hosts[name];
     if (!guest || !faces(guest.faces[0]).length) return null;
+    const flowerName = name.startsWith('garden.') && name.slice(7), said = line => flowerName ? duet(line)[0] : null;
     const find = (line, first, second) => { for (const [lines, list] of [[guest.lines, first], [guest.react, second]]) { const at = lines?.indexOf(line) ?? -1; if (at >= 0 && list?.[at]) return list[at]; } return ''; };
-    return talk(pick(reacts && guest.react || guest.lines), line => pick(guest.lines.filter(other => other !== line)),
-        { voice: guest.voice, face: line => faces(find(line, guest.faces, guest.reactFaces) || guest.faces[0]), clip: line => find(line, guest.clips, guest.reactClips) });
+    const next = line => {
+        if (flowerName) {
+            const [now, after] = duet(line);
+            if (after) return after.text;
+            const begins = now ? [] : data.duets.filter(talking => talking.some(one => one.who === flowerName));
+            if (begins.length && Math.random() < 0.25) return pick(begins)[0].text;
+        }
+        return pick(guest.lines.filter(other => other !== line));
+    };
+    return talk(pick(reacts && guest.react || guest.lines), next, {
+        voice: line => said(line) ? data.hosts['garden.' + said(line).who].voice : guest.voice,
+        face: line => { if (flowerName) hop(said(line)?.who || flowerName); return faces(said(line)?.face || find(line, guest.faces, guest.reactFaces) || guest.faces[0]); },
+        clip: line => find(line, guest.clips, guest.reactClips),
+    });
 }
 
 function title(text) {
@@ -264,9 +298,10 @@ let flower = 'flowery', reacted = false, dialled = '', heard = '', dogHere = Mat
 const homeLine = () => {
     const now = new Date(), day = (now.getMonth() + 1) * 100 + now.getDate(), luck = 1 + Math.floor(Math.random() * 100), dark = game === 'deltarune';
     if (luck === 33 || luck === 34) return RING;
+    if (luck === 66) return '* ...';
     if (luck === 61) return '* (Someone was just here.)';
     const special = { 1224: '* It is snowing on the menu.\n* Nobody ordered this.', 1225: '* It is snowing on the menu.\n* Nobody ordered this.', 1231: '* The last page of the year.\n* It has been saved.',
-        101: '* A new year.\n* The save files did not notice.', 915: '* Long ago today, someone fell down a hole.', 1031: dark ? '* Long ago tonight, someone else woke up.' : '* Something flaps above the buttons.\n* It only wants to look.' }[day];
+        101: '* A new year.\n* The save files did not notice.', 401: '* The dog has replaced this line.', 915: '* Long ago today, someone fell down a hole.', 1031: dark ? '* Long ago tonight, someone else woke up.' : '* Something flaps above the buttons.\n* It only wants to look.' }[day];
     return special || (now.getHours() < 5 ? '* It is late.\n* The heart is awake if you are.' : pick(data.lines));
 };
 const RING = '* (Ring...)\n* (It comes from inside this box.)';
@@ -297,7 +332,9 @@ const pages = {
         const row = award => { const got = earned[award.id], secret = award.hidden && !got; return item(secret ? '???' : award.title, () => {}, { boxed: false, chosen: !!got, detail: secret ? 'A secret' : award.text, picture: got && award.id, icon: got ? 'icon_awards' : 'icon_lock', mark: got ? '*' : null }); };
         return [title('ACHIEVEMENTS'), item('Back', back), host(game === 'undertale' ? 'awards' : 'awards.deltarune'),
             box(h('div', { style: 'color:var(--yellow);font-size:28px' }, `${here.filter(a => earned[a.id]).length} of ${here.length}`)),
-            note('These are read from your saves, also from before you had this launcher. Save in the game and they turn up here.'), box(...here.map(row)),
+            note('These are read from your saves, also from before you had this launcher. Save in the game and they turn up here.'),
+            h('h2', {}, 'Your numbers'), box(...numbers(game).map(([what, much]) => h('div', { className: 'stat' }, h('span', {}, what), h('b', {}, much)))),
+            note('They count while the game runs and this launcher is open.'), box(...here.map(row)),
             h('h2', {}, 'Only in the phone app'), note('It runs the games itself, so it can see fights and hits. A save cannot show those.'), box(...phone.map(row))];
     },
 
@@ -316,23 +353,37 @@ const pages = {
     },
 
     garden: () => {
-        const met = setting('garden.met', {});
-        return [title('GARDEN'), item('Back', back), h('div', { className: 'visit' }, stage(met), host('garden.' + flower)), note(`${Object.keys(met).length} of ${flowers.length} visited`)];
+        const met = setting('garden.met', {}), today = dayNumber(), last = setting('garden.watered', 0), row = setting('garden.row', 0);
+        const happy = watered;
+        watered = false;
+        const water = () => {
+            const now = wateredRow(last, row, today);
+            set('garden.watered', today);
+            set('garden.row', now);
+            watered = true;
+            render();
+            document.querySelector('.stage .chosen')?.focus();
+            if (now >= 7) unlock(['dr_water']);
+        };
+        return [title('GARDEN'), item('Back', back), h('div', { className: 'visit' }, stage(met, happy), host('garden.' + flower)), note(`${Object.keys(met).length} of ${flowers.length} visited`),
+            last === today ? note(row === 1 ? 'Watered today.' : `Watered ${row} days in a row.`) : item('Water the flowers', water)];
     },
 
     saves: () => [title('SAVES'), item('Back', back), host(game === 'undertale' ? 'saves' : 'saves.deltarune'),
         ...saves().map(save => box(h('div', { className: 'save' }, h('b', {}, save.name), h('b', {}, 'LV ' + save.level), h('b', {}, clock(save.seconds)), save.place && h('div', {}, save.place), h('small', {}, [save.title, save.route].filter(Boolean).join(', '))))),
         !saves().length && box('No saves yet. They appear here once you save in the game.'),
-        box(item('Back up saves', () => tell('backup', { game }), { icon: 'icon_saves' }), item('Open the backups', () => tell('show', { what: 'backups' })), item('Open the saves', () => tell('show', { what: game }))),
-        note('A backup is a zip with a copy of every save. The Android app takes it as it is; for the iPhone, unpack it first. This launcher never changes your saves.')],
+        box(item('Back up saves', () => tell('backup', { game }), { icon: 'icon_saves' }), state.can?.includes('restore') && item('Restore a backup', () => tell('restore', { game }), { disabled: !!state.games[game].running }),
+            item('Open the backups', () => tell('show', { what: 'backups' })), item('Open the saves', () => tell('show', { what: game }))),
+        note('A backup is a zip with a copy of every save. The Android app takes it as it is; for the iPhone, unpack it first. ' +
+            (state.can?.includes('restore') ? 'This launcher changes your saves only when you restore a backup. It backs up the ones you have first.' : 'This launcher never changes your saves.'))],
 
     settings: () => {
-        const slider = (name, key, otherwise) => h('label', { className: 'item' }, h('span', {}, name), h('input', { type: 'range', min: 0, max: 100, value: setting(key, otherwise), oninput: event => { set(key, +event.target.value); tune(); } }));
+        const slider = (name, key, otherwise) => h('label', { className: 'item', tabIndex: 0 }, h('span', {}, name), h('input', { type: 'range', min: 0, max: 100, value: setting(key, otherwise), oninput: event => { set(key, +event.target.value); tune(); } }));
         return [title('SETTINGS'), item('Back', back), host('settings'),
             h('h2', {}, 'Sound'), box(slider('Music', 'musicVolume', 60), slider('Effects', 'effectsVolume', 80), toggle('Menu music', 'music', true, null, tune), toggle('Menu sounds', 'sounds', true)),
             h('h2', {}, 'Picture'), box(toggle('Calm menus', 'calm', false, 'No petals, no snow, nobody walking by.')),
             h('h2', {}, 'Discord'), box(toggle('Show what I play', 'discord', true, { off: 'Off', none: 'It needs an application ID first, see below.', waiting: 'Discord is not running.', on: 'Connected' }[state.discord] || '', presence),
-                !state.builtInId && h('label', { className: 'item' }, h('span', {}, 'Application ID'), h('input', { type: 'text', value: setting('discordId', ''), placeholder: '17 to 20 digits', maxLength: 20, onchange: event => { set('discordId', event.target.value.replace(/\D/g, '')); presence(); } }))),
+                !state.builtInId && h('label', { className: 'item', tabIndex: 0 }, h('span', {}, 'Application ID'), h('input', { type: 'text', value: setting('discordId', ''), placeholder: '17 to 20 digits', maxLength: 20, onchange: event => { set('discordId', event.target.value.replace(/\D/g, '')); presence(); } }))),
             note('Friends see the game, the area and your LV, or the page of the menus. Never the name in your save.'),
             h('h2', {}, 'Games'), box(...['undertale', 'deltarune'].map(which => item(names[which], () => tell('choose', { game: which }), { boxed: false, detail: state.games[which].folder || 'Not found. Click to choose its folder.', mark: '>' }))),
             note(`Version ${state.version}. A fan-made launcher, not by the makers of the games. It needs your own copies and never changes them.`)];
@@ -366,28 +417,65 @@ function dog() {
 
 // GardenStage in GardenView.swift: where the feet are, in the game's pixels, 320 wide
 const flowers = [['green', 58, 176], ['yellow', 126, 176], ['flowery', 194, 176], ['blue', 262, 176], ['aqua', 42, 252], ['orange', 121, 252], ['seth', 199, 252], ['pink', 278, 252]];
-function stage(met) {
-    const unit = Math.max(1, Math.floor(Math.min((innerWidth - 400) / 324, (innerHeight - 200) / 276))), view = h('div', { className: 'stage', style: `width:${320 * unit + 8}px;height:${276 * unit}px` });
-    const put = (id, x, feet, into = view) => { const picture = h('img', { alt: '', src: art(id) }); picture.onload = () => { const side = picture.naturalWidth * unit; Object.assign(picture.style, { width: side + 'px', left: x * unit - side / 2 + 'px', top: feet * unit - side + 'px' }); }; into.append(picture); };
+const unitOfStage = () => Math.max(1, Math.floor(Math.min((innerWidth - 400) / 324, (innerHeight - 200) / 276)));
+let speaker = '', watered = false;
+/** Whoever speaks hops. */
+function hop(name) {
+    speaker = name;
+    for (const one of document.querySelectorAll('.stage .item')) one.classList.toggle('speaking', one.dataset.who === name);
+}
+// Surprises.java: the garden's sky by the hour, and the days in a row that it was watered
+const sky = hour => hour >= 7 && hour < 17 ? 'day' : hour >= 5 && hour < 21 ? 'dusk' : 'night';
+const dayNumber = (now = new Date()) => Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
+const wateredRow = (last, row, today) => last === today ? row : last === today - 1 ? row + 1 : 1;
+
+function stage(met, happy = false) {
+    const unit = unitOfStage(), hour = sky(new Date().getHours()), view = h('div', { className: `stage ${hour} ${happy ? 'happy' : ''}`, style: `width:${320 * unit + 8}px;height:${276 * unit}px` });
+    view.dataset.unit = unit;
+    const put = (id, x, feet) => { const picture = h('img', { alt: '', src: art(id) }); picture.onload = () => { const side = picture.naturalWidth * unit; Object.assign(picture.style, { width: side + 'px', left: x * unit - side / 2 + 'px', top: feet * unit - side + 'px' }); }; view.append(picture); };
+    if (hour === 'night') for (let i = 0; i < 90; i++) // stars, some of which twinkle
+        view.append(h('i', { className: i % 5 ? 'star' : 'star twinkle', style: `left:${(i * i * 53 + i * 71) % 320 * unit}px;top:${(i * i * 29 + i * 17) % 150 * unit}px;width:${unit}px;height:${unit}px;animation-delay:${i % 7 * 0.4}s` }));
     const [tree, field] = data.hosts['garden.flowery'].scenery.map(name => faces(name)[0]);
     if (tree) put(tree, 160, 172);
     if (field) put(field, 160, 318);
+    view.append(h('div', { className: 'tint' })); // over the tree and the field, not over the flowers
     for (const [name, x, feet] of flowers) {
         const stand = faces(data.hosts['garden.' + name].stand[0]), picture = h('img', { alt: '', src: stand.length ? art(stand[0]) : '' });
         picture.onload = () => { picture.style.width = picture.naturalWidth * unit + 'px'; };
-        const beat = setInterval(() => { if (!view.isConnected && document.body.contains(picture) === false && beats++ > 2) return clearInterval(beat); if (stand.length > 1) picture.src = art(stand[Math.floor(Date.now() / 500) % stand.length]); }, 500);
-        let beats = 0;
-        view.append(h('button', { className: `item ${met[name] ? 'met' : ''} ${name === flower ? 'chosen' : ''}`, style: `left:${(x - 38) * unit}px;top:${(feet + 14 - 84) * unit}px;width:${76 * unit}px;height:${84 * unit}px`, onclick: () => { blip(1); flower = name; visit(); render(); } }, picture, h('span', {}, capital(name))));
+        if (stand.length > 1) { const beat = setInterval(() => { if (!picture.isConnected) return clearInterval(beat); picture.src = art(stand[Math.floor(Date.now() / 500) % stand.length]); }, 500); }
+        const one = h('button', { className: `item ${met[name] ? 'met' : ''} ${name === flower ? 'chosen' : ''} ${name === speaker ? 'speaking' : ''}`, style: `left:${(x - 38) * unit}px;top:${(feet + 14 - 74) * unit}px;width:${76 * unit}px;height:${74 * unit}px`, onclick: () => { blip(1); flower = name; visit(); render(); } }, picture, h('span', {}, capital(name)));
+        one.dataset.who = name;
+        view.append(one);
     }
     return view;
 }
 function visit() {
+    speaker = flower;
     const met = { ...setting('garden.met', {}), [flower]: true };
     set('garden.met', met);
     calling = data.hosts['garden.' + flower].song;
     tune();
     if (flowers.every(([name]) => met[name])) unlock(['dr_bouquet']);
     presence();
+}
+addEventListener('resize', () => { const old = document.querySelector('.stage'); if (old && +old.dataset.unit !== unitOfStage()) old.replaceWith(stage(setting('garden.met', {}))); });
+
+// ===[ Time played: how long a game ran while the launcher was open ]===
+
+let counted = Date.now(), played = [];
+function count() {
+    // A gap of more than a minute and a half is a PC that slept, not play; less than nothing is a clock set back
+    const now = Date.now(), seconds = Math.max(0, Math.min(now - counted, 90000)) / 1000, today = dayNumber();
+    counted = now;
+    for (const which of played) {
+        set('stats.time.' + which, Math.round((setting('stats.time.' + which, 0) + seconds) * 10) / 10);
+        if (setting('stats.day.' + which, 0) !== today) { set('stats.days.' + which, setting('stats.days.' + which, 0) + 1); set('stats.day.' + which, today); }
+    }
+    played = ['undertale', 'deltarune'].filter(which => state.games[which].running);
+}
+function numbers(which) {
+    const minutes = Math.floor(setting('stats.time.' + which, 0) / 60);
+    return [['Time played', `${Math.floor(minutes / 60)} h ${minutes % 60} min`], ['Days played', String(setting('stats.days.' + which, 0))]];
 }
 
 // ===[ Showing them ]===
@@ -527,10 +615,13 @@ function key(name) {
     const way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[name], range = document.activeElement?.querySelector?.('input[type=range]') || document.activeElement?.type === 'range' && document.activeElement;
     if (range && way?.[0]) { range.value = +range.value + way[0] * 5; range.dispatchEvent(new Event('input')); return true; }
     if (way) { move(...way); return true; }
-    if (['z', 'Z', 'Enter', ' '].includes(name)) { document.activeElement?.click(); return true; }
+    if (['z', 'Z', 'Enter', ' '].includes(name)) { const typed = document.activeElement?.querySelector?.('input[type=text]'); typed ? typed.focus() : document.activeElement?.click(); return true; }
     if (['x', 'X', 'Escape', 'Backspace'].includes(name)) { blip(1); back(); return true; }
 }
-addEventListener('keydown', event => { if (event.target.type !== 'text' && !event.ctrlKey && !event.altKey && key(event.key)) event.preventDefault(); });
+addEventListener('keydown', event => {
+    if (event.target.type === 'text') { if (event.key === 'Enter' || event.key === 'Escape') { event.preventDefault(); event.target.closest('.item').focus(); } return; }
+    if (!event.ctrlKey && !event.altKey && key(event.key)) event.preventDefault();
+});
 addEventListener('pointerdown', () => { touched = Date.now(); audio.resume(); });
 let over = null;
 addEventListener('mousemove', event => { const now = event.target.closest?.('.item:not(:disabled)'); if (now && now !== over && document.activeElement?.type !== 'text') now.focus({ preventScroll: true }); over = now; });
@@ -539,10 +630,13 @@ document.addEventListener('contextmenu', event => event.preventDefault());
 
 const held = {};
 function pad() {
-    const now = navigator.getGamepads?.().find(Boolean);
-    if (!now || running() || !document.hasFocus()) return;
-    const [x, y] = now.axes, down = { ArrowUp: now.buttons[12]?.pressed || y < -0.5, ArrowDown: now.buttons[13]?.pressed || y > 0.5, ArrowLeft: now.buttons[14]?.pressed || x < -0.5, ArrowRight: now.buttons[15]?.pressed || x > 0.5, Enter: now.buttons[0]?.pressed, Escape: now.buttons[1]?.pressed };
-    for (const [name, is] of Object.entries(down)) { if (is && !held[name]) key(name); held[name] = is; }
+    const pads = [...navigator.getGamepads?.() || []].filter(Boolean);
+    if (!pads.length) return;
+    const pressed = i => pads.some(one => one.buttons[i]?.pressed), tilted = (axis, way) => pads.some(one => one.axes[axis] * way > 0.5);
+    const down = { ArrowUp: pressed(12) || tilted(1, -1), ArrowDown: pressed(13) || tilted(1, 1), ArrowLeft: pressed(14) || tilted(0, -1), ArrowRight: pressed(15) || tilted(0, 1), Enter: pressed(0), Escape: pressed(1) };
+    // What is held while a game has the controller must be let go before it counts here
+    const ours = !running() && document.hasFocus();
+    for (const [name, is] of Object.entries(down)) { if (is && !held[name] && ours) key(name); held[name] = is; }
 }
 
 function news(change) {
@@ -553,16 +647,18 @@ function news(change) {
     if (folders !== JSON.stringify([state.games.undertale.folder, state.games.deltarune.folder, state.games.deltarune.chapters])) extract();
     if (!page) { game = setting('last', 'undertale'); if (!state.games[game].folder) game = state.games.undertale.folder ? 'undertale' : 'deltarune'; open('chooser'); }
     else if (document.activeElement?.type !== 'text' && (change.games || change.have || change.saves && page === 'saves' || change.discord && page === 'settings')) { if (!(page === 'garden' && !change.have)) render(); }
+    if (change.games) count();
     if (change.saves) check();
     if (wasRunning !== running()) { if (!running()) $('start').hidden = true; tune(); }
     if (change.games || change.saves) presence();
 }
 
 (async () => {
-    await Promise.all(['awards', 'hosts', 'walkers', 'phone', 'wardrobe', 'lines', 'areas'].map(async name => { data[name] = await (await fetch(`data/${name}.json`)).json(); }));
+    await Promise.all(['awards', 'hosts', 'walkers', 'phone', 'wardrobe', 'lines', 'areas', 'duets'].map(async name => { data[name] = await (await fetch(`data/${name}.json`)).json(); }));
     window.chrome?.webview?.addEventListener('message', event => news(event.data));
     setInterval(weather, 66);
     setInterval(pad, 33);
     setInterval(walkBy, 1000);
+    setInterval(count, 15000);
     tell('ready');
 })();
