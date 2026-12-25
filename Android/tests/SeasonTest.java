@@ -17,6 +17,10 @@ public final class SeasonTest {
         java.util.List<Double> now = java.util.Arrays.asList(10.0, 19.5);
         org.json.JSONArray best = new org.json.JSONArray("[12, 18, 25]");
         if (!Store.split(now, best).equals("0:19.5 (+1.5)") || !Store.split(now.subList(0, 1), best).equals("0:10.0 (-2.0)") || !Store.split(now, null).equals("0:19.5")) throw new AssertionError(Store.split(now, best));
+        java.util.List<String[]> saves = java.util.Arrays.asList(new String[] { "Chapter 2, slot 1", "Kris", "LV 2", "61:00", "Cyber City", "" }, new String[] { "Chapter 2, slot 1, finished", "Kris", "LV 2", "90:00", "", "" });
+        String[][] shown = { { Discord.activity(true, false, saves, 5).toString(), "DELTARUNE", "Chapter 2, Cyber City, LV 2" }, { Discord.activity(false, false, java.util.Collections.emptyList(), 5).toString(), "UNDERTALE", "Just started" },
+            { Discord.activity(true, true, null, 5).toString(), "DELTARUNE", "In the Battle Dojo" }, { Discord.activity(null, false, null, 5).toString(), "UNDERTALE / DELTARUNE", "Deciding what to play" } };
+        for (String[] one : shown) if (!new org.json.JSONObject(one[0]).getString("name").equals(one[1]) || !new org.json.JSONObject(one[0]).getString("state").equals(one[2])) throw new AssertionError(one[0]);
         System.out.println("Seasons fine");
     }
 }

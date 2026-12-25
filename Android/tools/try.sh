@@ -47,11 +47,12 @@ adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez gar
 for season in petals bats confetti; do adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --es season $season; sleep 4; shot season-$season; done
 key DPAD_DOWN DPAD_UP DPAD_CENTER; sleep 7; shot walker
 open 1 & sleep 6; for n in $(seq 10 27); do adb exec-out screencap -p > out/battle$n.png; done; wait
-# What Discord hears: the menus, a game, the menus again, and nothing once the app is in the background
+# What Discord hears: the menus, and nothing once the app is in the background
 adb install -r discord.apk; adb logcat -c; adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --es discord 123456789012345678; sleep 6
-open 6; shot settings-discord; key BACK; sleep 1; open 1; sleep 5; key DPAD_CENTER; sleep 4; key HOME; sleep 3
+key DPAD_DOWN DPAD_UP DPAD_CENTER; sleep 1
+open 6; for n in $(seq 1 17); do key DPAD_DOWN; done; shot settings-discord; key BACK; sleep 1; open 1; sleep 5; key DPAD_CENTER; sleep 4; key HOME; sleep 3
 adb logcat -d -s Standin:I | cut -c30- | tee out/discord.log
-for part in "open 123456789012345678 1" ready '"details":"In the menus"' '"details":"Playing on Android"' '"activity":null' close; do grep -qF -- "$part" out/discord.log || echo "DISCORD DID NOT HEAR $part" | tee -a out/discord.log; done
+for part in "open 123456789012345678 1" ready '"details":"In the menus"' '"activity":null' close; do grep -qF -- "$part" out/discord.log || echo "DISCORD DID NOT HEAR $part" | tee -a out/discord.log; done
 # A small update without games: they are still there
 adb shell settings put system user_rotation 0
 adb install -r update.apk; adb shell am start -W -n $id/.MainActivity; sleep 5; shot updated
