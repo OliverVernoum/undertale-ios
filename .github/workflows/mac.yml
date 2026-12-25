@@ -28,6 +28,7 @@ jobs:
           bash Mac/stand-in.sh
           "$app/Launcher" --selftest "$HOME/Library/Application Support/Steam/steamapps/common/Undertale/UNDERTALE.app/Contents/Resources/mus_shop.ogg" 2>&1 | tee out/selftest.txt
           grep -qx fine out/selftest.txt
+          arch -x86_64 "$app/Launcher" --selftest 2>&1 | sed 's/^/Intel: /' | tee -a out/selftest.txt || true # only where Rosetta is
       - name: Photograph it
         if: always()
         run: |
@@ -41,6 +42,7 @@ jobs:
         if: always()
         run: |
           mkdir "Undertale Launcher" && cp Mac/README.txt "Undertale Launcher/" && cp -R "macout/Undertale Launcher.app" "Undertale Launcher/" && ditto -c -k --norsrc --keepParent "Undertale Launcher" out/Launcher.zip
+          mkdir unpacked && ditto -x -k out/Launcher.zip unpacked && codesign --verify --strict --deep --verbose=2 "unpacked/Undertale Launcher/Undertale Launcher.app" 2>&1 | tee out/signature.txt
           cd out && git init -q -b mac-build && git add -A
           git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Mac launcher without a game, $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" mac-build

@@ -232,16 +232,16 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     private func photograph() {
         var steps: [(TimeInterval, () -> Void)] = []
         func picture(_ name: String) {
-            steps.append((2.5, { self.view.takeSnapshot(with: nil) { image, error in
+            steps.append((1, { self.view.takeSnapshot(with: nil) { image, error in
                 guard let bytes = image?.tiffRepresentation, let png = NSBitmapImageRep(data: bytes)?.representation(using: .png, properties: [:]) else { print("no picture of \(name): \(String(describing: error))"); return }
                 try? png.write(to: self.own.appendingPathComponent(name + ".png"))
             } }))
         }
-        func say(_ script: String) { steps.append((0.5, { self.view.evaluateJavaScript(script) { found, error in print(script, "=>", found ?? "", error ?? ""); fflush(stdout) } })) }
+        func say(_ script: String, wait: Double = 0.5) { steps.append((wait, { self.view.evaluateJavaScript(script) { found, error in print(script, "=>", found ?? "", error ?? ""); fflush(stdout) } })) }
         say("JSON.stringify({ sound: audio.state, song: music.src, at: music.currentTime, length: music.duration, paused: music.paused, problem: music.error?.message, focus: document.hasFocus(), secure: isSecureContext, pads: typeof navigator.getGamepads, have: [...have], games: state.games, discord: state.discord })")
-        for page in ["chooser", "home", "awards", "wardrobe", "saves", "settings"] { say("open('\(page)')"); picture(page) }
+        for page in ["chooser", "home", "awards", "wardrobe", "saves", "settings"] { say("open('\(page)')", wait: 3); picture(page) }
         say("globalThis.played = null; play('0 snd_select').then(done => played = done); 0")
-        say("game = 'undertale', open('home'), tell('play', { game })")
+        say("game = 'undertale', open('home'), tell('play', { game }); 0")
         steps.append((8, {}))
         say("JSON.stringify([played, state.games, music.paused])")
         picture("running")

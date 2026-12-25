@@ -38,7 +38,7 @@ enum SelfTest {
         try same(Installed.inLibrary(other, 1671210)?.path, nil) // a name may not lead out of the folder
         for game in Installed.both { game.find(nil) }
         try same(undertale.folder?.path, ut.path)
-        try same(Installed.data(0)?.path, utData.resolvingSymlinksInPath().appendingPathComponent("game.ios").path)
+        try same(Installed.data(0)?.resolvingSymlinksInPath().path, utData.appendingPathComponent("game.ios").resolvingSymlinksInPath().path) // /var is /private/var
         try same(undertale.savesFolder.path, folder.path + "/Support/com.tobyfox.undertale")
         try same(deltarune.folder?.path, nil)
         try same(deltarune.find(ut.path), false) // the wrong game

@@ -9,7 +9,8 @@ window.chrome = { webview: Object.assign(new EventTarget(), { postMessage: messa
     addEventListener('keydown', event => { if (event.metaKey) event.stopImmediatePropagation(); }, true);
     addEventListener('DOMContentLoaded', () => {
         const style = document.createElement('style');
-        style.textContent = 'html { -webkit-user-select: none; cursor: default; } input { -webkit-user-select: text; }';
+        style.textContent = `html { -webkit-user-select: none; cursor: default; } input { -webkit-user-select: text; }
+            input[type=range] { -webkit-appearance: none; height: 6px; background: var(--orange); } input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 22px; background: #fff; }`; // its own track is black on black
         document.head.append(style);
     });
 }
