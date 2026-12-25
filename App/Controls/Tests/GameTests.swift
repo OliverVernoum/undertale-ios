@@ -213,6 +213,7 @@ final class GameTests: XCTestCase {
         let packed = try (plist as NSData).compressed(using: .zlib) as Data, name = Data("Payload/A.app/Info.plist".utf8)
         func le(_ value: Int, _ bytes: Int) -> Data { Data((0..<bytes).map { UInt8(value >> (8 * $0) & 255) }) }
         func join(_ parts: Data...) -> Data { parts.reduce(into: Data()) { $0.append($1) } }
+        XCTAssertEqual(try IpaIcon.wanted(by: empty), [:])
         let common = join(le(20, 2), le(0, 2), le(8, 2), le(0, 4), le(IpaIcon.crc(plist), 4), le(packed.count, 4), le(plist.count, 4), le(name.count, 2), le(0, 2))
         let local = join(le(0x04034B50, 4), common, name, packed)
         let record = join(le(0x02014B50, 4), le(20, 2), common, le(0, 6), le(0, 4), le(0, 4), name)
@@ -226,6 +227,10 @@ final class GameTests: XCTestCase {
         XCTAssertNil(info["CFBundleIconName"])
         XCTAssertEqual((info["CFBundleIcons"] as? [String: [String: Any]])?["CFBundleAlternateIcons"]?.keys.sorted(), ["dog"])
         XCTAssertEqual(info["CFBundleVersion"] as? String, "46")
+
+        XCTAssertEqual(try IpaIcon.wanted(by: made), [:])
+        let list = Data(#"{"new": "5 spr_new 0", "../bad": "5 spr_new 0", "worse": "5 ../x 0"}"#.utf8)
+        XCTAssertEqual(try IpaIcon.wanted(by: IpaIcon.add(["icons.json": list], to: ipa)), ["new": "5 spr_new 0"])
     }
 
     // MARK: The wardrobe

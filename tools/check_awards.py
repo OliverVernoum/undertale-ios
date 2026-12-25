@@ -24,6 +24,7 @@ for a in awards:
         if known and name in ('room', 'object'):
             for n in value.split('|'): assert n in known[a['game']][name == 'object'], (n, a)
 if path == root / 'App/Assets/awards.json':
+    assert json.loads((root / 'App/Assets/icons.json').read_text()) == dict(re.findall(r'\.init\(\.icon, "(\w+)", "[^"]*", "([^"]+)"', (root / 'App/Shell/Wardrobe.swift').read_text())), 'run tools/make_xcodeproj.py'
     for award in re.findall(r'\.init\(\.\w+, "\w+", "[^"]*", "[^"]*", "(\w+)"\)', (root / 'App/Shell/Wardrobe.swift').read_text()): assert award in ids, award
     for name, host in json.loads((root / 'App/Assets/hosts.json').read_text()).items():
         assert len(host['faces']) == len(host['lines']) and all(re.fullmatch(r'[0-7] [A-Za-z0-9_]+( [0-9]+)+', f) for f in host['faces'] + host.get('reactFaces', []) + host.get('stand', []) + host.get('scenery', [])), name

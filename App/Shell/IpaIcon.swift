@@ -56,6 +56,14 @@ enum IpaIcon {
         return out
     }
 
+    /// The icons that an update's wardrobe has, by id, as `Award.icon`: it can have some that this version does not know. [:] = it has no list.
+    static func wanted(by ipa: Data) throws -> [String: String] {
+        guard let list = try read(ipa).0.first(where: { $0.name.hasPrefix("Payload/") && $0.name.hasSuffix(".app/icons.json") && $0.name.split(separator: "/").count == 3 }),
+              let icons = try? JSONDecoder().decode([String: String].self, from: contents(of: list, in: ipa)) else { return [:] }
+        // The id becomes the name of a file.
+        return icons.filter { $0.key.range(of: "^[a-z0-9_]{1,40}$", options: .regularExpression) != nil && $0.value.range(of: "^[0-9] [A-Za-z0-9_]{1,63} [0-9]{1,4}$", options: .regularExpression) != nil }
+    }
+
     private static let damaged = ShellError("The update is damaged. Try again.")
 
     /// The files, and where their table begins.

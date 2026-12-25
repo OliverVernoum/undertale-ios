@@ -83,8 +83,8 @@ extension AppModel {
         // `-pack file` opens an update file, `-applypack file` also says yes.
         if let path = UserDefaults.standard.string(forKey: "pack") { UpdatePacks.shared.open(URL(fileURLWithPath: path)) }
         // `-iconipa in.ipa` writes in.ipa.new with the game's icon.
-        if let path = UserDefaults.standard.string(forKey: "iconipa"), let icons = Updater.gameIcons() {
-            do { try IpaIcon.add(icons, to: Data(contentsOf: URL(fileURLWithPath: path))).write(to: URL(fileURLWithPath: path + ".new")) } catch { print(error) }
+        if let path = UserDefaults.standard.string(forKey: "iconipa") {
+            Task { do { try await Updater.pack(Data(contentsOf: URL(fileURLWithPath: path))).write(to: URL(fileURLWithPath: path + ".new"), options: .atomic) } catch { print(error) } }
         }
         if let path = UserDefaults.standard.string(forKey: "applypack") {
             do {

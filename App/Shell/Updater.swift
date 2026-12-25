@@ -61,13 +61,21 @@ final class Updater: ObservableObject {
     }
 
     /// The heart of the player's own game and the icons of the wardrobe, drawn as tools/game_icon.py does. Nil without a game.
-    static func gameIcons() -> [String: Data]? {
+    static func gameIcons(and others: some Sequence<String> = []) -> [String: Data]? {
         guard let heart = Art.file("game_cursor_heart.png").flatMap({ UIImage(contentsOfFile: $0.path) }) else { return nil }
         var icons = drawIcon("GameIcon", heart, part: 0.7)
-        for item in Cosmetic.of(.icon) {
-            if let picture = Pictures.image("icon_" + item.id) { icons.merge(drawIcon("Icon-" + item.id, picture, part: 0.8)) { $1 } }
+        for id in Set(Cosmetic.of(.icon).map(\.id)).union(others) {
+            if let picture = Pictures.image("icon_" + id) { icons.merge(drawIcon("Icon-" + id, picture, part: 0.8)) { $1 } }
         }
         return icons
+    }
+
+    /// The update with these icons, and with those that are new in it.
+    static func pack(_ ipa: Data) async throws -> Data {
+        let wanted = try await Task.detached { try IpaIcon.wanted(by: ipa) }.value
+        await Pictures.make(icons: wanted)
+        guard let icons = gameIcons(and: wanted.keys) else { return ipa }
+        return try await Task.detached { try IpaIcon.add(icons, to: ipa) }.value
     }
 
     private static func drawIcon(_ name: String, _ picture: UIImage, part: CGFloat) -> [String: Data] {
@@ -89,14 +97,14 @@ final class Updater: ObservableObject {
 
     /// The version that is out, also when this is it, with the player's icons: for an app that was installed without them.
     func putIconsIn() {
-        guard !isChecking, let source = Self.source, let icons = Self.gameIcons() else { return }
+        guard !isChecking, let source = Self.source, Art.fromGame else { return }
         isChecking = true
         Task {
             do {
                 let (data, _) = try await URLSession.shared.data(for: URLRequest(url: source, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
                 available = try UpdateInfo.newer(than: 0, in: data)
                 isChecking = false
-                installWithGameIcon(icons)
+                installWithGameIcon()
             } catch {
                 isChecking = false
                 message = "Could not get the app: \(error.localizedDescription)"
@@ -105,7 +113,7 @@ final class Updater: ObservableObject {
     }
 
     /// Fetches the update, gives it the game's own heart as its icon, and lets the player hand it to AltStore or SideStore.
-    func installWithGameIcon(_ icons: [String: Data]) {
+    func installWithGameIcon() {
         guard let available, !isChecking else { return }
         isChecking = true
         message = "Getting the update. Then choose AltStore or SideStore in the list."
@@ -115,7 +123,7 @@ final class Updater: ObservableObject {
                 let (data, response) = try await URLSession.shared.data(from: available.downloadURL)
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw ShellError("The update server did not answer.") }
                 let file = FileManager.default.temporaryDirectory.appendingPathComponent("Undertale-\(available.version).ipa")
-                try await Task.detached { try IpaIcon.add(icons, to: data).write(to: file) }.value
+                try await Self.pack(data).write(to: file)
                 message = nil
                 share(file)
             } catch {
@@ -141,7 +149,7 @@ final class Updater: ObservableObject {
 
     var choices: [DialogChoice] {
         // The direct ways are also the way out should the list not show the other app.
-        (Self.gameIcons().map { icons in [DialogChoice("Update, keep my icon") { self.installWithGameIcon(icons) }] } ?? []) +
+        (Art.fromGame ? [DialogChoice("Update, keep my icon") { self.installWithGameIcon() }] : []) +
         [DialogChoice("SideStore, plain icon") { self.install(with: "SideStore", scheme: "sidestore") },
          DialogChoice("AltStore, plain icon") { self.install(with: "AltStore", scheme: "altstore") },
          DialogChoice("Download the file") { self.download() },
