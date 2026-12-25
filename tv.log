@@ -1,0 +1,21 @@
+code 779077
+page:  200
+wrong code: That is not the code on the TV. 403
+unreadable game: That did not work: The game's data.win cannot be read. It is damaged, or it needs a newer version of this app. What was there before is still there. 422
+not a kind: This is not taken here. 404
+save: Imported 1 file. The saves from before are under Backups. 200
+save back:  200
+Archive:  saves.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        6  2026-12-25 23:07   file0
+---------                     -------
+        6                     1 file
+report:  200
+0.1, Android 11, Google AOSP TV on x86, x86
+after leaving (000 = closed):  000
+      name=com.oliververnoum.undertaleport.MainActivity
+x86
+--------- beginning of main
+--------- beginning of system
+3468
