@@ -39,6 +39,7 @@ jobs:
           # The app under test finds its update at a place of its own
           python3 Android/tools/apk.py next.apk update-app.apk key.pem cert.pem && bash Android/release.sh update-app.apk "$((GITHUB_RUN_NUMBER + 1))" android-test "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" | tail -1 > sha
           url="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(cat sha)/"
+          bash Android/tools/discord.sh discord.apk key.pem cert.pem
           python3 Android/tools/apk.py out/empty.apk test.apk key.pem cert.pem --url "$url" --game game --deltarune dr
           python3 Android/tools/apk.py out/empty.apk update.apk key.pem cert.pem --url "$url" --art game
           "$(ls -d $ANDROID_HOME/build-tools/3* | sort -V | tail -1)"/apksigner verify --verbose --min-sdk-version 24 test.apk | tee out/verify.log
