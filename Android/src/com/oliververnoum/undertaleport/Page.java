@@ -168,7 +168,10 @@ final class Page extends FrameLayout {
         LayoutParams at = new LayoutParams(px(26), px(26), Gravity.CENTER_VERTICAL | Gravity.LEFT);
         at.leftMargin = px(4);
         row.addView(new Pixels(picture, false), at);
-        if (main.tv) row.setPadding(px(34), row.getPaddingTop(), px(34), row.getPaddingBottom()); // half as wide there: the words stay clear of the picture
+        if (main.tv) { // half as wide there: the words keep clear of the picture
+            LayoutParams words = (LayoutParams) row.getChildAt(0).getLayoutParams();
+            words.leftMargin = words.rightMargin = px(30);
+        }
         return view;
     }
 
