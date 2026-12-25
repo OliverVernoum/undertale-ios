@@ -107,7 +107,9 @@ jobs:
             # An icon that only the update knows
             echo '{"future": "5 spr_future 0"}' > "Payload/$(basename "$app")/icons.json" && zip -qry in.ipa Payload
             shot icon -screen home -iconipa "$PWD/in.ipa" -hosts YES
-            unzip -tq in.ipa.new && python3 - <<'PY'
+            for i in $(seq 20); do [ -f in.ipa.new ] || sleep 3; done; cat in.ipa.error 2>/dev/null || true
+            unzip -tq in.ipa.new
+            python3 - <<'PY'
           import plistlib, zipfile
           z = zipfile.ZipFile('in.ipa.new'); old = zipfile.ZipFile('in.ipa'); app = 'Payload/Undertale.app/'
           info = plistlib.loads(z.read(app + 'Info.plist'))
