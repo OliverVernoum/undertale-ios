@@ -53,6 +53,13 @@ struct Cosmetic: Equatable {
         .init(.icon, "susie", "Susie", "1 spr_susied 0", "dr_ch1"),
         .init(.icon, "lancer", "Lancer", "1 spr_lancer_dt 0", "dr_dojo_mini"),
         .init(.icon, "flowery", "Flowery", "5 spr_flowery_equipchar 0", "dr_garden"),
+        .init(.icon, "aqua", "Aqua's knife", "5 spr_miniface_aqua 0", "dr_bouquet"),
+        .init(.icon, "seth", "Seth's book", "5 spr_miniface_seth 0", "dr_bouquet"),
+        .init(.icon, "blue", "Blue's shoes", "5 spr_miniface_blue 0", "dr_bouquet"),
+        .init(.icon, "yellow", "Yellow's hat", "5 spr_miniface_yellow 0", "dr_bouquet"),
+        .init(.icon, "orange", "Orange's glove", "5 spr_miniface_orange 0", "dr_bouquet"),
+        .init(.icon, "green", "Green's pan", "5 spr_miniface_green 0", "dr_bouquet"),
+        .init(.icon, "pink", "Pink", "5 spr_pink_front 0", "dr_pink"),
         .init(.icon, "queen", "Queen", "2 spr_face_queen 0", "dr_queen"),
         .init(.icon, "spamton", "Spamton", "2 spr_shop_spamton0 0", "dr_neo"),
 
@@ -165,6 +172,11 @@ enum Surprises {
         if (0..<5).contains(now.hour ?? 12) { return "* It is late.\n* The heart is awake if you are." }
         return lines[luck % lines.count]
     }
+
+    enum Sky { case day, dusk, night }
+
+    /// The garden's, by the hour.
+    static func sky(hour: Int) -> Sky { 7..<17 ~= hour ? .day : 5..<21 ~= hour ? .dusk : .night }
 
     enum Season: String { case snow, petals, blossom, bats, confetti }
 

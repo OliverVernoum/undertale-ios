@@ -32,5 +32,8 @@ final class Surprises {
         return day >= 1025 && day <= 1031 ? "bats" : null;
     }
 
+    /** The garden's sky, by the hour. */
+    static String sky(int hour) { return hour >= 7 && hour < 17 ? "day" : hour >= 5 && hour < 21 ? "dusk" : "night"; }
+
     static int today() { Calendar now = Calendar.getInstance(); return (now.get(Calendar.MONTH) + 1) * 100 + now.get(Calendar.DAY_OF_MONTH); }
 }

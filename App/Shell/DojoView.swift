@@ -154,7 +154,7 @@ struct DojoView: View {
         PixelBox(footer: practice != 0 || slow ? "Practice is not recorded." : nil) {
             PixelButton(title: picked.isEmpty ? "Pick a rush or a fight" : "Start",
                         detail: picked.isEmpty ? nil : "\(picked.count) fight\(picked.count == 1 ? "" : "s")") {
-                let order = battles.map(\.id).filter(picked.contains)
+                let order = rushes.first { !$0.isLucky && Set($0.battles) == picked }?.battles ?? battles.map(\.id).filter(picked.contains)
                 start(DojoRun(battles: shuffle ? order.shuffled() : order, level: Int32(level), heal: heal,
                               practice: BSPractice(UInt32(practice)), slow: slow, rules: DojoRules(hits: hits, noItems: noItems, fast: fast), title: title))
             }
@@ -194,6 +194,9 @@ struct DojoView: View {
         list += [Rush(id: "Every boss", battles: only(.main, .mini, .secret, .genocide)),
                  Rush(id: "Main + secret bosses", battles: only(.main, .secret)), Rush(id: "Regular enemies", battles: only(.regular)),
                  Rush(id: "Lucky five", battles: all.map(\.id), isLucky: true), Rush(id: "Everything", battles: all.map(\.id))]
+        // In the order of the story. Not with a fight missing: its record would be for less.
+        let flowers = ["Aqua", "Seth & Aqua", "Blue & Yellow", "Orange & Green", "Pink", "Flowery"].compactMap { name in all.first { $0.name == name }?.id }
+        if game == .deltarune, flowers.count == 6 { list.append(Rush(id: "Flower rush", battles: flowers)) }
         for rush in PackStore.lists?.rushes?[game.rawValue] ?? [] where !list.contains(where: { $0.id == rush.name }) {
             let fights = rush.fights.compactMap { name in all.first { name == $0.name || name == "\($0.group): \($0.name)" }?.id }
             // Not with a chapter missing: its record would be for less.

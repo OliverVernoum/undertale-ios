@@ -32,14 +32,15 @@ struct GardenView: View {
     let back: () -> Void
     @State private var flower = Garden.flowers.randomElement() ?? "aqua"
     @State private var met = Garden.met
+    @State private var speaker = ""
 
     // Explicit: the memberwise initializer would be private because of the properties above.
     init(back: @escaping () -> Void) { self.back = back }
 
     var body: some View {
         PixelScreen(title: "GARDEN", back: back, scene: .garden) {
-            GardenStage(flower: flower, met: met, visit: visit).overlay(Rectangle().strokeBorder(.white, lineWidth: 4).allowsHitTesting(false))
-            Host("garden." + flower).id(flower)
+            GardenStage(flower: flower, speaker: speaker, met: met, visit: visit).overlay(Rectangle().strokeBorder(.white, lineWidth: 4).allowsHitTesting(false))
+            Host("garden." + flower) { speaker = $0 }.id(flower)
             Text("\(met.count) of \(Garden.flowers.count) visited").font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
         }
         .onAppear { visit(flower) }
@@ -48,6 +49,7 @@ struct GardenView: View {
 
     private func visit(_ name: String) {
         flower = name
+        speaker = name
         MenuMusic.shared.call(PhoneCall(text: "", songs: [Host.all["garden." + name]?.song].compactMap { $0 }))
         if Garden.meet(name) { AwardCenter.shared.findSecret("dr_bouquet") }
         met = Garden.met
@@ -57,6 +59,8 @@ struct GardenView: View {
 /// Flowery's tree and a field of blossoms, with everybody standing in it. Measured in the game's pixels, 320 wide.
 private struct GardenStage: View {
     let flower: String
+    /// Who hops.
+    let speaker: String
     let met: Set<String>
     let visit: (String) -> Void
     @Environment(\.displayScale) private var scale
@@ -64,8 +68,9 @@ private struct GardenStage: View {
     @AppStorage(AppSettings.calm) private var calm = false
 
     // Explicit: the memberwise initializer would be private because of the properties above.
-    init(flower: String, met: Set<String>, visit: @escaping (String) -> Void) {
+    init(flower: String, speaker: String, met: Set<String>, visit: @escaping (String) -> Void) {
         self.flower = flower
+        self.speaker = speaker
         self.met = met
         self.visit = visit
     }
@@ -87,12 +92,14 @@ private struct GardenStage: View {
             let unit = max(1, (area.size.width * scale / Self.size.width).rounded(.down)) / scale
             let left = ((area.size.width - Self.size.width * unit) / 2 * scale).rounded() / scale
             ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [Color(red: 0.05, green: 0.03, blue: 0.11), Color(red: 0.23, green: 0.10, blue: 0.29)], startPoint: .top, endPoint: .center)
+                LinearGradient(colors: Self.colours(sky), startPoint: .top, endPoint: .center)
+                if sky == .night { stars(unit, area.size.width) }
                 let scenery = Garden.scenery
                 if let tree = scenery.first { sprite(tree, unit, x: left + 160 * unit, feet: 172 * unit) }
                 if let field = scenery.last {
                     ForEach(-1..<2, id: \.self) { sprite(field, unit, x: left + (160 + CGFloat($0) * 320) * unit, feet: 318 * unit) }
                 }
+                if sky != .day { tint.allowsHitTesting(false) }
                 ForEach(Self.places, id: \.name) { place in
                     MenuItem(above: true, activate: { tap(place.name) }) { chosen in
                         VStack(spacing: 1) {
@@ -117,6 +124,44 @@ private struct GardenStage: View {
         .clipped()
     }
 
+    private var sky: Surprises.Sky {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "sky") {
+        case "day": return .day
+        case "dusk": return .dusk
+        case "night": return .night
+        default: break
+        }
+        #endif
+        return Surprises.sky(hour: Calendar.current.component(.hour, from: Date()))
+    }
+
+    private static func colours(_ sky: Surprises.Sky) -> [Color] {
+        switch sky {
+        case .day: return [Color(red: 0.29, green: 0.56, blue: 0.85), Color(red: 0.77, green: 0.89, blue: 0.97)]
+        case .dusk: return [Color(red: 0.23, green: 0.10, blue: 0.29), Color(red: 0.94, green: 0.54, blue: 0.35)]
+        case .night: return [Color(red: 0.02, green: 0.02, blue: 0.06), Color(red: 0.14, green: 0.11, blue: 0.30)]
+        }
+    }
+
+    /// Over the tree and the field, not over the flowers.
+    private var tint: Color { sky == .dusk ? Color(red: 0.94, green: 0.54, blue: 0.35).opacity(0.14) : Color(red: 0.03, green: 0.02, blue: 0.13).opacity(0.38) }
+
+    private func stars(_ unit: CGFloat, _ width: CGFloat) -> some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { context in
+            Canvas { canvas, _ in
+                let beat = Int(context.date.timeIntervalSinceReferenceDate * 2)
+                for i in 0..<40 { // some of them twinkle
+                    let x = CGFloat(i * 71 % 320) / 320 * width, y = CGFloat(i * 43 % 130) * unit
+                    let bright = i % 5 == beat % 5 && !calm && !reduceMotion ? 0.4 : 0.75
+                    canvas.fill(Path(CGRect(x: x, y: y, width: unit, height: unit)), with: .color(.white.opacity(bright)))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     private func sprite(_ picture: UIImage, _ unit: CGFloat, x: CGFloat, feet: CGFloat) -> some View {
         let side = picture.size.width * unit
         return Image(uiImage: picture).interpolation(.none).resizable().frame(width: side, height: side).position(x: x, y: feet - side / 2).accessibilityHidden(true)
@@ -128,7 +173,7 @@ private struct GardenStage: View {
             if !pictures.isEmpty {
                 let picture = pictures[beat % pictures.count], side = picture.size.width * unit
                 Image(uiImage: picture).interpolation(.none).resizable().frame(width: side, height: side)
-                    .offset(y: name == flower && beat % 2 == 0 && !reduceMotion ? -3 * unit : 0) // whoever is visited hops
+                    .offset(y: name == speaker && beat % 2 == 0 && !reduceMotion ? -3 * unit : 0) // whoever is visited hops
             }
         }
     }

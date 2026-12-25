@@ -49,7 +49,7 @@ final class Menus {
         });
         page.button("Settings", "icon_settings", null, () -> main.open(this::settings));
         page.button("Saves", "icon_saves", null, () -> main.open(this::saves));
-        page.box(null).typed(null, line -> "", store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines, dr), null, line -> {
+        page.box(null).typed(null, line -> "", store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines, dr), line -> null, line -> {
             if (line.equals(Surprises.RING)) {
                 number = "";
                 heard = "* (A dialling tone.)";
@@ -65,7 +65,17 @@ final class Menus {
     }
 
     /** Somebody from the player's games at the top of a page, with a word for whoever taps them. */
-    private Page host(Page page, String name, boolean react) {
+    private Page host(Page page, String name, boolean react) { return host(page, name, react, null); }
+
+    /** The line of a conversation in duets.json with this text, and the one after it: null = it is no such line, or was the last. */
+    private JSONObject[] duet(String text) {
+        for (int i = 0; i < store.duets.length(); i++) for (int k = 0; k < store.duets.optJSONArray(i).length(); k++)
+            if (store.duets.optJSONArray(i).optJSONObject(k).optString("text").equals(text)) return new JSONObject[] { store.duets.optJSONArray(i).optJSONObject(k), store.duets.optJSONArray(i).optJSONObject(k + 1) };
+        return new JSONObject[2];
+    }
+
+    /** `garden`: there two of them talk to each other now and then, and whoever speaks hops. */
+    private Page host(Page page, String name, boolean react, Garden garden) {
         JSONObject host = store.hosts.optJSONObject(name);
         org.json.JSONArray faces = host.optJSONArray("faces");
         if (main.pictures.face(faces.optString(0)).length == 0) return page;
@@ -73,6 +83,9 @@ final class Menus {
         Random random = new Random();
         return page.box(null).typed(line -> {
             int at = 0;
+            JSONObject said = garden == null ? null : duet(line)[0];
+            if (garden != null) garden.speaker = said == null ? name.substring(7) : said.optString("who");
+            if (said != null) return main.pictures.face(said.optString("face"));
             for (int i = 0; host.has("reactFaces") && i < host.optJSONArray("react").length(); i++)
                 if (host.optJSONArray("react").optString(i).equals(line)) return main.pictures.face(host.optJSONArray("reactFaces").optString(i));
             for (int i = 0; i < lines.length(); i++) if (lines.optString(i).equals(line)) at = i;
@@ -81,7 +94,18 @@ final class Menus {
             for (String[] kind : new String[][] { { "lines", "clips" }, { "react", "reactClips" } }) if (host.has(kind[1]))
                 for (int i = 0; i < host.optJSONArray(kind[0]).length(); i++) if (host.optJSONArray(kind[0]).optString(i).equals(line)) return host.optJSONArray(kind[1]).optString(i);
             return "";
-        }, first.optString(random.nextInt(first.length())), host.optString("voice"), line -> {
+        }, first.optString(random.nextInt(first.length())), line -> {
+            JSONObject said = garden == null ? null : duet(line)[0];
+            return said == null ? host.optString("voice") : store.hosts.optJSONObject("garden." + said.optString("who")).optString("voice");
+        }, line -> {
+            if (garden != null) {
+                JSONObject[] now = duet(line);
+                if (now[1] != null) return now[1].optString("text");
+                List<String> begins = new ArrayList<>();
+                for (int i = 0; i < store.duets.length(); i++) for (int k = 0; k < store.duets.optJSONArray(i).length(); k++)
+                    if (now[0] == null && store.duets.optJSONArray(i).optJSONObject(k).optString("who").equals(name.substring(7))) { begins.add(store.duets.optJSONArray(i).optJSONObject(0).optString("text")); break; }
+                if (!begins.isEmpty() && random.nextInt(4) == 0) return begins.get(random.nextInt(begins.size()));
+            }
             String next;
             do next = lines.optString(random.nextInt(lines.length())); while (next.equals(line));
             return next;
@@ -100,8 +124,9 @@ final class Menus {
             main.music.call(new JSONObject().put("sounds", new org.json.JSONArray()).put("songs", new org.json.JSONArray().put(store.hosts.optJSONObject("garden." + flower).optString("song"))));
         } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
         Page page = page("GARDEN", "garden");
-        page.add(new Garden(main, page, flower, met, name -> { flower = name; main.refresh(); }));
-        host(page, "garden." + flower, false).note(met.length() + " of " + Garden.FLOWERS.length + " visited");
+        Garden garden = new Garden(main, page, flower, met, name -> { flower = name; main.refresh(); });
+        page.add(garden);
+        host(page, "garden." + flower, false, garden).note(met.length() + " of " + Garden.FLOWERS.length + " visited");
         if (!all && met.length() == Garden.FLOWERS.length) page.post(() -> main.found("dr_bouquet"));
         return page.end("Back");
     }
@@ -203,6 +228,9 @@ final class Menus {
         list.put("Regular enemies", only(all, null, 0));
         list.put("Lucky five", only(all, null, 0, 1, 2, 3, 4));
         list.put("Everything", only(all, null, 0, 1, 2, 3, 4));
+        // In the order of the story. Not with a fight missing: its record would be for less.
+        int[] flowers = java.util.stream.Stream.of("Aqua", "Seth & Aqua", "Blue & Yellow", "Orange & Green", "Pink", "Flowery").flatMap(name -> all.stream().filter(b -> b.name.equals(name)).limit(1)).mapToInt(b -> b.id).toArray();
+        if (dr && flowers.length == 6) list.put("Flower rush", flowers);
         for (Battle b : all) if (b.id != MEW && !list.containsKey(b.group + " bosses")) list.put(b.group + " bosses", only(all, b.group, 1, 2, 3, 4));
         list.values().removeIf(fights -> fights.length == 0);
         return list;
@@ -238,6 +266,11 @@ final class Menus {
             if (picked.isEmpty()) return;
             Game.Run run = new Game.Run();
             List<Integer> order = new ArrayList<>(picked);
+            for (Map.Entry<String, int[]> rush : rushes.entrySet()) if (!rush.getKey().equals("Lucky five") && set(rush.getValue()).equals(picked)) { // in the rush's own order
+                order.clear();
+                for (int id : rush.getValue()) order.add(id);
+                break;
+            }
             if (store.on("dojo.shuffle")) Collections.shuffle(order);
             run.deltarune = dr;
             run.battles = order.stream().mapToInt(i -> i).toArray();

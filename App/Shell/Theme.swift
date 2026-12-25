@@ -920,14 +920,30 @@ struct Host: View {
         return parts.dropFirst(2).map { ("talk_\(parts[1].lowercased())_\($0)", "\(parts[0]) \(parts[1]) \($0)") }
     }
 
+    /// A line of a conversation in the garden (duets.json).
+    struct Said: Decodable {
+        let who: String
+        let text: String
+        let face: String
+    }
+
+    static let duets: [[Said]] = Bundle.main.url(forResource: "duets", withExtension: "json")
+        .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([[Said]].self, from: $0) } ?? []
+
     private let guest: Guest?
+    /// In the garden: who stands there. Two of them talk to each other now and then.
+    private let flower: String?
+    private let speaks: (String) -> Void
+    @State private var duet: ArraySlice<Said> = []
     /// What the player chose: a change makes them react.
     private let choice: String
     @State private var line: String
     @ObservedObject private var pictures = Pictures.shared
 
-    init(_ page: String, choice: String = "") {
+    init(_ page: String, choice: String = "", speaks: @escaping (String) -> Void = { _ in }) {
         guest = Self.all[page]
+        flower = page.hasPrefix("garden.") ? String(page.dropFirst(7)) : nil
+        self.speaks = speaks
         self.choice = choice
         _line = State(initialValue: Self.all[page]?.lines.randomElement() ?? "")
     }
@@ -936,7 +952,7 @@ struct Host: View {
         if let guest, case let face = self.face(guest), !face.isEmpty {
             MenuItem(activate: { next(guest.lines) }) { _ in
                 PixelBox {
-                    Typewriter(line: line, voice: guest.voice, clip: guest.clip(for: line), face: face)
+                    Typewriter(line: line, voice: duet.first.flatMap { Self.all["garden." + $0.who]?.voice } ?? guest.voice, clip: guest.clip(for: line), face: face)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { next(guest.lines) }
@@ -946,12 +962,19 @@ struct Host: View {
     }
 
     private func face(_ guest: Guest) -> [UIImage] {
+        if let said = duet.first { return Self.frames(said.face).compactMap { Pictures.image($0.name) } }
         var face = guest.faces[min(guest.lines.firstIndex(of: line) ?? 0, guest.faces.count - 1)]
         if let own = guest.reactFaces, let at = guest.react?.firstIndex(of: line), at < own.count { face = own[at] }
         return Self.frames(face).compactMap { Pictures.image($0.name) }
     }
 
     private func next(_ lines: [String]) {
+        if let flower {
+            let own = duet.isEmpty ? Self.duets.filter { $0.contains { $0.who == flower } } : []
+            duet = duet.isEmpty ? (Int.random(in: 0..<4) == 0 ? own.randomElement()?[...] ?? [] : []) : duet.dropFirst()
+            speaks(duet.first?.who ?? flower)
+            if let said = duet.first { line = said.text; return }
+        }
         line = lines.filter { $0 != line }.randomElement() ?? line
     }
 }

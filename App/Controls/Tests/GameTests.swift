@@ -256,6 +256,7 @@ final class GameTests: XCTestCase {
         func date(_ month: Int, _ day: Int, _ hour: Int = 12) throws -> Date {
             try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour)))
         }
+        for (hour, sky) in [(0, Surprises.Sky.night), (4, .night), (5, .dusk), (7, .day), (16, .day), (17, .dusk), (20, .dusk), (21, .night)] { XCTAssertEqual(Surprises.sky(hour: hour), sky) }
         // The same days as in Android/tests/SeasonTest.java
         for (month, day, light, dark) in [(12, 24, "snow", "snow"), (12, 27, "", ""), (12, 31, "confetti", "confetti"), (1, 1, "confetti", "confetti"), (1, 2, "", ""),
                                           (9, 15, "petals", "petals"), (10, 24, "", ""), (10, 25, "bats", "bats"), (10, 31, "bats", "confetti"), (11, 1, "", "")] {
