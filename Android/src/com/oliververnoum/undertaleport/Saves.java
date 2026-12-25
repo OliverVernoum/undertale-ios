@@ -113,9 +113,11 @@ final class Saves {
     }
 
     /** Replaces those of the same name, after a backup. */
-    void add(Map<String, byte[]> found) throws IOException {
+    void add(Map<String, byte[]> found) throws IOException { add(found, true); }
+
+    void add(Map<String, byte[]> found, boolean keepOld) throws IOException {
         if (found.isEmpty()) throw new IOException("No save files of this game found. Nothing was changed.");
-        backUp();
+        if (keepOld) backUp();
         for (Map.Entry<String, byte[]> save : found.entrySet()) {
             File part = new File(files, "save.part");
             try (OutputStream out = new FileOutputStream(part)) { out.write(save.getValue()); }

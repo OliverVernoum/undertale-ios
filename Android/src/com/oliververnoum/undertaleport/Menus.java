@@ -24,7 +24,7 @@ final class Menus {
                 main.open(this::home);
             });
         }
-        if (!any) page.text("The app has no games in it. Zip the game folder of your own copy on a computer, bring it here, and add it.", Art.WHITE);
+        if (!any) page.text("The app has no games in it. Zip the game folder of your own copy on a computer, " + (main.tv ? "then choose Add and send it here over your Wi-Fi." : "bring it here, and add it."), Art.WHITE);
         if (!store.has(false)) page.button("Add UNDERTALE", "From a zip of your own copy, version 1.08 for Windows", () -> main.pickGame(false));
         page.button(store.has(true) ? "Add to DELTARUNE" : "Add DELTARUNE", "From its zip files, one or several", () -> main.pickGame(true));
         return page;
@@ -34,7 +34,7 @@ final class Menus {
     Page home() {
         main.music.call(null);
         boolean dr = main.deltarune;
-        Page page = page(dr ? "DELTARUNE" : "UNDERTALE", dr ? "forge" : "cave").box(null);
+        Page page = page(dr ? "DELTARUNE" : "UNDERTALE", dr ? "forge" : "cave").box(null).twoColumns();
         page.button("Play", "icon_play", null, () -> { Game.Run run = new Game.Run(); run.deltarune = dr; main.begin(run); });
         page.button("Battle Dojo", "icon_dojo", null, () -> {
             if (store.on("dojo.spoilers")) main.open(this::dojo);
@@ -172,11 +172,11 @@ final class Menus {
 
     Page pause() {
         boolean battle = main.game.run != null && main.game.run.battles != null;
-        Page page = page("PAUSED", "cave").box(null);
+        Page page = page("PAUSED", "cave").box(null).twoColumns();
         page.button("Resume", null, main::resume);
         if (!main.deltarune) page.button("Mods and extras", null, () -> main.open(this::extras));
         page.button("Settings", null, () -> main.open(this::settings));
-        page.button("Take a photo", null, main::photo);
+        if (!main.tv) page.button("Take a photo", null, main::photo); // a television shows no gallery
         if (battle) {
             page.button("Restart battle", null, main::restartBattle);
             page.button("Quit to Dojo", null, () -> { main.brokenUntil = System.currentTimeMillis() + 60000; main.quit(); });
@@ -325,7 +325,7 @@ final class Menus {
                 main.refresh();
             });
         }
-        if (!picked.isEmpty()) page.button("Clear", null, () -> { picked.clear(); main.refresh(); });
+        if (main.tv || !picked.isEmpty()) page.button("Clear", null, () -> { picked.clear(); main.refresh(); });
         String group = "";
         for (Battle b : all) {
             if (!b.group.equals(group)) page.box(group = b.group);
@@ -389,7 +389,7 @@ final class Menus {
         page.note("Achievements unlock more. The soul's colour shows in the menus and in the Battle Dojo. In a fight, souls that change the rules keep their own colours.");
         for (String[] kind : kinds) {
             boolean icons = kind[0].equals("icon");
-            if (icons && (!main.pictures.canPin() || !store.has(false))) continue;
+            if (icons && (main.tv || !main.pictures.canPin() || !store.has(false))) continue;
             page.box(kind[1]);
             if (icons) page.button("Put it on the home screen", null, main.pictures::putIcon);
             String worn = store.worn(kind[0]).optString("id");
@@ -532,17 +532,36 @@ final class Menus {
             page.button("Edit layout", null, main::editControls);
             page.button("Reset layout", null, () -> main.ask("Reset all control positions and sizes?", "Reset", () -> { store.prefs.edit().remove("controls.layouts").apply(); main.pad.layoutGame(); }));
         }
-        page.box("Fast-forward").toggle("Show the button", null, "controls.fast", true, null)
-            .toggle("Tap instead of hold", "One press starts it, the next ends it.", "controls.fastTap", false, null)
+        page.box("Fast-forward");
+        if (!main.tv) page.toggle("Show the button", null, "controls.fast", true, null);
+        page.toggle("Tap instead of hold", "One press starts it, the next ends it.", "controls.fastTap", false, null)
             .pick("Speed", "controls.fastSpeed", 3, new int[] { 2, 3, 4 }, new String[] { "2x", "3x", "4x" })
             .toggle("Speed up music too", "Keeps scenes that follow the music in step.", "controls.fastMusic", true, null)
-            .note("Hold the >> button, R1 or R2 on a controller, fast-forward on a remote, or Tab on a keyboard.");
-        page.box("Controller");
+            .note(main.tv ? "Hold fast-forward on the remote, or R1 or R2 on a controller." : "Hold the >> button, R1 or R2 on a controller, fast-forward on a remote, or Tab on a keyboard.");
+        if (main.tv) remoteKeys(page.box("Remote and controller")); else page.box("Controller");
         if (main.touch) page.toggle("Hide touch controls when one is used", null, "controls.hide", true, main::showControls);
-        else page.text("On a remote: OK is Z, play/pause is X, the menu button is C, back pauses.", Art.WHITE);
+        else if (!main.tv) page.text("On a remote: OK is Z, play/pause is X, the menu button is C, back pauses.", Art.WHITE);
         for (int i = 0; i < MainActivity.BUTTONS.length; i++)
             page.pick("Button " + new String[] { "A", "B", "X", "Y", "L1" }[i], "controls.button" + i, MainActivity.ACTIONS[i], new int[] { 0, 1, 2, 3, 4 }, new String[] { "Z: confirm", "X: cancel, run", "C: menu", "Fast-forward", "Nothing" });
         return page.note("In the menus A always chooses and B goes back. The right stick moves the red half in Mad Mew Mew's fight. Select pauses.").end("Back");
+    }
+
+    private Page remoteKeys(Page page) {
+        for (String[] key : new String[][] { { "OK", "confirm (Z)" }, { "Play/Pause or Rewind", "cancel, run, skip text (X)" }, { "Menu (\u2261)", "the game's menu (C)" },
+            { "Fast-forward", "hold to speed up" }, { "Back", "pause" }, { "Controller", "A confirm, B cancel, X, Y or Start menu, Select pause, R1 or R2 fast" } })
+            page.text(key[0] + ": " + key[1], Art.WHITE);
+        return page;
+    }
+
+    /** Shown on a television before the first game. */
+    Page remote(Game.Run run) {
+        Page page = remoteKeys(page("THE REMOTE", "cave").box(null)).box(null);
+        page.button("Play", null, () -> {
+            store.set("tv.keys.seen", true);
+            main.back();
+            main.begin(run);
+        });
+        return page.note("You find this again under Settings, Controls.");
     }
 
     private Page mods() {
@@ -576,11 +595,12 @@ final class Menus {
         Page page = host(page("SAVES", "ruins"), main.deltarune ? "saves.deltarune" : "saves", false).box(null);
         page.button("Import PC saves", null, main::pickImport);
         if (!files.isEmpty()) page.button("Export saves", "All as one zip", main::pickExport);
-        page.note("Pick the save files, or a zip of them (on Windows: %LOCALAPPDATA%\\" + (main.deltarune ? "DELTARUNE" : "UNDERTALE")
+        page.note((main.tv ? "Send from your computer" : "Pick") + " the save files, or a zip of them (on Windows: %LOCALAPPDATA%\\" + (main.deltarune ? "DELTARUNE" : "UNDERTALE")
             + "). Files with the same name are replaced, after your current saves are backed up.");
         for (String[] save : saves.summaries()) page.save(save);
-        if (main.deltarune) page.box("Steam Cloud").button("Get saves from Steam", null, () -> main.web("https://store.steampowered.com/account/remotestorage"));
-        if (main.deltarune) page.note("Opens Steam's own page in your browser. Sign in there, find DELTARUNE, download the files called filech\u2026 and dr.ini, then import them above. Steam does not let this app send saves back.");
+        if (main.deltarune && main.tv) page.box("Steam Cloud").text("On a computer, sign in at store.steampowered.com/account/remotestorage, download the DELTARUNE files called filech\u2026 and dr.ini, then send them with Import PC saves.", Art.GREY);
+        if (main.deltarune && !main.tv) page.box("Steam Cloud").button("Get saves from Steam", null, () -> main.web("https://store.steampowered.com/account/remotestorage"));
+        if (main.deltarune && !main.tv) page.note("Opens Steam's own page in your browser. Sign in there, find DELTARUNE, download the files called filech\u2026 and dr.ini, then import them above. Steam does not let this app send saves back.");
         page.box("Save files");
         StringBuilder names = new StringBuilder();
         for (java.io.File file : files) names.append(names.length() > 0 ? "\n" : "").append(file.getName());

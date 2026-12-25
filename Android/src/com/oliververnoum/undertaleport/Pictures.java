@@ -88,7 +88,7 @@ final class Pictures {
 
     /** Once, as soon as there is a game: nobody would look for it. */
     private void offer() {
-        if (main.store.on("icon.asked") || !main.store.has(false) || !canPin() || isPinned() || main.inGame || main.isBusy()) return;
+        if (main.tv || main.store.on("icon.asked") || !main.store.has(false) || !canPin() || isPinned() || main.inGame || main.isBusy()) return;
         main.store.set("icon.asked", true);
         main.ask("Put the heart from your game on your home screen?\n\nIt opens the game and stays through updates. In the Wardrobe you can change it to a save point or a face.", "Add the heart", this::putIcon);
     }

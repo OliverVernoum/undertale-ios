@@ -30,6 +30,11 @@ public final class MainActivity extends Activity {
     Pad pad;
     final Keys keys = new Keys();
     boolean deltarune, touch;
+    /** A television, Fire TV above all: seen from far away, with a remote. Phones and tablets never. */
+    boolean tv;
+    TvFiles tvFiles;
+    /** On a television: where the heart was on each page that another was opened from, to come back to it. */
+    private final Map<Builder, Integer> places = new IdentityHashMap<>();
     volatile boolean front, inGame, menuOpen, fastKey, fastAxis;
     /** The heart of the menus is broken for a minute after walking out of a battle. */
     long brokenUntil;
@@ -57,6 +62,8 @@ public final class MainActivity extends Activity {
         updates = new Updates(this);
         touch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
             && getSystemService(android.app.UiModeManager.class).getCurrentModeType() != android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
+        tv = fireTv() || getSystemService(android.app.UiModeManager.class).getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
+        tvFiles = new TvFiles(this);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 
@@ -92,17 +99,17 @@ public final class MainActivity extends Activity {
         loading.setText("Loading…");
         loading.setTypeface(art.font);
         loading.setTextColor(Art.WHITE);
-        loading.setTextSize(20);
+        loading.setTextSize(tv ? 25 : 20);
         loading.setVisibility(View.GONE);
         root.addView(loading, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         toast = new TextView(this);
         toast.setTypeface(art.font);
         toast.setTextColor(Art.WHITE);
-        toast.setTextSize(18);
+        toast.setTextSize(tv ? 23 : 18);
         toast.setGravity(Gravity.CENTER);
         toast.setAlpha(0);
         FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        top.topMargin = (int) (12 * getResources().getDisplayMetrics().density);
+        top.topMargin = (int) ((tv ? 32 : 12) * getResources().getDisplayMetrics().density);
         root.addView(toast, top);
         menus = new FrameLayout(this);
         root.addView(menus, new FrameLayout.LayoutParams(-1, -1));
@@ -182,7 +189,7 @@ public final class MainActivity extends Activity {
         TextView progress = new TextView(this);
         progress.setTypeface(art.font);
         progress.setTextColor(Art.YELLOW);
-        progress.setTextSize(24);
+        progress.setTextSize(tv ? 30 : 24);
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         at.bottomMargin = (int) (60 * getResources().getDisplayMetrics().density);
         root.addView(progress, at);
@@ -246,13 +253,33 @@ public final class MainActivity extends Activity {
 
     private boolean adding; // to DELTARUNE
 
+    private boolean fireTv() { return getPackageManager().hasSystemFeature("amazon.hardware.fire_tv"); }
+
+    /** A Fire TV has no file picker, and other televisions have a stand-in that only says so. */
+    private boolean canChoose() {
+        android.content.ComponentName picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").resolveActivity(getPackageManager());
+        return picker != null && !(tv && (fireTv() || picker.getPackageName().contains("stubs")));
+    }
+
+    /** A television without a picker gets its files over the network. */
+    private boolean overNetwork() {
+        if (!tv || canChoose()) return false;
+        tvFiles.open();
+        return true;
+    }
+
+    /** After games came over the network. */
+    void gamesCame() {
+        root.post(() -> { refreshIfIdle(); makeLook(); pictures.makeIfNeeded(); });
+    }
+
     void pickGame(boolean dr) {
         adding = dr;
-        // A Fire TV has no file picker: there the app takes the zips from its own folder on the shared storage.
-        if (new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").resolveActivity(getPackageManager()) == null) {
+        // Without a file picker the app takes the zips from its own folder on the shared storage.
+        if (!canChoose()) {
             File own = getExternalFilesDir(null);
             File[] zips = own == null ? null : own.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".zip") && name.toLowerCase(Locale.ROOT).contains("deltarune") == dr);
-            if (zips == null || zips.length == 0) { say("This device has no app to choose files with. Copy the zip here first, with " + (dr ? "DELTARUNE" : "UNDERTALE") + " in its name, then choose this again:\n" + own); return; }
+            if (zips == null || zips.length == 0) { if (!overNetwork()) say("This device has no app to choose files with. Copy the zip here first, with " + (dr ? "DELTARUNE" : "UNDERTALE") + " in its name, then choose this again:\n" + own); return; }
             ArrayList<Uri> files = new ArrayList<>();
             for (File zip : zips) files.add(Uri.fromFile(zip));
             addGames(files);
@@ -274,11 +301,13 @@ public final class MainActivity extends Activity {
 
     void home() {
         stack.clear();
+        places.clear();
         deltarune = false;
         open(pages::chooser);
     }
 
     void open(Builder builder) {
+        if (tv && page != null && !stack.isEmpty()) places.put(stack.get(stack.size() - 1), page.place());
         stack.add(builder);
         show(true);
     }
@@ -289,11 +318,14 @@ public final class MainActivity extends Activity {
     void refreshIfIdle() { if (!busy && !stack.isEmpty()) refresh(); }
 
     private void show(boolean top) {
+        tvFiles.leftUnless(stack.isEmpty() ? null : stack.get(stack.size() - 1));
         int scroll = !top && page != null ? page.scroll.getScrollY() : 0, place = !top && page != null ? page.place() : -1;
         menus.removeAllViews();
         page = null;
         if (stack.isEmpty()) return;
-        page = stack.get(stack.size() - 1).build();
+        Builder builder = stack.get(stack.size() - 1);
+        page = builder.build();
+        if (top && places.containsKey(builder)) place = places.remove(builder);
         page.place(place);
         menus.addView(page, new FrameLayout.LayoutParams(-1, -1));
         Page now = page;
@@ -343,6 +375,7 @@ public final class MainActivity extends Activity {
 
     /** From a button of the menus, with the heart falling into its place first. */
     void begin(Game.Run run) {
+        if (tv && !store.on("tv.keys.seen")) { open(() -> pages.remote(run)); return; }
         android.graphics.RectF there = null;
         if (run.deltarune && run.battles == null) { // beside "Yes" on the game's first screen, 18 of 640x480 pixels wide
             pad.layoutGame();
@@ -380,6 +413,7 @@ public final class MainActivity extends Activity {
     };
 
     void resume() {
+        tvFiles.leftUnless(null);
         stack.clear();
         menus.removeAllViews();
         page = null;
@@ -623,6 +657,7 @@ public final class MainActivity extends Activity {
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE) return super.dispatchKeyEvent(event);
         if (controller) padInput();
         String source = "keys" + event.getDeviceId();
+        if (tv && code == KeyEvent.KEYCODE_MEDIA_REWIND) code = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE; // cancel, as play/pause
         int key = 0;
         for (int i = 0; i < BUTTONS.length; i++) if (code == BUTTONS[i]) {
             int action = store.number("controls.button" + i, ACTIONS[i]);
@@ -679,18 +714,20 @@ public final class MainActivity extends Activity {
     }
 
     void pickExport() {
+        if (overNetwork()) return;
         ask(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
             .putExtra(Intent.EXTRA_TITLE, (deltarune ? "DELTARUNE" : "UNDERTALE") + " saves.zip"), 1);
     }
 
-    void pickImport() { ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 2); }
+    void pickImport() { if (!overNetwork()) ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 2); }
 
     void pickReport() {
+        if (overNetwork()) return;
         ask(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Undertale report.txt"), 6);
     }
 
     /** The app's own log, and how it ended before. No saves, and nothing goes anywhere by itself. */
-    private String report() throws IOException {
+    String report() throws IOException {
         StringBuilder text = new StringBuilder("0." + updates.version() + ", Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL + ", " + String.join(" ", Build.SUPPORTED_ABIS) + "\n\n");
         if (Build.VERSION.SDK_INT >= 30) for (android.app.ApplicationExitInfo end : getSystemService(android.app.ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 5)) {
             text.append(new Date(end.getTimestamp())).append(": reason ").append(end.getReason()).append(", status ").append(end.getStatus()).append(", ").append(end.getDescription()).append("\n");
@@ -706,6 +743,7 @@ public final class MainActivity extends Activity {
 
     void pickMod(int kind) {
         modKind = kind;
+        if (overNetwork()) return;
         ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 4);
     }
 
@@ -765,6 +803,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         front = false;
+        tvFiles.leftUnless(null);
+        if (tv && !stack.isEmpty() && page != null && "SEND FILES".equals(page.getTag())) back(); // its server is gone
         discord.front(false);
         pause();
         gl.queueEvent(music::stop);

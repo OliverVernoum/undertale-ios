@@ -34,9 +34,10 @@ final class Page extends FrameLayout {
         FrameLayout middle = new FrameLayout(main);
         column = new LinearLayout(main);
         column.setOrientation(LinearLayout.VERTICAL);
-        int width = (int) Math.min(main.screenWidth() - px(24), px(440));
+        // A television: wider, and clear of the outer 5% that some do not show (48 and 27 of 960x540 dp)
+        int width = (int) Math.min(main.screenWidth() - px(main.tv ? 96 : 24), px(main.tv ? 640 : 440));
         middle.addView(column, new LayoutParams(width, -2, Gravity.CENTER));
-        middle.setPadding(0, px(28), 0, px(28));
+        middle.setPadding(0, px(main.tv ? 32 : 28), 0, px(main.tv ? 32 : 28));
         scroll.addView(middle, new ScrollView.LayoutParams(-1, -2));
         TextView heading = label(title, 34, Art.WHITE);
         heading.setTypeface(main.art.titleFont);
@@ -49,12 +50,29 @@ final class Page extends FrameLayout {
 
     int px(float value) { return Math.round(value * dp); }
 
+    /** On a television the heart alone is too small to find: a yellow frame around what has the focus. */
+    private void ring(View view) {
+        if (!main.tv) return;
+        android.graphics.drawable.GradientDrawable frame = new android.graphics.drawable.GradientDrawable();
+        frame.setStroke(px(3), Art.YELLOW);
+        frame.setColor(0x30FFFF00);
+        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[] { android.R.attr.state_focused }, frame);
+        view.setForeground(states);
+    }
+
+    private boolean pairs;
+    private LinearLayout pair;
+
+    /** The buttons that follow stand two beside each other on a television, so that the page fits on it. */
+    Page twoColumns() { pairs = main.tv; pair = null; return this; }
+
     TextView label(String text, float size, int colour) {
         TextView view = new TextView(main);
         view.setText(text);
         view.setTextColor(colour);
         view.setTypeface(main.art.font);
-        view.setTextSize(size);
+        view.setTextSize(main.tv ? size * 1.25f : size); // read from three metres
         view.setIncludeFontPadding(false);
         return view;
     }
@@ -62,6 +80,7 @@ final class Page extends FrameLayout {
     // ===[ Building it ]===
 
     Page box(String header) {
+        pairs = false;
         if (header != null) {
             TextView view = label(header, 18, Art.WHITE);
             view.setPadding(px(4), px(10), 0, px(6));
@@ -92,6 +111,20 @@ final class Page extends FrameLayout {
         return this;
     }
 
+    /** To be typed on another device, from across the room. */
+    Page big(String text) {
+        TextView view = status(text);
+        view.setTextSize(36);
+        view.setTextColor(Art.YELLOW);
+        return this;
+    }
+
+    /** A line that changes while it is shown. */
+    TextView status(String text) {
+        text(text, Art.GREY);
+        return (TextView) box.getChildAt(box.getChildCount() - 1);
+    }
+
     /** One save as the games show it when they ask whether to save, see Saves.summaries. */
     Page save(String[] save) {
         box(null);
@@ -114,6 +147,7 @@ final class Page extends FrameLayout {
         all.addView(more);
         all.setPadding(px(8), px(8), px(8), px(8));
         all.setFocusable(true); // so that keys can scroll here
+        ring(all);
         if (android.os.Build.VERSION.SDK_INT >= 26) all.setDefaultFocusHighlightEnabled(false);
         all.setOnFocusChangeListener((view, focused) -> { if (focused) { main.music.blip(0); point(view); } });
         LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-1, -2);
@@ -130,16 +164,22 @@ final class Page extends FrameLayout {
         TextView view = row(title, detail, null, true, false, action);
         Bitmap picture = main.art.icon(icon, Art.ORANGE);
         if (picture == null) return view;
-        FrameLayout row = (FrameLayout) box.getChildAt(box.getChildCount() - 1);
+        FrameLayout row = lastRow;
         LayoutParams at = new LayoutParams(px(26), px(26), Gravity.CENTER_VERTICAL | Gravity.LEFT);
         at.leftMargin = px(4);
         row.addView(new Pixels(picture, false), at);
+        if (main.tv) { // half as wide there: the words keep clear of the picture
+            LayoutParams words = (LayoutParams) row.getChildAt(0).getLayoutParams();
+            words.leftMargin = words.rightMargin = px(30);
+        }
         return view;
     }
 
     /** Letters that come one by one, with whoever says a line (one picture, or some that take turns) or null, and with the sound of a line's voice (hosts.json) or null. `clips`: a whole sentence for a line, "" = none. `tapped` gets what is there and gives the next, null = leave it. */
     Page typed(java.util.function.Function<String, Bitmap[]> speaker, java.util.function.UnaryOperator<String> clips, String text, java.util.function.UnaryOperator<String> voices, java.util.function.UnaryOperator<String> tapped) {
         TextView[] view = new TextView[1];
+        // On a television nobody taps
+        java.util.function.UnaryOperator<String> seen = line -> main.tv ? line.replaceAll("\\btapped\\b", "poked").replaceAll("\\btap\\b", "poke") : line;
         String[] now = { text };
         Pixels[] head = new Pixels[1];
         Runnable type = () -> {
@@ -147,28 +187,29 @@ final class Page extends FrameLayout {
             String clip = clips.apply(line), voice = voices.apply(line);
             if (!clip.isEmpty()) main.music.speak(clip, 1);
             Bitmap[] face = speaker == null ? new Bitmap[0] : speaker.apply(line);
-            android.text.SpannableString letters = new android.text.SpannableString(line);
+            String shownLine = seen.apply(line);
+            android.text.SpannableString letters = new android.text.SpannableString(shownLine);
             android.text.style.ForegroundColorSpan none = new android.text.style.ForegroundColorSpan(0);
             view[0].post(new Runnable() { // the hidden rest keeps the box from growing
                 private int shown;
                 @Override public void run() {
                     if (line != now[0]) return; // another one began
                     letters.removeSpan(none);
-                    if (shown < line.length()) letters.setSpan(none, shown, line.length(), 0);
+                    if (shown < shownLine.length()) letters.setSpan(none, shown, shownLine.length(), 0);
                     view[0].setText(letters);
-                    if (face.length > 0 && shown % 3 == 0 || face.length > 0 && shown == line.length()) head[0].show(face[shown == line.length() ? 0 : shown / 3 % face.length]);
-                    if (voice != null && clip.isEmpty() && shown % 2 == 1 && Character.isLetter(line.charAt(shown - 1)) && view[0].isAttachedToWindow()) main.music.speak(voice, 0.6f);
-                    if (shown++ < line.length() && (shown == 1 || view[0].isAttachedToWindow())) view[0].postDelayed(this, 45);
+                    if (face.length > 0 && shown % 3 == 0 || face.length > 0 && shown == shownLine.length()) head[0].show(face[shown == shownLine.length() ? 0 : shown / 3 % face.length]);
+                    if (voice != null && clip.isEmpty() && shown % 2 == 1 && Character.isLetter(shownLine.charAt(shown - 1)) && view[0].isAttachedToWindow()) main.music.speak(voice, 0.6f);
+                    if (shown++ < shownLine.length() && (shown == 1 || view[0].isAttachedToWindow())) view[0].postDelayed(this, 45);
                 }
             });
         };
-        row(text, null, null, false, false, () -> {
+        row(seen.apply(text), null, null, false, false, () -> {
             String next = tapped.apply(now[0]);
             if (next == null) return;
             now[0] = next;
             type.run();
         });
-        FrameLayout row = (FrameLayout) box.getChildAt(box.getChildCount() - 1);
+        FrameLayout row = lastRow;
         view[0] = (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(0);
         if (speaker != null) {
             Bitmap first = speaker.apply(text)[0];
@@ -191,6 +232,7 @@ final class Page extends FrameLayout {
         Pixels dog = new Pixels(frames[0], false);
         dog.setContentDescription("A sleeping dog");
         dog.setFocusable(true);
+        ring(dog);
         if (android.os.Build.VERSION.SDK_INT >= 26) dog.setDefaultFocusHighlightEnabled(false);
         boolean[] awake = new boolean[1];
         dog.postDelayed(new Runnable() {
@@ -229,6 +271,7 @@ final class Page extends FrameLayout {
     /** Makes a view one of the places of the heart. */
     void stop(View view, String spoken, Runnable action) {
         view.setFocusable(true);
+        ring(view);
         view.setContentDescription(spoken);
         if (android.os.Build.VERSION.SDK_INT >= 26) view.setDefaultFocusHighlightEnabled(false);
         view.setOnFocusChangeListener((v, focused) -> { if (focused) { main.music.blip(0); point(v); } });
@@ -246,6 +289,7 @@ final class Page extends FrameLayout {
             key.setPadding(0, px(13), 0, px(13));
             key.setBackground(new Frame(Art.ORANGE, 0xFF000000));
             key.setFocusable(true);
+            ring(key);
             if (android.os.Build.VERSION.SDK_INT >= 26) key.setDefaultFocusHighlightEnabled(false);
             key.setOnFocusChangeListener((view, focused) -> { if (focused) { main.music.blip(0); point(view); } });
             key.setOnClickListener(view -> { point(view); main.music.blip(1); pressed.accept(name); });
@@ -275,7 +319,7 @@ final class Page extends FrameLayout {
     /** A line with a picture, in its own colours, or else one of the app's icons in that of the line. */
     void line(Bitmap picture, String icon, String title, String detail, String mark, boolean chosen, Runnable action) {
         line(title, detail, mark, chosen, action);
-        FrameLayout row = (FrameLayout) box.getChildAt(box.getChildCount() - 1);
+        FrameLayout row = lastRow;
         ((LayoutParams) row.getChildAt(0).getLayoutParams()).leftMargin = px(46);
         if (picture == null) picture = main.art.icon(icon, chosen ? Art.YELLOW : Art.GREY);
         int side = px(picture != null && picture.getWidth() == 16 && picture == main.art.icon(icon, chosen ? Art.YELLOW : Art.GREY) ? 20 : 36);
@@ -283,6 +327,8 @@ final class Page extends FrameLayout {
         at.leftMargin = (px(36) - side) / 2;
         if (picture != null) row.addView(new Pixels(picture, false), at);
     }
+
+    private FrameLayout lastRow;
 
     private TextView row(String title, String detail, String mark, boolean boxed, boolean chosen, Runnable action) {
         FrameLayout row = new FrameLayout(main) {
@@ -310,10 +356,23 @@ final class Page extends FrameLayout {
         row.setContentDescription(title + (detail != null ? ", " + detail : "") + (mark != null ? ", " + mark : ""));
         row.setOnFocusChangeListener((view, focused) -> { if (focused) { if (heartAt != null && heartAt != view) main.music.blip(0); point(view); } });
         row.setOnClickListener(view -> { point(view); main.music.blip(1); action.run(); });
+        ring(row);
         LinearLayout.LayoutParams outer = new LinearLayout.LayoutParams(-1, -2);
         outer.leftMargin = px(24);
         outer.topMargin = outer.bottomMargin = px(boxed ? 4 : 0);
-        box.addView(row, outer);
+        if (pairs && boxed) {
+            outer.width = 0;
+            outer.weight = 1;
+            if (pair != null && pair.getChildAt(1) instanceof android.widget.Space) {
+                pair.removeViewAt(1);
+                pair.addView(row, outer);
+            } else {
+                box.addView(pair = new LinearLayout(main));
+                pair.addView(row, outer);
+                pair.addView(new android.widget.Space(main), new LinearLayout.LayoutParams(outer)); // so that a single one is no wider
+            }
+        } else box.addView(row, outer);
+        lastRow = row;
         stops.add(row);
         if (first == null) { first = row; heartAt = row; }
         return right;
@@ -364,6 +423,7 @@ final class Page extends FrameLayout {
         bar.setProgress(main.store.number(key, otherwise) - from);
         bar.setPadding(px(34), px(10), px(14), px(10));
         bar.setContentDescription(title);
+        ring(bar);
         bar.setOnFocusChangeListener((view, focused) -> { if (focused) { main.music.blip(0); point(view); } });
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int value, boolean byUser) {
@@ -390,7 +450,12 @@ final class Page extends FrameLayout {
 
     // ===[ Behind it ]===
 
-    private void point(View view) { heartAt = view; invalidate(); }
+    private void point(View view) {
+        heartAt = view;
+        invalidate();
+        // Not at the very edge of a television
+        if (main.tv) view.post(() -> view.requestRectangleOnScreen(new Rect(0, -px(40), view.getWidth(), view.getHeight() + px(40))));
+    }
 
     /** Where the heart is on the screen, or null. */
     PointF heart() {
