@@ -108,7 +108,7 @@ final class Discord implements ServiceConnection {
 
     private void send(JSONObject activity) throws RemoteException, JSONException {
         String frame = new JSONObject().put("cmd", "SET_ACTIVITY").put("nonce", java.util.UUID.randomUUID().toString())
-            .put("args", new JSONObject().put("pid", Process.myPid()).put("activity", activity == null ? JSONObject.NULL : activity)).toString();
+            .put("args", new JSONObject().put("pid", android.os.Process.myPid()).put("activity", activity == null ? JSONObject.NULL : activity)).toString();
         call(connection, CONNECTION, 0, data -> data.writeString(frame)).recycle();
     }
 
