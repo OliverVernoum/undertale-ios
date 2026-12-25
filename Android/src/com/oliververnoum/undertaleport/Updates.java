@@ -54,13 +54,19 @@ final class Updates {
                 main.runOnUiThread(() -> {
                     if (version <= version()) { if (!quietly) main.say("You have the newest version, 0." + version() + "."); return; }
                     if (main.inGame || main.isBusy()) return;
-                    main.ask("Version 0." + version + " is ready (" + Math.max(1, size / 1_000_000) + " MB).\n\n" + notes + "\n\nGames and saves stay.", "Update", () ->
+                    main.ask("Version 0." + version + " is ready (" + Math.max(1, size / 1_000_000) + " MB).\n\n" + notes + "\n\nGames and saves stay." + allowFirst(), "Update", () ->
                         main.work("Getting version 0." + version + ". Android will ask you next.", size, more -> { install(size, hash, more); return null; }));
                 });
             } catch (IOException | JSONException e) {
                 if (!quietly) main.runOnUiThread(() -> main.say("Could not look for updates: " + e.getMessage()));
             }
         }, "updates").start();
+    }
+
+    /** A Fire TV does not lead there by itself when the installer refuses. */
+    private String allowFirst() {
+        if (!main.tv || Build.VERSION.SDK_INT < 26 || main.getPackageManager().canRequestPackageInstalls()) return "";
+        return "\n\nThe TV has to allow it once: Settings, My Fire TV, Developer options, Install unknown apps, Undertale.";
     }
 
     private void install(long size, String hash, GameZip.Progress more) throws IOException {
