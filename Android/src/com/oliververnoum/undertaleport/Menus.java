@@ -60,7 +60,7 @@ final class Menus {
         String begin = store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines, dr), kept = kept(page, "home");
         if (kept != null) begin = kept;
         else if (!begin.equals(Surprises.RING)) { String mood = mood("home", dr); if (mood != null) begin = mood; } // not instead of the phone, which is seldom enough
-        page.box(null).typed(null, line -> { keptLine = line; return ""; }, begin, line -> "0 SND_TXT1", line -> {
+        page.box(null).typed(null, line -> { keptLine = line; return ""; }, begin, line -> null, line -> {
             if (line.equals(Surprises.RING)) {
                 number = "";
                 heard = "* (A dialling tone.)";
@@ -192,7 +192,7 @@ final class Menus {
             return "";
         }, begin, line -> {
             JSONObject said = garden == null ? null : duet(line)[0];
-            return said == null ? host.optString("voice") : store.hosts.optJSONObject("garden." + said.optString("who")).optString("voice");
+            return said == null ? host : store.hosts.optJSONObject("garden." + said.optString("who"));
         }, line -> {
             if (garden != null) {
                 JSONObject[] now = duet(line);
@@ -596,7 +596,7 @@ final class Menus {
         String[] titles = { "Original", "Ruins", "Snowdin", "Waterfall", "Hotland", "Core", "New Home", "True Lab", "Shuffle" };
         String[] hints = { "", "Save in the Ruins", "Save in Snowdin", "Save in Waterfall", "Save in Hotland", "Save in the Core", "Reach New Home", "Visit the True Lab" };
         int border = store.number("extras.border", 0), fun = store.number("extras.funValue", 0);
-        Page page = page("EXTRAS", "marsh").box("Mods")
+        Page page = host(page("EXTRAS", "marsh"), "extras", false).box("Mods")
             .toggle("Colored sprites", "Uses your colour mod when present.", "extras.coloredSprites", false, null)
             .toggle("Borders", "Shown in landscape only.", () -> store.number("extras.border", 0) != 0, on -> {
                 if (!on) store.set("extras.lastBorder", border);

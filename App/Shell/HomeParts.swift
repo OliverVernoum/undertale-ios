@@ -48,7 +48,7 @@ struct HomeCorner: View {
 
     var body: some View {
         MenuItem(activate: tapped) { _ in
-            PixelBox { Typewriter(line: line, voice: "0 SND_TXT1", talk: talk) }.contentShape(Rectangle()).onTapGesture(perform: tapped)
+            PixelBox { Typewriter(line: line, talk: talk) }.contentShape(Rectangle()).onTapGesture(perform: tapped)
         }
         .onAppear {
             // Not instead of the phone, which is seldom enough

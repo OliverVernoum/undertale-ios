@@ -1,3 +1,3 @@
-A menu that knows you. The start page shows where you left off, and everyone in the menus has something to say about what you just did.
+A menu that knows you. The start page shows where you left off, and everyone in the menus has something to say about what you just did. Papyrus and Sans talk in their own fonts, and the flowers in their own colours.
 New: Endless in the Battle Dojo (random bosses until you fall), times after each fight of a rush, watering the garden, your numbers, zips of saves, and a long press on the app's icon goes straight into a game.
 Fixed: backups now hold every save file, and smaller things.

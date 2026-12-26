@@ -14,6 +14,17 @@ enum Theme {
     private static var gameFont = register("GameMain", "game_main.ttf")
     private static let titleFont = register("GameTitle", "game_title.ttf")
     private static let ownFont = "PixelType"
+    /// Of those who have one to themselves (hosts.json), from the same places.
+    private static var speech = speechFonts()
+    private static func speechFonts() -> [String: String] {
+        ["papyrus": register("GamePapyrus", "game_papyrus.ttf"), "sans": register("GameSans", "game_sans.ttf")].compactMapValues { $0 }
+    }
+
+    /// Papyrus writes large: two thirds of the size, still in whole device pixels.
+    static func font(of speaker: String?) -> Font {
+        guard let speaker, let name = speech[speaker] else { return font(.body) }
+        return .custom(name, size: speaker == "papyrus" ? 16 : UITraitCollection.current.displayScale >= 3 ? 64.0 / 3 : 24, relativeTo: .body)
+    }
 
     private static func register(_ name: String, _ file: String) -> String? {
         guard let url = Art.file(file) else { return nil }
@@ -22,7 +33,10 @@ enum Theme {
     }
 
     /// After LookMaker.
-    static func reload() { gameFont = register("GameMain", "game_main.ttf") }
+    static func reload() {
+        gameFont = register("GameMain", "game_main.ttf")
+        speech = speechFonts()
+    }
 
     static func font(_ style: Font.TextStyle) -> Font {
         // Whole device pixels per font pixel: the game's font has 16 to the em, the other two 12.
@@ -906,15 +920,15 @@ extension View {
 /// Our own lines, typed out one letter at a time in a dialogue box.
 struct Typewriter: View {
     let line: String
-    /// The sound of the letters, as in hosts.json.
-    var voice: String?
+    /// Whose sound, font and colour the letters have; without one they are the menus' own.
+    var speaker: Host.Guest?
     /// A whole sentence of theirs, in place of the letters' sound.
     var clip: String?
     /// Whoever speaks: the pictures take turns while there are letters coming.
     var face: [UIImage] = []
     var talk: Talk?
 
-    var body: some View { Typing(line: line, voice: voice, clip: clip, face: face, talk: talk).id(line) } // another line starts anew
+    var body: some View { Typing(line: line, speaker: speaker, clip: clip, face: face, talk: talk).id(line) } // another line starts anew
 }
 
 /// Whether letters are still coming. The first tap shows the rest of them, the next one goes on.
@@ -933,7 +947,7 @@ final class Talk {
 private struct Typing: View {
     let talk: Talk?
     let line: String
-    let voice: String?
+    let speaker: Host.Guest?
     let clip: String?
     let face: [UIImage]
     @State private var shown = 0
@@ -941,12 +955,12 @@ private struct Typing: View {
     @Environment(\.displayScale) private var scale
 
     // Explicit: the memberwise initializer would be private because of the properties above.
-    init(line: String, voice: String?, clip: String?, face: [UIImage], talk: Talk?) {
+    init(line: String, speaker: Host.Guest?, clip: String?, face: [UIImage], talk: Talk?) {
         self.talk = talk
         self.clip = clip
         self.line = line
         self.face = face
-        self.voice = voice
+        self.speaker = speaker
     }
 
     var body: some View {
@@ -964,7 +978,8 @@ private struct Typing: View {
     private var words: some View {
         // The hidden full line keeps the box from growing while it types.
         Text(line).hidden().overlay(alignment: .topLeading) { Text(String(line.prefix(shown))) }
-            .font(Theme.font(.body))
+            .font(Theme.font(of: speaker?.font))
+            .foregroundStyle(speaker?.tint ?? .white)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(line)
@@ -981,7 +996,7 @@ private struct Typing: View {
                     if Task.isCancelled { return }
                     if talk?.hurried == true { shown = letters.count; break }
                     shown += 1
-                    if let voice, clip == nil, shown % 2 == 1, letters[shown - 1].isLetter { MenuMusic.shared.speak(voice) }
+                    if clip == nil, shown % 2 == 1, letters[shown - 1].isLetter { MenuMusic.shared.speak(speaker?.voice ?? "0 SND_TXT1") }
                 }
                 talk?.isTyping = false
             }
@@ -992,6 +1007,12 @@ private struct Typing: View {
 struct Host: View {
     struct Guest: Decodable {
         let voice: String
+        /// "papyrus" or "sans", for whom the games have a font, and "#RRGGBB" for whom they have a colour.
+        var font: String?
+        var colour: String?
+        var tint: Color? {
+            colour.flatMap { Int($0.dropFirst(), radix: 16) }.map { Color(red: Double($0 >> 16) / 255, green: Double($0 >> 8 & 255) / 255, blue: Double($0 & 255) / 255) }
+        }
         /// One for each line: chapter, sprite and its one or two frames.
         let faces: [String]
         let lines: [String]
@@ -1063,7 +1084,7 @@ struct Host: View {
         if let guest, case let face = self.face(guest), !face.isEmpty {
             MenuItem(activate: { tapped(guest) }) { _ in
                 PixelBox {
-                    Typewriter(line: line, voice: duet.first.flatMap { Self.all["garden." + $0.who]?.voice } ?? guest.voice, clip: guest.clip(for: line), face: face, talk: talk)
+                    Typewriter(line: line, speaker: duet.first.flatMap { Self.all["garden." + $0.who] } ?? guest, clip: guest.clip(for: line), face: face, talk: talk)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { tapped(guest) }

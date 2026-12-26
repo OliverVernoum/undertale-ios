@@ -2,6 +2,7 @@
 """Makes the menu fonts from your own files, into Bundled/ (kept out of git). Needs Pillow, numpy and fontTools.
 
 python3 tools/game_fonts.py [--title picture.jpg]   the game's dialogue font, and the lettering in the picture
+                                                    (game_papyrus.ttf and game_sans.ttf: harness look, as on a phone)
 python3 tools/game_fonts.py --stand-in              our own letters in the same sizes, for test builds
 """
 import argparse, io, pathlib, struct, sys
@@ -95,6 +96,8 @@ if __name__ == '__main__':
         ours = {c: pixels(rows) for c, rows in read_glyphs().items()}
         top = min(y for _, y in ours['A']); base = 1 + max(y for _, y in ours['A'])
         save(OUT / 'game_main.ttf', 'GameMain', {**{c: (px, 7) for c, px in ours.items()}, ' ': (set(), 7)}, 16, base, 13, 4)
+        for who in 'papyrus', 'sans': # leaning, to be told apart
+            save(OUT / f'game_{who}.ttf', 'Game' + who.capitalize(), {**{c: ({(x + (base - y) // 3, y) for x, y in px}, 10) for c, px in ours.items()}, ' ': (set(), 10)}, 16, base, 13, 4)
         wide = {c: ({(x * 2 + i, y) for x, y in px for i in (0, 1)}, 11) for c, px in ours.items() if c.isascii()}
         save(OUT / 'game_title.ttf', 'GameTitle', {**wide, ' ': (set(), 6)}, 12, base, 11, 3)
     else:

@@ -140,7 +140,8 @@ public final class MainActivity extends Activity {
         if (clip.isFile() && getIntent().hasExtra("hosts")) {
             pictures.pretend();
             toast(Collections.singletonList("A Soft Landing"));
-            open(pages::wardrobe);
+            String which = String.valueOf(getIntent().getStringExtra("hosts"));
+            open(which.equals("awards") ? pages::awards : which.equals("extras") ? pages::extras : pages::wardrobe);
         }
         if (clip.isFile() && getIntent().hasExtra("discord")) { Discord.id = getIntent().getStringExtra("discord"); store.set("discord", true); }
         if (clip.isFile() && getIntent().hasExtra("season")) { season = getIntent().getStringExtra("season"); lively.wait = 1000; pictures.pretend(); }
@@ -254,7 +255,7 @@ public final class MainActivity extends Activity {
     /** Once for each copy of UNDERTALE, unless the app brought its look along. Raise the number when extras_look.c makes something new. */
     private void makeLook() {
         File data = store.data(false), out = new File(getCacheDir(), "Look");
-        String wanted = "3 " + data.length();
+        String wanted = "4 " + data.length();
         if (!data.isFile() || art.cameAlong || busy || wanted.equals(store.prefs.getString("look.from", ""))) return;
         lookWaits = !front || !drawing || !gl.getHolder().getSurface().isValid(); // nothing can be drawn now: again when it can
         if (lookWaits) return;

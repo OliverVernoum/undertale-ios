@@ -37,6 +37,7 @@ jobs:
           mkdir -p game/chapters dr/chapter1_windows && for f in game dr dr/chapter1_windows; do head -c 3000 /dev/urandom > $f/data.win; done
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null && bash Android/tools/clip.sh game
           python3 -c "from PIL import Image; [Image.new('RGBA', (29, 15), c).save(f'game/game_dog{i}.png') for i, c in enumerate(('red', 'white', 'gray', 'yellow'))]"
+          pip -q install numpy fonttools && mkdir -p Bundled && python3 tools/game_fonts.py --stand-in && cp Bundled/game_{papyrus,sans}.ttf game/
           # The app under test finds its update at a place of its own
           python3 Android/tools/apk.py next.apk update-app.apk key.pem cert.pem && bash Android/release.sh update-app.apk "$((GITHUB_RUN_NUMBER + 1))" android-test "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" | tail -1 > sha
           url="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(cat sha)/"

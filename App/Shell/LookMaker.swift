@@ -10,7 +10,7 @@ final class LookMaker: ObservableObject {
     nonisolated static let folder = URL.applicationSupportDirectory.appendingPathComponent("Look", isDirectory: true)
     private static let doneKey = "look.madeFrom"
     /// Raise it when extras_look.c makes something new.
-    private static let version = 3
+    private static let version = 4
 
     /// 0...1 while it runs.
     @Published private(set) var progress: Double?

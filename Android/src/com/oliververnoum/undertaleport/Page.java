@@ -254,9 +254,10 @@ final class Page extends FrameLayout {
     /** When the player goes on from here. */
     Runnable left = () -> {};
 
-    /** Letters that come one by one, with whoever says a line (one picture, or some that take turns) or null, and with the sound of a line's voice (hosts.json) or null. `clips`: a whole sentence for a line, "" = none. `tapped` gets what is there and gives the next, null = leave it. */
-    Page typed(java.util.function.Function<String, Bitmap[]> speaker, java.util.function.UnaryOperator<String> clips, String text, java.util.function.UnaryOperator<String> voices, java.util.function.UnaryOperator<String> tapped) {
+    /** Letters that come one by one, with whoever says a line (one picture, or some that take turns) or null, and with the voice, font and colour of its speaker (from hosts.json), or null for the menus' own. `clips`: a whole sentence for a line, "" = none. `tapped` gets what is there and gives the next, null = leave it. */
+    Page typed(java.util.function.Function<String, Bitmap[]> speaker, java.util.function.UnaryOperator<String> clips, String text, java.util.function.Function<String, org.json.JSONObject> speakers, java.util.function.UnaryOperator<String> tapped) {
         TextView[] view = new TextView[1];
+        float[] size = new float[1];
         // On a television nobody taps
         java.util.function.UnaryOperator<String> seen = line -> main.tv ? line.replaceAll("\\btapped\\b", "poked").replaceAll("\\btap\\b", "poke") : line;
         String[] now = { text };
@@ -266,7 +267,12 @@ final class Page extends FrameLayout {
         instant = false;
         Runnable type = () -> {
             String line = now[0];
-            String clip = clips.apply(line), voice = voices.apply(line);
+            org.json.JSONObject by = speakers.apply(line);
+            String clip = clips.apply(line), voice = by == null ? "0 SND_TXT1" : by.optString("voice"), own = by == null ? "" : by.optString("font");
+            Typeface letter = own.equals("papyrus") ? main.art.papyrus : own.equals("sans") ? main.art.sans : null;
+            view[0].setTypeface(letter == null ? main.art.font : letter);
+            view[0].setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size[0] * (letter != null && own.equals("papyrus") ? 0.75f : 1)); // he writes large
+            view[0].setTextColor(by != null && by.has("colour") ? Color.parseColor(by.optString("colour")) : Art.WHITE);
             boolean whole = there[0];
             there[0] = false;
             typing[0] = !whole;
@@ -286,7 +292,7 @@ final class Page extends FrameLayout {
                     if (shown < shownLine.length()) letters.setSpan(none, shown, shownLine.length(), 0);
                     view[0].setText(letters);
                     if (face.length > 0 && shown % 3 == 0 || face.length > 0 && shown == shownLine.length()) head[0].show(face[shown == shownLine.length() ? 0 : shown / 3 % face.length]);
-                    if (voice != null && clip.isEmpty() && !hurried[0] && shown < shownLine.length() && shown % 2 == 1 && Character.isLetter(shownLine.charAt(shown - 1)) && view[0].isAttachedToWindow()) main.music.speak(voice, 0.6f);
+                    if (clip.isEmpty() && !hurried[0] && shown < shownLine.length() && shown % 2 == 1 && Character.isLetter(shownLine.charAt(shown - 1)) && view[0].isAttachedToWindow()) main.music.speak(voice, 0.6f);
                     typing[0] = shown < shownLine.length();
                     // A breath after a sentence, a short one after a comma
                     char last = shown > 0 ? shownLine.charAt(shown - 1) : ' ';
@@ -305,6 +311,7 @@ final class Page extends FrameLayout {
         FrameLayout whole = lastRow;
         row[0] = whole;
         view[0] = (TextView) ((LinearLayout) whole.getChildAt(0)).getChildAt(0);
+        size[0] = view[0].getTextSize();
         if (speaker != null) {
             Bitmap first = speaker.apply(text)[0];
             head[0] = new Pixels(first, false);

@@ -30,6 +30,7 @@ if path == root / 'App/Assets/awards.json':
         assert len(host['faces']) == len(host['lines']) and all(re.fullmatch(r'[0-7] [A-Za-z0-9_]+( [0-9]+)+', f) for f in host['faces'] + host.get('reactFaces', []) + host.get('stand', []) + host.get('scenery', [])), name
         for lines, clips in (('lines', 'clips'), ('react', 'reactClips'), ('react', 'reactFaces')): assert clips not in host or len(host[lines]) == len(host[clips]), name
         for clip in host.get('clips', []) + host.get('reactClips', []): assert not clip or re.fullmatch(r'[0-7] [A-Za-z0-9_]+', clip), (name, clip)
+        assert host.get('font', 'sans') in ('sans', 'papyrus') and re.fullmatch('#[0-9A-F]{6}', host.get('colour', '#FFFFFF')), name
         assert all(len(set(host[k])) > 1 for k in ('lines', 'react') if k in host), name
     moods = json.loads((root / 'App/Assets/moods.json').read_text())
     assert len({m['text'] for m in moods}) == len(moods) # they are remembered by their text

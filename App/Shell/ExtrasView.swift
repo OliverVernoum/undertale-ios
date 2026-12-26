@@ -127,6 +127,7 @@ struct ExtrasView: View {
 
     private var extras: some View {
         PixelScreen(title: "EXTRAS", back: back, scene: .marsh) {
+            Host("extras")
             modsBox
             moreBox
             titleBox

@@ -46,6 +46,8 @@ adb logcat -d > out/logcat.txt; grep -E "FATAL|AndroidRuntime|Butterscotch|DEBUG
 adb shell settings put system user_rotation 0; adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez photo true  --ez report true; sleep 5; shot photo
 key DPAD_DOWN DPAD_CENTER; shot photo-saved; adb shell ls /sdcard/Pictures/UNDERTALE | tee out/photos.log
 adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez hosts true; sleep 1; adb exec-out screencap -p > out/hosts.png; sleep 5; shot hosts-typed; key DPAD_CENTER; sleep 4; shot hosts-next
+# Whoever has a font of their own
+for who in awards extras; do adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --es hosts $who; sleep 7; shot font-$who; done
 # The start of a battle, who walks by, and the seasons
 adb shell settings put global animator_duration_scale 1 # the emulator is without, and then nothing moves
 adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez save true; sleep 4; shot save-box
