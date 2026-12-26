@@ -40,7 +40,7 @@ public final class MainActivity extends Activity {
     long brokenUntil;
 
     private FrameLayout root, menus;
-    private Menus pages;
+    Menus pages;
     private final ArrayList<Builder> stack = new ArrayList<>();
     private Page page;
     private TextView loading, toast;
