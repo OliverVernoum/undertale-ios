@@ -1,0 +1,31 @@
+{
+ "name": "Undertale and DELTARUNE port",
+ "identifier": "com.oliververnoum.undertaleport.source",
+ "apps": [
+  {
+   "name": "Undertale port",
+   "bundleIdentifier": "com.oliververnoum.undertaleport",
+   "developerName": "Oliver Vernoum",
+   "subtitle": "Runs your own copies of the games.",
+   "localizedDescription": "An unofficial app without any game files. You need your own copies of Undertale 1.08 or DELTARUNE.",
+   "iconURL": "https://raw.githubusercontent.com/OliverVernoum/undertale-ios/main/App/Assets/Assets.xcassets/AppIcon.appiconset/icon-light.png",
+   "appPermissions": {
+    "entitlements": [],
+    "privacy": {
+     "NSPhotoLibraryAddUsageDescription": "To save the photos you take in the game."
+    }
+   },
+   "versions": [
+    {
+     "version": "0.93",
+     "buildVersion": "93",
+     "date": "2026-12-26T12:30:01+00:00",
+     "localizedDescription": "A menu that knows you. The start page shows where you left off, and everyone in the menus has something to say about what you just did. Papyrus and Sans talk in their own fonts, and the flowers in their own colours.\nNew: Endless in the Battle Dojo (random bosses until you fall), times after each fight of a rush, watering the garden, your numbers, zips of saves, and a long press on the app's icon goes straight into a game.\nFixed: backups now hold every save file, and smaller things.",
+     "size": 2369565,
+     "minOSVersion": "17.0",
+     "downloadURL": "https://raw.githubusercontent.com/OliverVernoum/undertale-ios/ipa/Undertale.ipa?build=93"
+    }
+   ]
+  }
+ ]
+}
