@@ -1,0 +1,7 @@
+
+0 I Standin : open 123456789012345678 1
+6 I Standin : ready
+0 I Standin : frame {"cmd":"SET_ACTIVITY","nonce":"be7ebe38-fcbb-4068-8d1e-11f90c14387a","args":{"pid":6933,"activity":{"name":"UNDERTALE \/ DELTARUNE","type":0,"details":"In the menus","state":"Deciding what to play","timestamps":{"start":1798301759693}}}}
+0 I Standin : frame {"cmd":"SET_ACTIVITY","nonce":"63ad1bd7-6f7c-4ab7-a6b1-b051b99eff1e","args":{"pid":6933,"activity":{"name":"UNDERTALE \/ DELTARUNE","type":0,"details":"In the menus","state":"Deciding what to play","timestamps":{"start":1798301803345}}}}
+0 I Standin : frame {"cmd":"SET_ACTIVITY","nonce":"36c53d9b-e65a-4daa-a30b-e7275b160dc7","args":{"pid":6933,"activity":null}}
+0 I Standin : close

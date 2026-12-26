@@ -1,0 +1,5 @@
+/usr/local/lib/android/sdk/build-tools/37.0.0 / /usr/local/lib/android/sdk/platforms/android-34-ext8/android.jar / /usr/local/lib/android/sdk/ndk/27.3.13750724
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+-rw-r--r-- 1 runner runner 14094277 Dec 26 16:05 /home/runner/work/undertale-ios/undertale-ios/out/empty.apk
+-rw-r--r-- 1 runner runner 14094277 Dec 26 16:05 /home/runner/work/undertale-ios/undertale-ios/next.apk
