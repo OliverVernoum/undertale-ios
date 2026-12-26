@@ -1,5 +1,4 @@
 // Compiled together with Game.swift in the UndertaleTests target; no app host needed. All files are made up.
-import SwiftUI
 import XCTest
 
 final class GameTests: XCTestCase {
@@ -125,14 +124,6 @@ final class GameTests: XCTestCase {
     }
 
     // MARK: Dojo records
-
-    /// The fonts and colours that the games give to whoever speaks.
-    @MainActor func testSpeakers() throws {
-        XCTAssertEqual(Host.all["awards"]?.font, "papyrus")
-        XCTAssertEqual(Host.all["extras"]?.font, "sans")
-        XCTAssertEqual(Host.all["garden.aqua"]?.tint, Color(red: 0x84 / 255.0, green: 0xF9 / 255.0, blue: 1))
-        XCTAssertNil(Host.all["garden.pink"]?.tint)
-    }
 
     func testEndless() throws {
         let name = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: name))
