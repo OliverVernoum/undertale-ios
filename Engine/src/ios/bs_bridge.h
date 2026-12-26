@@ -105,6 +105,8 @@ uint32_t bs_unlocked_titles(const char* savesPath);
 typedef enum { BS_DOJO_REGULAR = 0, BS_DOJO_MINI, BS_DOJO_MAIN, BS_DOJO_SECRET, BS_DOJO_GENOCIDE } BSDojoKind;
 typedef struct { const char* name; const char* area; BSDojoKind kind; } BSDojoBattle;
 int32_t bs_dojo_count(void);
+/// The most fights in one go, for both games. The same one may come again.
+#define BS_DOJO_MAX 100
 BSDojoBattle bs_dojo_battle(int32_t index);
 // Like bs_start, but fights battles[0...count-1] one after the other with the given LV (1...20). scratchPath is an EMPTY throwaway folder: real
 // saves are never read or written. healBetween as in bs_dr_dojo_start; the gear and the area's items are new for every fight then, else kept.

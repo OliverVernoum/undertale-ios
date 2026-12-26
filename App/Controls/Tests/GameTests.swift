@@ -125,6 +125,19 @@ final class GameTests: XCTestCase {
 
     // MARK: Dojo records
 
+    func testEndless() throws {
+        let name = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let order = DojoRecords.endlessOrder([1, 2, 3], count: 100)
+        XCTAssertEqual(order.count, 100)
+        XCTAssertFalse(zip(order, order.dropFirst()).contains { $0 == $1 })
+        XCTAssertEqual(DojoRecords.endlessOrder([1], count: 100), [])
+        XCTAssertEqual(DojoRecords.endless(won: 3, key: "a", practice: false, in: defaults), "3 fights won before the end.\nThat is one to beat.")
+        XCTAssertEqual(DojoRecords.endless(won: 9, key: "a", practice: true, in: defaults), "9 fights won before the end.\nPractice is not recorded.")
+        XCTAssertEqual(DojoRecords.endless(won: 1, key: "a", practice: false, in: defaults), "1 fight won before the end.\nBest: 3")
+        XCTAssertEqual(DojoRecords.endless(won: 4, key: "a", practice: false, in: defaults), "4 fights won before the end.\nNew best! Before: 3")
+    }
+
     func testDojoRecords() throws {
         let name = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }

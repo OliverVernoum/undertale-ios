@@ -1249,7 +1249,7 @@ static void dojoStop(void) {
 }
 
 bool bs_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, const int32_t* battles, int32_t count, int32_t level, bool healBetween) {
-    if (bs_is_running() || battles == nullptr || count < 1 || count > DOJO_COUNT) return false;
+    if (bs_is_running() || battles == nullptr || count < 1 || count > BS_DOJO_MAX) return false;
     repeat(count, i) if (0 > battles[i] || battles[i] >= DOJO_COUNT) return false;
     dojoStop();
     memset(&gDojo, 0, sizeof(gDojo));

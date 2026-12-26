@@ -641,7 +641,7 @@ final class GameViewController: UIViewController {
         splits.append(dojoSteps)
         guard splits.count < dojo.battles.count, UserDefaults.standard.object(forKey: DojoRecords.showSplits) as? Bool ?? true else { return }
         let best = dojo.isPractice || dojo.shuffled ? nil : dojo.title.flatMap { DojoRecords.all()[$0]?.splits }
-        toast.show(heading: "\(splits.count) of \(dojo.battles.count) won", title: DojoRecords.split(splits, best: best))
+        toast.show(heading: "\(splits.count)" + (dojo.endless == nil ? " of \(dojo.battles.count) won" : " won"), title: DojoRecords.split(splits, best: best))
     }
 
     private func keepDojoResult() {

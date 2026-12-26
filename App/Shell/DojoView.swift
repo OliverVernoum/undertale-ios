@@ -17,6 +17,8 @@ struct DojoRun: Equatable {
     var challenge: Int?
     /// What a record is kept under; nil for a mix picked by hand.
     var title: String?
+    /// Until you fall: what its record is kept under.
+    var endless: String?
     /// Fights in another order than that of the record: the times after each cannot be compared.
     var shuffled = false
     var isPractice: Bool { practice != BS_PRACTICE_OFF || slow }
@@ -113,6 +115,7 @@ struct DojoView: View {
                 Host(game == .undertale ? "dojo" : "dojo.deltarune")
                 challengeBox
                 startBox
+                endlessBox
                 rushBox
                 ForEach(groups, id: \.self) { group in
                     PixelBox(header: group, footer: group == groups.last ? "Tap fights to add or remove them." : nil) {
@@ -150,8 +153,7 @@ struct DojoView: View {
             PixelButton(title: picked.isEmpty ? "Pick a rush or a fight" : "Start",
                         detail: picked.isEmpty ? nil : "\(picked.count) fight\(picked.count == 1 ? "" : "s")") {
                 let order = rushes.first { !$0.isLucky && Set($0.battles) == picked }?.battles ?? battles.map(\.id).filter(picked.contains)
-                start(DojoRun(battles: shuffle ? order.shuffled() : order, level: Int32(level), heal: heal,
-                              practice: BSPractice(UInt32(practice)), slow: slow, rules: DojoRules(hits: hits, noItems: noItems, fast: fast), title: title, shuffled: shuffle))
+                start(run(shuffle ? order.shuffled() : order, title: title, shuffled: shuffle))
             }
             .disabled(picked.isEmpty)
             PixelButton(title: "Rules", detail: rules.joined(separator: ", "), mark: open ? "[-]" : "[+]", boxed: false, spoken: "Rules, " + rules.joined(separator: ", ")) { open.toggle() }
@@ -168,6 +170,24 @@ struct DojoView: View {
                 PixelPicker(title: "Hits until it is over", selection: $hits, options: [(value: 0, name: "As many as you can take"), (value: 3, name: "Three"), (value: 1, name: "One")])
                 PixelToggle(title: "No items", isOn: $noItems)
                 PixelToggle(title: "1.5x speed", isOn: $fast)
+            }
+        }
+    }
+
+    /// With what was chosen under "Rules".
+    private func run(_ order: [Int32], title: String? = nil, endless: String? = nil, shuffled: Bool) -> DojoRun {
+        DojoRun(battles: order, level: Int32(level), heal: heal, practice: BSPractice(UInt32(practice)), slow: slow,
+                rules: DojoRules(hits: hits, noItems: noItems, fast: fast), title: title, endless: endless, shuffled: shuffled)
+    }
+
+    @ViewBuilder private var endlessBox: some View {
+        let bosses = battles.filter { $0.kind != .regular && $0.id != DojoRun.mewMew }.map(\.id)
+        if bosses.count > 1 {
+            let kept = "dojo.endless." + key("bosses", isRush: true), best = UserDefaults.standard.integer(forKey: kept)
+            PixelBox(header: "Endless") {
+                PixelButton(title: "Until you fall", detail: "Random bosses, one after the other" + (best > 0 ? "\nBest: \(best) won" : "")) {
+                    start(run(DojoRecords.endlessOrder(bosses, count: Int(BS_DOJO_MAX)), endless: kept, shuffled: true))
+                }
             }
         }
     }

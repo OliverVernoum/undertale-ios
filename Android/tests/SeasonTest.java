@@ -32,6 +32,8 @@ public final class SeasonTest {
         String times = "";
         for (long ago : new long[] { 1800, 7200, 86400 * 3, 86400 * 400 }) times += Saves.moment(night - ago * 1000, night, java.util.TimeZone.getTimeZone("UTC")) + ";";
         if (!times.equals("Today 00:30;Yesterday 23:00;23 Dec 01:00;21 Nov 2025 01:00;")) throw new AssertionError(times);
+        int[] order = Store.endlessOrder(java.util.Arrays.asList(1, 2, 3), new java.util.Random(5));
+        for (int i = 1; i < 100; i++) if (order[i] == order[i - 1]) throw new AssertionError("twice " + i);
         System.out.println("Seasons fine");
     }
 }

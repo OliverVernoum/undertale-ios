@@ -20,6 +20,8 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         /** The day it is the challenge of, 0 = none. */
         int challenge;
         String title;
+        /** Until you fall: what its record is kept under. */
+        String endless;
         boolean isPractice() { return practice != 0 || slow; }
     }
 
@@ -175,7 +177,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         if (r.battles == null || r.battles.length < 2 || Engine.dojoWon(r.deltarune) <= splits.size()) return;
         splits.add(seconds);
         if (splits.size() >= r.battles.length || !main.store.on("dojo.splits", true)) return;
-        String heading = splits.size() + " of " + r.battles.length + " won", text = Store.split(splits, r.isPractice() || r.shuffled ? null : main.store.bestSplits(r.title));
+        String heading = splits.size() + (r.endless != null ? "" : " of " + r.battles.length) + " won", text = Store.split(splits, r.isPractice() || r.shuffled ? null : main.store.bestSplits(r.title));
         main.runOnUiThread(() -> main.toast(heading, text, null));
     }
 
@@ -187,7 +189,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
             int won = Engine.dojoWon(r.deltarune), tries = r.title == null ? 0 : main.store.tries(r.title);
             if (!r.isPractice()) main.pages.fought(won == r.battles.length ? hits == 0 ? 2 : 1 : 3, tries);
             if (won > splits.size()) splits.add(seconds);
-            result = main.store.finish(won, r.battles.length, seconds, hits, r.shuffled ? new ArrayList<>() : splits, r.title, r.isPractice());
+            result = r.endless != null ? main.store.endless(won, r.endless, r.isPractice()) : main.store.finish(won, r.battles.length, seconds, hits, r.shuffled ? new ArrayList<>() : splits, r.title, r.isPractice());
             if (r.challenge != 0 && won == r.battles.length) {
                 main.store.winChallenge(r.challenge, r.deltarune);
                 result = (result == null ? "" : result + "\n") + "Challenge of the day: " + main.store.challengeSummary(r.challenge, r.deltarune);

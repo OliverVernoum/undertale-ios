@@ -289,7 +289,8 @@ struct RootView: View {
                 let tries = dojo.title.flatMap { DojoRecords.all()[$0]?.tries } ?? 0
                 if !dojo.isPractice { Life.fought(GameViewController.dojoResult, tries: tries) }
                 model.dojoResult = GameViewController.dojoResult.flatMap {
-                    DojoRecords.finish($0, title: dojo.title, practice: dojo.isPractice)
+                    if let key = dojo.endless { return DojoRecords.endless(won: $0.won, key: key, practice: dojo.isPractice) }
+                    return DojoRecords.finish($0, title: dojo.title, practice: dojo.isPractice)
                 }
                 if let day = dojo.challenge, GameViewController.dojoResult?.complete == true {
                     let log = ChallengeLog.load(model.game)

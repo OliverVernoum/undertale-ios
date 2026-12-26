@@ -314,6 +314,26 @@ final class Store {
             + (longest > Math.max(streak, 1) ? ", longest " + longest : "") + (lost != null ? ", " + lost + " since" : "");
     }
 
+    /** Fights until you fall, again and again in another order. No boss comes twice in a row. */
+    static int[] endlessOrder(List<Integer> bosses, Random luck) {
+        List<Integer> all = new ArrayList<>(), next = new ArrayList<>(bosses);
+        while (all.size() < 100) { // BS_DOJO_MAX
+            Collections.shuffle(next, luck);
+            if (!all.isEmpty() && all.get(all.size() - 1).equals(next.get(0))) Collections.reverse(next);
+            all.addAll(next);
+        }
+        return all.subList(0, 100).stream().mapToInt(i -> i).toArray();
+    }
+
+    /** What to tell the player after it. */
+    String endless(int won, String key, boolean practice) {
+        String text = won == 1 ? "1 fight won before the end." : won + " fights won before the end.";
+        int best = number(key, 0);
+        if (practice) return text + "\nPractice is not recorded.";
+        if (won > best) set(key, won);
+        return text + (won > best ? best > 0 ? "\nNew best! Before: " + best : "\nThat is one to beat." : best > 0 ? "\nBest: " + best : "");
+    }
+
     int tries(String title) {
         JSONObject record = json("dojo.records").optJSONObject(title);
         return record == null ? 0 : record.optInt("tries");

@@ -389,12 +389,7 @@ final class Menus {
             run.battles = order.stream().mapToInt(i -> i).toArray();
             run.mewMew = picked.contains(MEW);
             run.level = store.number("dojo.level", 1);
-            run.practice = store.number("dojo.practice", 0);
-            run.heal = store.on(own("heal", dr), true);
-            run.slow = store.on("dojo.slow");
-            run.hits = store.number("dojo.hits", 0);
-            run.noItems = store.on("dojo.noItems");
-            run.fast = store.on("dojo.fast");
+            rules(run, dr);
             if (picked.size() == 1) { for (Battle b : all) if (picked.contains(b.id)) run.title = key(dr, b.group + ": " + b.name, false); }
             else for (Map.Entry<String, int[]> rush : rushes.entrySet())
                 if (!rush.getKey().equals("Lucky five") && run.title == null && set(rush.getValue()).equals(picked)) run.title = key(dr, rush.getKey(), true);
@@ -416,6 +411,22 @@ final class Menus {
                 .toggle("No items", null, "dojo.noItems", false, main::refresh).toggle("1.5x speed", null, "dojo.fast", false, main::refresh);
         }
         if (store.number("dojo.practice", 0) != 0 || store.on("dojo.slow")) page.note("Practice is not recorded.");
+        if (bosses.size() > 1) {
+            String key = "dojo.endless." + key(dr, "bosses", true);
+            int best = store.number(key, 0);
+            page.box("Endless").button("Until you fall", "Random bosses, one after the other" + (best > 0 ? "\nBest: " + best + " won" : ""), () -> {
+                Game.Run run = new Game.Run();
+                run.deltarune = dr;
+                List<Integer> ids = new ArrayList<>();
+                for (Battle b : bosses) ids.add(b.id);
+                run.battles = Store.endlessOrder(ids, new Random());
+                run.shuffled = true;
+                run.endless = key;
+                run.level = store.number("dojo.level", 1);
+                rules(run, dr);
+                main.begin(run);
+            });
+        }
         page.box("Rushes");
         for (Map.Entry<String, int[]> rush : rushes.entrySet()) {
             boolean lucky = rush.getKey().equals("Lucky five");
@@ -446,6 +457,16 @@ final class Menus {
     }
 
     private boolean open;
+
+    /** What was chosen under "Rules". */
+    private void rules(Game.Run run, boolean dr) {
+        run.practice = store.number("dojo.practice", 0);
+        run.heal = store.on(own("heal", dr), true);
+        run.slow = store.on("dojo.slow");
+        run.hits = store.number("dojo.hits", 0);
+        run.noItems = store.on("dojo.noItems");
+        run.fast = store.on("dojo.fast");
+    }
 
     /** The rules in short, for the page with the list closed. The same words as in DojoView.swift. */
     private String rules(boolean dr) {

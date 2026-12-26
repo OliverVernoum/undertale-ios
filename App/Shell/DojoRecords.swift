@@ -74,6 +74,24 @@ enum DojoRecords {
         defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([String: DojoRecord].self, from: $0) } ?? [:]
     }
 
+    /// Again and again in another order. No boss comes twice in a row.
+    static func endlessOrder(_ bosses: [Int32], count: Int) -> [Int32] {
+        var all: [Int32] = []
+        while all.count < count, bosses.count > 1 {
+            let next = bosses.shuffled()
+            all += next.first == all.last ? next.reversed() : next
+        }
+        return Array(all.prefix(count))
+    }
+
+    /// What to tell the player after it.
+    static func endless(won: Int, key: String, practice: Bool, in defaults: UserDefaults = .standard) -> String {
+        let text = won == 1 ? "1 fight won before the end." : "\(won) fights won before the end.", best = defaults.integer(forKey: key)
+        if practice { return text + "\nPractice is not recorded." }
+        if won > best { defaults.set(won, forKey: key) }
+        return text + (won > best ? best > 0 ? "\nNew best! Before: \(best)" : "\nThat is one to beat." : best > 0 ? "\nBest: \(best)" : "")
+    }
+
     /// `title` is nil for what is not recorded. Returns what to tell the player, nil if there is nothing to say.
     static func finish(_ result: DojoResult, title: String?, practice: Bool, in defaults: UserDefaults = .standard) -> String? {
         var lines: [String] = []
