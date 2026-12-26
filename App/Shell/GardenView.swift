@@ -197,7 +197,9 @@ private struct GardenStage: View {
 
     private func sprite(_ picture: UIImage, _ unit: CGFloat, x: CGFloat, feet: CGFloat) -> some View {
         let side = picture.size.width * unit
-        return Image(uiImage: picture).interpolation(.none).resizable().frame(width: side, height: side).position(x: x, y: feet - side / 2).accessibilityHidden(true)
+        return Image(uiImage: picture).interpolation(.none).resizable().frame(width: side, height: side).position(x: x, y: feet - side / 2)
+            .allowsHitTesting(false) // the tree is higher than the garden: cut off, but still over the Back button
+            .accessibilityHidden(true)
     }
 
     private func figure(_ name: String, _ unit: CGFloat) -> some View {

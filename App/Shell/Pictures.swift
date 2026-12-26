@@ -16,6 +16,11 @@ final class Pictures: ObservableObject {
     static func image(_ name: String) -> UIImage? {
         if let known = cache[name] { return known }
         #if DEBUG
+        if UserDefaults.standard.bool(forKey: "hosts"), name.contains("flowerytree") { // as large as the real one, to be in the way like it
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            return UIGraphicsImageRenderer(size: CGSize(width: 320, height: 320), format: format).image { _ in }
+        }
         if UserDefaults.standard.bool(forKey: "hosts") { return Art.image(Art.heart) } // for the photographs, which have no game
         #endif
         for folder in [folder, GameLibrary.bundledFolder.appendingPathComponent("icons")] {
