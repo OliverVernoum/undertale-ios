@@ -12,7 +12,7 @@ key BACK; adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivit
 key DPAD_DOWN DPAD_UP DPAD_CENTER; shot home
 key DPAD_DOWN DPAD_CENTER; shot spoilers
 key DPAD_CENTER; sleep 1; shot dojo
-open 4; for n in 1 2 3; do key DPAD_DOWN; done; shot dojo-rules; key BACK; sleep 1; shot back
+open 5; key DPAD_UP DPAD_UP DPAD_CENTER; shot dojo-rules; key BACK; sleep 1; shot back
 adb shell cmd window set-ignore-orientation-request false 2>/dev/null
 # The start page: Games, Play, then two beside each other
 home() {

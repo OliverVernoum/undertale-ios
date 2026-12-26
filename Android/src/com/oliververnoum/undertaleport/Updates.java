@@ -57,7 +57,13 @@ final class Updates {
                     if (quietly && main.store.number("updates.later", 0) == version) return;
                     main.store.set("updates.later", version); // asked once by itself; "Look for an update" asks again
                     main.ask("Version 0." + version + " is ready (" + Math.max(1, size / 1_000_000) + " MB).\n\n" + notes + "\n\nGames and saves stay." + allowFirst(), "Update", () ->
-                        main.work("Getting version 0." + version + ". Android will ask you next.", size, more -> { install(size, hash, more); return null; }));
+                        main.work("Getting version 0." + version + ". Android will ask you next.", size, more -> {
+                            try { install(size, hash, more); return null; }
+                            catch (IOException e) {
+                                main.store.set("updates.later", 0); // it was not declined
+                                return "The update did not arrive: " + e.getMessage() + "\n\nYour version stays as it is. Settings, Look for an update tries again.";
+                            }
+                        }));
                 });
             } catch (IOException | JSONException e) {
                 if (!quietly) main.runOnUiThread(() -> main.say("Could not look for updates: " + e.getMessage()));
