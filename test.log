@@ -1,0 +1,331 @@
+Command line invocation:
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild test -project Undertale.xcodeproj -scheme UndertaleTests -destination id=6F2491C0-1F29-44EB-B203-C9A596B0AEB9 CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'UndertaleTests' in project 'Undertale' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 0fd6e317ade1e7cdd01e9a52efcf8b42
+Build description path: /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/XCBuildData/0fd6e317ade1e7cdd01e9a52efcf8b42.xcbuilddata
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products
+    cd /Users/runner/work/undertale-ios/undertale-ios/Undertale.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products
+
+ClangStatCache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache
+    cd /Users/runner/work/undertale-ios/undertale-ios/Undertale.xcodeproj
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -o /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex
+    cd /Users/runner/work/undertale-ios/undertale-ios/Undertale.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/undertale-ios/undertale-ios/Undertale.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/Undertale-bb98260384f51cb68f9ecec4d4d1ecfe-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/undertale-ios/undertale-ios/Undertale.xcodeproj
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/Undertale-bb98260384f51cb68f9ecec4d4d1ecfe-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/undertale-ios/undertale-ios/Undertale.xcodeproj
+    builtin-create-build-directory /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/empty-UndertaleTests.plist (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/empty-UndertaleTests.plist
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests.hmap (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests.DependencyStaticMetadataFileList (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests.DependencyMetadataFileList (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-project-headers.hmap (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-own-target-headers.hmap (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-generated-files.hmap (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-all-target-headers.hmap (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-all-non-framework-target-headers.hmap (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests_const_extract_protocols.json (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.SwiftFileList (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.SwiftConstValuesFileList (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.LinkFileList (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests-OutputFileMap.json (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    write-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests-OutputFileMap.json
+
+MkDir /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    /bin/mkdir -p /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest
+
+ProcessInfoPlistFile /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/Info.plist /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/empty-UndertaleTests.plist (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    builtin-infoPlistUtility /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/empty-UndertaleTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -format binary -platform iphonesimulator -o /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/Info.plist
+
+SwiftDriver UndertaleTests normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    builtin-SwiftDriver -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name UndertaleTests -Onone -enforce-exclusivity\=checked @/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target x86_64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Index.noindex/DataStore -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator -I /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk/Developer/Library/Frameworks -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/DerivedSources/x86_64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests-Swift.h -working-directory /Users/runner/work/undertale-ios/undertale-ios -experimental-emit-module-separately -disable-cmo
+
+SwiftEmitModule normal x86_64 Emitting\ module\ for\ UndertaleTests (in target 'UndertaleTests' from project 'Undertale')
+
+EmitSwiftModule normal x86_64 (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 Compiling\ KeyQueueTests.swift,\ KeyQueue.swift,\ GameTests.swift,\ Game.swift /Users/runner/work/undertale-ios/undertale-ios/App/Controls/Tests/KeyQueueTests.swift /Users/runner/work/undertale-ios/undertale-ios/App/Controls/KeyQueue.swift /Users/runner/work/undertale-ios/undertale-ios/App/Controls/Tests/GameTests.swift /Users/runner/work/undertale-ios/undertale-ios/App/Shell/Game.swift (in target 'UndertaleTests' from project 'Undertale')
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Controls/Tests/KeyQueueTests.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Controls/KeyQueue.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Controls/Tests/GameTests.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Shell/Game.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 Compiling\ Wardrobe.swift,\ Challenge.swift,\ Moods.swift /Users/runner/work/undertale-ios/undertale-ios/App/Shell/Wardrobe.swift /Users/runner/work/undertale-ios/undertale-ios/App/Shell/Challenge.swift /Users/runner/work/undertale-ios/undertale-ios/App/Shell/Moods.swift (in target 'UndertaleTests' from project 'Undertale')
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Shell/Wardrobe.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Shell/Challenge.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Shell/Moods.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 Compiling\ UpdatePack.swift,\ Awards.swift,\ IpaIcon.swift /Users/runner/work/undertale-ios/undertale-ios/App/Shell/UpdatePack.swift /Users/runner/work/undertale-ios/undertale-ios/App/Shell/Awards.swift /Users/runner/work/undertale-ios/undertale-ios/App/Shell/IpaIcon.swift (in target 'UndertaleTests' from project 'Undertale')
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Shell/UpdatePack.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Shell/Awards.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Shell/IpaIcon.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 Compiling\ SaveSummary.swift,\ DojoRecords.swift,\ UpdateInfo.swift /Users/runner/work/undertale-ios/undertale-ios/App/Shell/SaveSummary.swift /Users/runner/work/undertale-ios/undertale-ios/App/Shell/DojoRecords.swift /Users/runner/work/undertale-ios/undertale-ios/App/Shell/UpdateInfo.swift (in target 'UndertaleTests' from project 'Undertale')
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Shell/SaveSummary.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Shell/DojoRecords.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/undertale-ios/undertale-ios/App/Shell/UpdateInfo.swift (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    
+
+SwiftDriverJobDiscovery normal x86_64 Emitting module for UndertaleTests (in target 'UndertaleTests' from project 'Undertale')
+
+SwiftDriver\ Compilation\ Requirements UndertaleTests normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name UndertaleTests -Onone -enforce-exclusivity\=checked @/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target x86_64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Index.noindex/DataStore -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator -I /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk/Developer/Library/Frameworks -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/DerivedSources/x86_64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests-Swift.h -working-directory /Users/runner/work/undertale-ios/undertale-ios -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal x86_64 Compiling Wardrobe.swift, Challenge.swift, Moods.swift (in target 'UndertaleTests' from project 'Undertale')
+
+SwiftMergeGeneratedHeaders /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/DerivedSources/UndertaleTests-Swift.h /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests-Swift.h (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    builtin-swiftHeaderTool -arch x86_64 /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests-Swift.h -o /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/DerivedSources/UndertaleTests-Swift.h
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.swiftmodule/x86_64-apple-ios-simulator.swiftmodule /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.swiftmodule (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.swiftmodule /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.swiftmodule/x86_64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.swiftmodule/x86_64-apple-ios-simulator.swiftdoc /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.swiftdoc (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.swiftdoc /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.swiftmodule/x86_64-apple-ios-simulator.swiftdoc
+
+SwiftDriverJobDiscovery normal x86_64 Compiling SaveSummary.swift, DojoRecords.swift, UpdateInfo.swift (in target 'UndertaleTests' from project 'Undertale')
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.swiftmodule/x86_64-apple-ios-simulator.abi.json /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.abi.json (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.abi.json /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.swiftmodule/x86_64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.swiftsourceinfo (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.swiftsourceinfo /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal x86_64 Compiling UpdatePack.swift, Awards.swift, IpaIcon.swift (in target 'UndertaleTests' from project 'Undertale')
+
+SwiftDriverJobDiscovery normal x86_64 Compiling KeyQueueTests.swift, KeyQueue.swift, GameTests.swift, Game.swift (in target 'UndertaleTests' from project 'Undertale')
+
+SwiftDriver\ Compilation UndertaleTests normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    builtin-Swift-Compilation -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name UndertaleTests -Onone -enforce-exclusivity\=checked @/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target x86_64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Index.noindex/DataStore -swift-version 5 -I /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator -I /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk/Developer/Library/Frameworks -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-generated-files.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-own-target-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests-project-headers.hmap -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/DerivedSources/x86_64 -Xcc -I/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests-Swift.h -working-directory /Users/runner/work/undertale-ios/undertale-ios -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/UndertaleTests normal (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios17.0-simulator -bundle -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -Os -L/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk/Developer/Library/Frameworks -filelist /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.LinkFileList -Xlinker -rpath -Xlinker @loader_path/Frameworks -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests_lto.o -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -debug_variant -Xlinker -dependency_info -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests_dependency_info.dat -fobjc-link-runtime -fprofile-instr-generate -L/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.swiftmodule -framework XCTest -lXCTestSwiftSupport -o /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/UndertaleTests
+
+CopySwiftLibs /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/UndertaleTests --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/Frameworks --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/PlugIns --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/SystemExtensions --scan-folder /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/Extensions --platform iphonesimulator --toolchain /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name UndertaleTests --sdk-root /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk --xcode-version 16F6 --platform-family iOS --deployment-target 17.0 --bundle-identifier com.oliververnoum.undertaleport.tests --output /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest --target-triple x86_64-apple-ios17.0-simulator --binary-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/UndertaleTests --dependency-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests_dependency_info.dat --stringsdata-file /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.SwiftFileList --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests.DependencyMetadataFileList --static-metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/Objects-normal/x86_64/UndertaleTests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-26 15:17:30.481 appintentsmetadataprocessor[4343:15118] Starting appintentsmetadataprocessor export
+2026-12-26 15:17:30.486 appintentsmetadataprocessor[4343:15118] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+AppIntentsSSUTraining (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/Info.plist --temp-dir-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/ssu --bundle-id com.oliververnoum.undertaleport.tests --product-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest --extracted-metadata-path /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest/Metadata.appintents --metadata-file-list /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Intermediates.noindex/Undertale.build/Debug-iphonesimulator/UndertaleTests.build/UndertaleTests.DependencyMetadataFileList --archive-ssu-assets
+2026-12-26 15:17:30.522 appintentsnltrainingprocessor[4344:15119] Parsing options for appintentsnltrainingprocessor
+2026-12-26 15:17:30.524 appintentsnltrainingprocessor[4344:15119] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    builtin-RegisterExecutionPolicyException /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest
+
+Touch /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest (in target 'UndertaleTests' from project 'Undertale')
+    cd /Users/runner/work/undertale-ios/undertale-ios
+    /usr/bin/touch -c /Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Build/Products/Debug-iphonesimulator/UndertaleTests.xctest
+
+Test Suite 'All tests' started at 2026-12-26 15:18:39.930.
+Test Suite 'UndertaleTests.xctest' started at 2026-12-26 15:18:39.931.
+Test Suite 'GameTests' started at 2026-12-26 15:18:39.932.
+Test Case '-[UndertaleTests.GameTests testAwards]' started.
+Test Case '-[UndertaleTests.GameTests testAwards]' passed (0.031 seconds).
+Test Case '-[UndertaleTests.GameTests testBrokenCopies]' started.
+Test Case '-[UndertaleTests.GameTests testBrokenCopies]' passed (0.017 seconds).
+Test Case '-[UndertaleTests.GameTests testChallenges]' started.
+Test Case '-[UndertaleTests.GameTests testChallenges]' passed (0.041 seconds).
+Test Case '-[UndertaleTests.GameTests testDeltaruneSummaries]' started.
+Test Case '-[UndertaleTests.GameTests testDeltaruneSummaries]' passed (0.125 seconds).
+Test Case '-[UndertaleTests.GameTests testDojoRecords]' started.
+Test Case '-[UndertaleTests.GameTests testDojoRecords]' passed (0.078 seconds).
+Test Case '-[UndertaleTests.GameTests testEndless]' started.
+Test Case '-[UndertaleTests.GameTests testEndless]' passed (0.017 seconds).
+Test Case '-[UndertaleTests.GameTests testGamesKeepApart]' started.
+Test Case '-[UndertaleTests.GameTests testGamesKeepApart]' passed (0.006 seconds).
+Test Case '-[UndertaleTests.GameTests testIpaIcon]' started.
+Test Case '-[UndertaleTests.GameTests testIpaIcon]' passed (0.041 seconds).
+Test Case '-[UndertaleTests.GameTests testMoments]' started.
+Test Case '-[UndertaleTests.GameTests testMoments]' passed (0.034 seconds).
+Test Case '-[UndertaleTests.GameTests testMoods]' started.
+Test Case '-[UndertaleTests.GameTests testMoods]' passed (0.018 seconds).
+Test Case '-[UndertaleTests.GameTests testMusicIsFoundWhereverItLanded]' started.
+Test Case '-[UndertaleTests.GameTests testMusicIsFoundWhereverItLanded]' passed (0.037 seconds).
+Test Case '-[UndertaleTests.GameTests testSaveNames]' started.
+Test Case '-[UndertaleTests.GameTests testSaveNames]' passed (0.019 seconds).
+Test Case '-[UndertaleTests.GameTests testSavesInZip]' started.
+Test Case '-[UndertaleTests.GameTests testSavesInZip]' passed (0.131 seconds).
+Test Case '-[UndertaleTests.GameTests testStats]' started.
+Test Case '-[UndertaleTests.GameTests testStats]' passed (0.041 seconds).
+Test Case '-[UndertaleTests.GameTests testSurprises]' started.
+Test Case '-[UndertaleTests.GameTests testSurprises]' passed (0.095 seconds).
+Test Case '-[UndertaleTests.GameTests testTreeFromOneLevelAboveSkipsProgramsAndSymlinks]' started.
+Test Case '-[UndertaleTests.GameTests testTreeFromOneLevelAboveSkipsProgramsAndSymlinks]' passed (0.021 seconds).
+Test Case '-[UndertaleTests.GameTests testUndertaleSummary]' started.
+Test Case '-[UndertaleTests.GameTests testUndertaleSummary]' passed (0.007 seconds).
+Test Case '-[UndertaleTests.GameTests testUpdatePacks]' started.
+Test Case '-[UndertaleTests.GameTests testUpdatePacks]' passed (0.253 seconds).
+Test Case '-[UndertaleTests.GameTests testUpdates]' started.
+Test Case '-[UndertaleTests.GameTests testUpdates]' passed (0.051 seconds).
+Test Case '-[UndertaleTests.GameTests testWardrobe]' started.
+Test Case '-[UndertaleTests.GameTests testWardrobe]' passed (0.031 seconds).
+Test Suite 'GameTests' passed at 2026-12-26 15:18:41.232.
+	 Executed 20 tests, with 0 failures (0 unexpected) in 1.094 (1.301) seconds
+Test Suite 'KeyQueueTests' started at 2026-12-26 15:18:41.234.
+Test Case '-[UndertaleTests.KeyQueueTests testClearDropsQueueAndSources]' started.
+Test Case '-[UndertaleTests.KeyQueueTests testClearDropsQueueAndSources]' passed (0.005 seconds).
+Test Case '-[UndertaleTests.KeyQueueTests testHoldReplacesKeys]' started.
+Test Case '-[UndertaleTests.KeyQueueTests testHoldReplacesKeys]' passed (0.003 seconds).
+Test Case '-[UndertaleTests.KeyQueueTests testMashingIsCappedAndKeepsFinalState]' started.
+Test Case '-[UndertaleTests.KeyQueueTests testMashingIsCappedAndKeepsFinalState]' passed (0.005 seconds).
+Test Case '-[UndertaleTests.KeyQueueTests testSectors]' started.
+Test Case '-[UndertaleTests.KeyQueueTests testSectors]' passed (0.003 seconds).
+Test Case '-[UndertaleTests.KeyQueueTests testShortTapSpansTwoSteps]' started.
+Test Case '-[UndertaleTests.KeyQueueTests testShortTapSpansTwoSteps]' passed (0.003 seconds).
+Test Case '-[UndertaleTests.KeyQueueTests testTwoSourcesReleaseOnlyWhenBothLetGo]' started.
+Test Case '-[UndertaleTests.KeyQueueTests testTwoSourcesReleaseOnlyWhenBothLetGo]' passed (0.356 seconds).
+Test Suite 'KeyQueueTests' passed at 2026-12-26 15:18:41.612.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.373 (0.378) seconds
+Test Suite 'UndertaleTests.xctest' passed at 2026-12-26 15:18:41.612.
+	 Executed 26 tests, with 0 failures (0 unexpected) in 1.468 (1.681) seconds
+Test Suite 'All tests' passed at 2026-12-26 15:18:41.613.
+	 Executed 26 tests, with 0 failures (0 unexpected) in 1.468 (1.684) seconds
+2026-12-26 15:18:42.637 xcodebuild[3838:13675] [MT] IDETestOperationsObserverDebug: 72.030 elapsed -- Testing started completed.
+2026-12-26 15:18:42.638 xcodebuild[3838:13675] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 15:18:42.640 xcodebuild[3838:13675] [MT] IDETestOperationsObserverDebug: 72.030 sec, +72.030 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/Library/Developer/Xcode/DerivedData/Undertale-ddqhnggyniiivqcgjmmfuzgpptzg/Logs/Test/Test-UndertaleTests-2026.12.26_15-17-05-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
