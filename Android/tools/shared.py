@@ -2,7 +2,7 @@
 import json, pathlib, re, shutil, sys
 root, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
-for name in ('App/Assets/awards.json', 'App/Assets/phone.json', 'App/Assets/hosts.json', 'App/Assets/walkers.json', 'App/Assets/duets.json', 'App/Assets/PixelType.ttf', 'Bundled/licences.txt'): shutil.copy(root / name, out)
+for name in ('App/Assets/awards.json', 'App/Assets/phone.json', 'App/Assets/hosts.json', 'App/Assets/walkers.json', 'App/Assets/duets.json', 'App/Assets/moods.json', 'App/Assets/PixelType.ttf', 'Bundled/licences.txt'): shutil.copy(root / name, out)
 
 wardrobe = (root / 'App/Shell/Wardrobe.swift').read_text()
 found = re.findall(r'\.init\(\.(\w+), "(\w+)", "([^"]*)", "([^"]*)"(?:, "(\w+)")?\)', wardrobe)

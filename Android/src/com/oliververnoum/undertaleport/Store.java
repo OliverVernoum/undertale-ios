@@ -14,7 +14,7 @@ final class Store {
     final SharedPreferences prefs;
     final JSONArray awards, wardrobe, lines;
     final JSONObject hosts;
-    final JSONArray walkers, duets;
+    final JSONArray walkers, duets, moods;
     private final JSONObject phone;
     private final Saves savesOfUndertale, savesOfDeltarune;
 
@@ -28,6 +28,7 @@ final class Store {
             hosts = new JSONObject(asset("hosts.json"));
             walkers = new JSONArray(asset("walkers.json"));
             duets = new JSONArray(asset("duets.json"));
+            moods = new JSONArray(asset("moods.json"));
             phone = new JSONObject(asset("phone.json"));
             JSONObject areas = new JSONObject(asset("areas.json"));
             savesOfUndertale = new Saves(context.getFilesDir(), false, areas);
@@ -174,7 +175,7 @@ final class Store {
 
     static int today() { return Challenge.day(Calendar.getInstance()); }
 
-    private JSONObject challenges(boolean deltarune) { return json(deltarune ? "challenge.deltarune" : "challenge.undertale"); }
+    JSONObject challenges(boolean deltarune) { return json(deltarune ? "challenge.deltarune" : "challenge.undertale"); }
 
     void winChallenge(int day, boolean deltarune) {
         JSONObject log = challenges(deltarune);
@@ -271,6 +272,31 @@ final class Store {
         return unlock(ids);
     }
 
+    // ===[ What is new since the player looked ]===
+
+    void started() {
+        int today = Surprises.dayNumber();
+        set("visits", number("visits.day", 0) == today ? number("visits", 0) + 1 : 1);
+        set("visits.day", today);
+        for (String page : new String[] { "awards", "wardrobe" }) if (!prefs.contains("seen." + page)) looked(page); // what is there before the first look is not new
+    }
+
+    void looked(String page) { prefs.edit().putLong("seen." + page, System.currentTimeMillis()).apply(); }
+
+    boolean isNew(String award, String page) { return award != null && earned(award) > prefs.getLong("seen." + page, Long.MAX_VALUE); }
+
+    int newAwards(boolean deltarune) {
+        int count = 0;
+        for (int i = 0; i < awards.length(); i++) if (isOf(awards.optJSONObject(i), deltarune) && isNew(awards.optJSONObject(i).optString("id"), "awards")) count++;
+        return count;
+    }
+
+    int newClothes() {
+        int count = 0;
+        for (int i = 0; i < wardrobe.length(); i++) if (!wardrobe.optJSONObject(i).isNull("award") && isNew(wardrobe.optJSONObject(i).optString("award"), "wardrobe")) count++;
+        return count;
+    }
+
     // ===[ Records of the dojo ]===
 
     static String time(double seconds) {
@@ -280,10 +306,17 @@ final class Store {
 
     String record(String title) {
         JSONObject r = json("dojo.records").optJSONObject(title);
-        if (r == null || !r.has("best")) return null;
+        int tries = r == null ? 0 : r.optInt("tries");
+        String lost = tries > 0 ? tries + (tries == 1 ? " try" : " tries") : null;
+        if (r == null || !r.has("best")) return lost;
         int streak = r.optInt("streak"), longest = r.optInt("longest");
         return time(r.optDouble("best")) + (r.optBoolean("noHit") ? ", no hits" : "") + (streak > 1 ? ", streak " + streak : "")
-            + (longest > Math.max(streak, 1) ? ", longest " + longest : "");
+            + (longest > Math.max(streak, 1) ? ", longest " + longest : "") + (lost != null ? ", " + lost + " since" : "");
+    }
+
+    int tries(String title) {
+        JSONObject record = json("dojo.records").optJSONObject(title);
+        return record == null ? 0 : record.optInt("tries");
     }
 
     JSONArray bestSplits(String title) {
@@ -316,10 +349,12 @@ final class Store {
                 if (r.has("best")) lines.add(seconds < best ? "New best! Before: " + time(best) : "Best: " + time(best));
                 if (of > 1 && seconds < best) r.put("splits", splits.isEmpty() ? null : new JSONArray(splits)); // none from before version 0.44
                 int streak = r.optInt("streak") + 1;
+                if (r.optInt("tries") > 0) lines.add("It took " + (r.optInt("tries") + 1) + " tries");
+                r.remove("tries");
                 r.put("best", Math.min(best, seconds)).put("noHit", r.optBoolean("noHit") || hits == 0).put("wins", r.optInt("wins") + 1)
                     .put("streak", streak).put("longest", Math.max(streak, r.optInt("longest")));
                 if (streak > 1) lines.add(streak + " wins in a row");
-            } else r.put("streak", 0);
+            } else r.put("streak", 0).put("tries", r.optInt("tries") + 1);
             set("dojo.records", all.put(title, r).toString());
         } catch (JSONException e) { throw new IllegalStateException(e); }
         return lines.isEmpty() ? null : String.join("\n", lines);

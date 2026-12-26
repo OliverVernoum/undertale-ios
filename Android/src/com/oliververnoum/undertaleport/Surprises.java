@@ -32,6 +32,18 @@ final class Surprises {
         return day >= 1025 && day <= 1031 ? "bats" : null;
     }
 
+    /** Where a save is, among the pictures there are. */
+    static String scene(String place, String otherwise) {
+        switch (place) {
+            case "Ruins": case "New Home": return "ruins";
+            case "Snowdin": case "Cold Place": return "snow";
+            case "Waterfall": return "marsh";
+            case "Hotland": case "CORE": case "True Lab": return "forge";
+            case "Garden": case "Flower Castle": return "garden";
+            default: return otherwise;
+        }
+    }
+
     /** The garden's sky, by the hour. */
     static String sky(int hour) { return hour >= 7 && hour < 17 ? "day" : hour >= 5 && hour < 21 ? "dusk" : "night"; }
 

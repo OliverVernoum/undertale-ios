@@ -184,7 +184,8 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         String error = Engine.error();
         String result = null;
         if (r.battles != null) {
-            int won = Engine.dojoWon(r.deltarune);
+            int won = Engine.dojoWon(r.deltarune), tries = r.title == null ? 0 : main.store.tries(r.title);
+            if (!r.isPractice()) main.pages.fought(won == r.battles.length ? hits == 0 ? 2 : 1 : 3, tries);
             if (won > splits.size()) splits.add(seconds);
             result = main.store.finish(won, r.battles.length, seconds, hits, r.shuffled ? new ArrayList<>() : splits, r.title, r.isPractice());
             if (r.challenge != 0 && won == r.battles.length) {

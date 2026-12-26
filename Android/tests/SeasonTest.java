@@ -21,6 +21,17 @@ public final class SeasonTest {
         String[][] shown = { { Discord.activity(true, false, saves, 5).toString(), "DELTARUNE", "Chapter 2, Cyber City, LV 2" }, { Discord.activity(false, false, java.util.Collections.emptyList(), 5).toString(), "UNDERTALE", "Just started" },
             { Discord.activity(true, true, null, 5).toString(), "DELTARUNE", "In the Battle Dojo" }, { Discord.activity(null, false, null, 5).toString(), "UNDERTALE / DELTARUNE", "Deciding what to play" } };
         for (String[] one : shown) if (!new org.json.JSONObject(one[0]).getString("name").equals(one[1]) || !new org.json.JSONObject(one[0]).getString("state").equals(one[2])) throw new AssertionError(one[0]);
+        org.json.JSONArray moods = new org.json.JSONArray("[{\"page\": \"home\", \"when\": {\"fight\": [3, 3]}, \"text\": \"lost\", \"rest\": 1}, {\"page\": \"home\", \"when\": {\"minutes\": [60, 999], \"kills\": [0, 0]}, \"text\": \"kind\", \"rest\": 7}, {\"page\": \"dojo\", \"when\": {}, \"text\": \"other\", \"rest\": 1}]");
+        org.json.JSONObject said = new org.json.JSONObject();
+        java.util.Map<String, Integer> all = new java.util.HashMap<>(), some = new java.util.HashMap<>();
+        all.put("fight", 3); all.put("minutes", 70); all.put("kills", 0);
+        some.put("minutes", 70); // what is not known is not true
+        String heard = Moods.say(moods, "home", some, said, 1) + Moods.say(moods, "home", all, said, 1) + Moods.say(moods, "home", all, said, 1) + Moods.say(moods, "home", all, said, 1) + Moods.say(moods, "home", all, said, 2) + Moods.say(moods, "home", all, said, 2);
+        if (!heard.equals("nulllostkindnulllostnull")) throw new AssertionError(heard);
+        long night = 1_798_246_800_000L; // 26 December 2026, 01:00
+        String times = "";
+        for (long ago : new long[] { 1800, 7200, 86400 * 3, 86400 * 400 }) times += Saves.moment(night - ago * 1000, night, java.util.TimeZone.getTimeZone("UTC")) + ";";
+        if (!times.equals("Today 00:30;Yesterday 23:00;23 Dec 01:00;21 Nov 2025 01:00;")) throw new AssertionError(times);
         System.out.println("Seasons fine");
     }
 }

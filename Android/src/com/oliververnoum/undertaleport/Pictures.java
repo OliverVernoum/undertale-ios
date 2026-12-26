@@ -23,6 +23,7 @@ final class Pictures {
 
     /** For the photographs in the emulator, which has no game. */
     private boolean pretending;
+    boolean pretends() { return pretending; }
     void pretend() { pretending = true; for (String name : new String[] { "talk_spr_temmie_lt_0", "talk_spr_temmie_lt_1", "ut_ruins", "walk_papyrus_0", "walk_susie_0" }) cache.put(name, main.art.heart(0, false)); }
 
     private static String talk(String[] parts, int k) { return "talk_" + parts[1].toLowerCase(Locale.ROOT) + "_" + parts[k]; }

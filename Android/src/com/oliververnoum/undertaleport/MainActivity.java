@@ -53,6 +53,7 @@ public final class MainActivity extends Activity {
         try { android.system.Os.setenv("TMPDIR", getCacheDir().getPath(), true); } catch (android.system.ErrnoException e) { throw new IllegalStateException(e); }
         store = new Store(getApplicationContext());
         store.enableOwnMods();
+        store.started();
         art = new Art(getAssets(), new File(getFilesDir(), "walls"), new File(getFilesDir(), "art"));
         music = new Music(this);
         pictures = new Pictures(this);
@@ -328,16 +329,22 @@ public final class MainActivity extends Activity {
     /** Builds the page on top again, for instance after something on it changed. */
     void refresh() { show(false); }
 
+    /** The page that is being built was there before. */
+    boolean again;
+
     void refreshIfIdle() { if (!busy && !stack.isEmpty()) refresh(); }
 
     private void show(boolean top) {
         tvFiles.leftUnless(stack.isEmpty() ? null : stack.get(stack.size() - 1));
         int scroll = !top && page != null ? page.scroll.getScrollY() : 0, place = !top && page != null ? page.place() : -1;
+        if (top && page != null) page.left.run();
         menus.removeAllViews();
         page = null;
         if (stack.isEmpty()) return;
         Builder builder = stack.get(stack.size() - 1);
+        again = !top;
         page = builder.build();
+        again = false;
         if (top && places.containsKey(builder)) place = places.remove(builder);
         page.place(place);
         menus.addView(page, new FrameLayout.LayoutParams(-1, -1));
@@ -403,6 +410,7 @@ public final class MainActivity extends Activity {
         menus.removeAllViews();
         page = null;
         inGame = true;
+        playedNow = 0;
         deltarune = run.deltarune;
         discord.playing(run.deltarune, run.battles != null);
         pad.area = run.deltarune ? store.number("lastLook", 6) : store.number("lastArea", 1);
@@ -447,12 +455,19 @@ public final class MainActivity extends Activity {
     }
 
     private long playingSince;
+    /** Seconds since the game was started. */
+    int playedNow;
 
     private void rest() {
         if (playingSince != 0) {
             String of = deltarune ? "deltarune" : "undertale";
-            store.set("stats.time." + of, store.number("stats.time." + of, 0) + (int) ((android.os.SystemClock.elapsedRealtime() - playingSince) / 1000));
-            if (store.number("stats.day." + of, 0) != Surprises.dayNumber()) store.set("stats.days." + of, store.number("stats.days." + of, 0) + 1);
+            int seconds = (int) ((android.os.SystemClock.elapsedRealtime() - playingSince) / 1000), last = store.number("stats.day." + of, 0);
+            playedNow += seconds;
+            store.set("stats.time." + of, store.number("stats.time." + of, 0) + seconds);
+            if (last != Surprises.dayNumber()) {
+                store.set("stats.days." + of, store.number("stats.days." + of, 0) + 1);
+                store.set("stats.row." + of, last == Surprises.dayNumber() - 1 ? store.number("stats.row." + of, 0) + 1 : 1);
+            }
             store.set("stats.day." + of, Surprises.dayNumber());
             playingSince = 0;
         }
@@ -798,6 +813,7 @@ public final class MainActivity extends Activity {
                 HashMap<String, byte[]> found = new HashMap<>();
                 for (Uri file : chosen(data)) try (InputStream in = getContentResolver().openInputStream(file)) { saves.take(nameOf(file), in, found); }
                 saves.add(found);
+                pages.imported();
                 refresh();
                 say("Imported " + found.size() + (found.size() == 1 ? " file." : " files.") + " The saves from before are under Backups.");
             }

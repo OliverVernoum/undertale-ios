@@ -60,7 +60,9 @@ final class Saves {
     void pack(OutputStream to) throws IOException {
         try (ZipOutputStream zip = new ZipOutputStream(to)) {
             for (File file : list()) {
-                zip.putNextEntry(new ZipEntry(file.getName()));
+                ZipEntry entry = new ZipEntry(file.getName());
+                entry.setTime(file.lastModified());
+                zip.putNextEntry(entry);
                 try (InputStream in = new FileInputStream(file)) { GameZip.copy(in, zip, null); }
                 zip.closeEntry();
             }
@@ -127,21 +129,69 @@ final class Saves {
 
     // ===[ What they say: { title, name, level, time, place, route }, "" = none ]===
 
-    List<String[]> summaries() {
+    List<String[]> summaries() { return summaries(this::lines); }
+
+    /** The one that was played last, or null. `from`: a backup, null = the saves. */
+    String[] newest(File from) {
+        String[] newest = null;
+        long time = Long.MIN_VALUE;
+        Map<String, byte[]> files = new HashMap<>();
+        Map<String, Long> times = new HashMap<>();
+        if (from != null) try (ZipFile zip = new ZipFile(from)) {
+            for (Enumeration<? extends ZipEntry> all = zip.entries(); all.hasMoreElements();) {
+                ZipEntry entry = all.nextElement();
+                if (entry.getName().startsWith("file")) try (InputStream in = zip.getInputStream(entry)) { files.put(entry.getName(), small(in, entry.getName())); times.put(entry.getName(), entry.getTime()); }
+            }
+        } catch (IOException e) { return null; }
+        java.util.function.Function<String, String[]> lines = from == null ? this::lines : name -> files.containsKey(name) ? split(files.get(name)) : new String[0];
+        if (!deltarune) return undertale(lines.apply("file0"));
+        for (int chapter = 1; chapter <= 7; chapter++) for (int slot = 0; slot < 3; slot++) {
+            String name = "filech" + chapter + "_" + slot;
+            String[] one = deltarune(lines.apply(name), chapter, slot, new String[0]);
+            long at = from == null ? new File(folder(), name).lastModified() : times.containsKey(name) ? times.get(name) : 0;
+            if (one != null && at > time) { newest = one; time = at; }
+        }
+        return newest;
+    }
+
+    /** "Chapter 2, Cyber City", "Waterfall". */
+    static String whereabouts(String[] save) {
+        String chapter = save[0].startsWith("Chapter") ? save[0].split(",")[0] : "";
+        return chapter + (chapter.isEmpty() || save[4].isEmpty() ? "" : ", ") + save[4];
+    }
+
+    /** "Today 23:40", "Yesterday 23:40", "12 Dec 23:40". */
+    static String moment(long time, long now, TimeZone zone) {
+        long day = Math.floorDiv(time + zone.getOffset(time), 86400000L), days = Math.floorDiv(now + zone.getOffset(now), 86400000L) - day;
+        SimpleDateFormat clock = new SimpleDateFormat("HH:mm", Locale.ENGLISH), date = new SimpleDateFormat("d MMM", Locale.ENGLISH), year = new SimpleDateFormat("yyyy", Locale.ENGLISH);
+        for (SimpleDateFormat format : new SimpleDateFormat[] { clock, date, year }) format.setTimeZone(zone);
+        String then = year.format(new Date(time));
+        return (days == 0 ? "Today" : days == 1 ? "Yesterday" : date.format(new Date(time)) + (then.equals(year.format(new Date(now))) ? "" : " " + then)) + " " + clock.format(new Date(time));
+    }
+
+    /** By when it was made. */
+    static String title(File backup) {
+        String name = backup.getName().replace(".zip", "");
+        try { return moment(new SimpleDateFormat("yyyy-MM-dd HH-mm-ss-SSS", Locale.ROOT).parse(name).getTime(), System.currentTimeMillis(), TimeZone.getDefault()); } catch (java.text.ParseException e) { return name; }
+    }
+
+    private List<String[]> summaries(java.util.function.Function<String, String[]> lines) {
         List<String[]> list = new ArrayList<>();
-        if (!deltarune) { String[] one = undertale(lines("file0")); if (one != null) list.add(one); return list; }
-        String[] settings = lines("dr.ini");
+        if (!deltarune) { String[] one = undertale(lines.apply("file0")); if (one != null) list.add(one); return list; }
+        String[] settings = lines.apply("dr.ini");
         for (int chapter = 1; chapter <= 7; chapter++) for (int slot = 0; slot < 6; slot++) {
-            String[] one = deltarune(lines("filech" + chapter + "_" + slot), chapter, slot, settings);
+            String[] one = deltarune(lines.apply("filech" + chapter + "_" + slot), chapter, slot, settings);
             if (one != null) list.add(one);
         }
         return list;
     }
 
+    private static String[] split(byte[] file) { return new String(file, StandardCharsets.UTF_8).split("\r\n|\n|\r", -1); }
+
     private String[] lines(String name) {
         File file = new File(folder(), name);
         if (!file.isFile() || file.length() > 1_000_000) return new String[0];
-        try { return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).split("\r\n|\n|\r", -1); } catch (IOException e) { return new String[0]; }
+        try { return split(Files.readAllBytes(file.toPath())); } catch (IOException e) { return new String[0]; }
     }
 
     /** Numbers come as "20", "20.00" or with a space behind them. -1 = none. */

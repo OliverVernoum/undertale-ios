@@ -175,6 +175,78 @@ final class Page extends FrameLayout {
         return view;
     }
 
+    /** The first one of a page, larger and with more to say. */
+    void roomy(String title, String icon, String detail, Runnable action) {
+        button(title, icon, detail, action);
+        LinearLayout words = (LinearLayout) lastRow.getChildAt(0);
+        ((TextView) words.getChildAt(0)).setTextSize(main.tv ? 30 : 26);
+        if (detail != null) { ((TextView) words.getChildAt(1)).setTextColor(Art.WHITE); ((TextView) words.getChildAt(1)).setTextSize(main.tv ? 20 : 16); }
+        lastRow.setMinimumHeight(px(92));
+    }
+
+    /** The small buttons that follow have their picture over the words and stand two beside each other. */
+    Page tiles() { pairs = true; pair = null; return this; }
+
+    void tile(String title, String icon, String mark, Runnable action) {
+        row(title, null, null, true, false, action);
+        FrameLayout row = lastRow;
+        row.setPadding(px(6), px(8), px(6), px(8));
+        row.setMinimumHeight(px(68));
+        TextView name = (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(0);
+        name.setTextSize(main.tv ? 20 : 16);
+        name.setSingleLine();
+        Bitmap picture = main.art.icon(icon, Art.ORANGE);
+        if (picture != null) {
+            ((LayoutParams) row.getChildAt(0).getLayoutParams()).topMargin = px(30);
+            row.addView(new Pixels(picture, false), new LayoutParams(px(24), px(24), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        }
+        if (mark == null) return;
+        row.addView(label(mark, 13, Art.YELLOW), new LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT));
+        row.setContentDescription(title + ", " + mark);
+    }
+
+    /** How far something is. */
+    Page bar(int part, int whole) {
+        View bar = new View(main) {
+            @Override protected void onDraw(Canvas canvas) {
+                paint.setColor(0xFF404040);
+                canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+                paint.setColor(Art.YELLOW);
+                canvas.drawRect(0, 0, getWidth() * (float) part / Math.max(1, whole), getHeight(), paint);
+            }
+        };
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-1, px(8));
+        at.setMargins(px(6), px(4), px(6), px(8));
+        box.addView(bar, at);
+        return this;
+    }
+
+    /** Names and numbers beside each other, as one place of the heart. */
+    Page card(java.util.List<String[]> lines) {
+        LinearLayout all = new LinearLayout(main);
+        all.setOrientation(LinearLayout.VERTICAL);
+        StringBuilder spoken = new StringBuilder();
+        for (String[] one : lines) {
+            LinearLayout line = new LinearLayout(main);
+            line.setPadding(0, px(5), 0, px(5));
+            line.addView(label(one[0], 18, Art.WHITE), new LinearLayout.LayoutParams(0, -2, 1));
+            line.addView(label(one[1], 18, Art.YELLOW));
+            all.addView(line);
+            spoken.append(one[0]).append(", ").append(one[1]).append(". ");
+        }
+        all.setPadding(px(6), px(4), px(6), px(4));
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-1, -2);
+        at.leftMargin = px(24);
+        box.addView(all, at);
+        stop(all, spoken.toString(), () -> {});
+        return this;
+    }
+
+    /** For the next box that talks: its line was there before the page was built again. */
+    boolean instant;
+    /** When the player goes on from here. */
+    Runnable left = () -> {};
+
     /** Letters that come one by one, with whoever says a line (one picture, or some that take turns) or null, and with the sound of a line's voice (hosts.json) or null. `clips`: a whole sentence for a line, "" = none. `tapped` gets what is there and gives the next, null = leave it. */
     Page typed(java.util.function.Function<String, Bitmap[]> speaker, java.util.function.UnaryOperator<String> clips, String text, java.util.function.UnaryOperator<String> voices, java.util.function.UnaryOperator<String> tapped) {
         TextView[] view = new TextView[1];
@@ -183,29 +255,41 @@ final class Page extends FrameLayout {
         String[] now = { text };
         View[] row = new View[1];
         Pixels[] head = new Pixels[1];
+        boolean[] typing = new boolean[1], hurried = new boolean[1], there = { instant };
+        instant = false;
         Runnable type = () -> {
             String line = now[0];
             String clip = clips.apply(line), voice = voices.apply(line);
-            if (!clip.isEmpty()) main.music.speak(clip, 1);
+            boolean whole = there[0];
+            there[0] = false;
+            typing[0] = !whole;
+            hurried[0] = false;
+            if (!clip.isEmpty() && !whole) main.music.speak(clip, 1);
             Bitmap[] face = speaker == null ? new Bitmap[0] : speaker.apply(line);
             String shownLine = seen.apply(line);
             row[0].setContentDescription(shownLine);
             android.text.SpannableString letters = new android.text.SpannableString(shownLine);
             android.text.style.ForegroundColorSpan none = new android.text.style.ForegroundColorSpan(0);
             view[0].post(new Runnable() { // the hidden rest keeps the box from growing
-                private int shown;
+                private int shown = whole ? shownLine.length() : 0;
                 @Override public void run() {
                     if (line != now[0]) return; // another one began
+                    if (hurried[0]) shown = shownLine.length();
                     letters.removeSpan(none);
                     if (shown < shownLine.length()) letters.setSpan(none, shown, shownLine.length(), 0);
                     view[0].setText(letters);
                     if (face.length > 0 && shown % 3 == 0 || face.length > 0 && shown == shownLine.length()) head[0].show(face[shown == shownLine.length() ? 0 : shown / 3 % face.length]);
-                    if (voice != null && clip.isEmpty() && shown % 2 == 1 && Character.isLetter(shownLine.charAt(shown - 1)) && view[0].isAttachedToWindow()) main.music.speak(voice, 0.6f);
-                    if (shown++ < shownLine.length() && (shown == 1 || view[0].isAttachedToWindow())) view[0].postDelayed(this, 45);
+                    if (voice != null && clip.isEmpty() && !hurried[0] && shown < shownLine.length() && shown % 2 == 1 && Character.isLetter(shownLine.charAt(shown - 1)) && view[0].isAttachedToWindow()) main.music.speak(voice, 0.6f);
+                    typing[0] = shown < shownLine.length();
+                    // A breath after a sentence, a short one after a comma
+                    char last = shown > 0 ? shownLine.charAt(shown - 1) : ' ';
+                    boolean ends = typing[0] && " \n".indexOf(shownLine.charAt(shown)) >= 0;
+                    if (shown++ < shownLine.length() && (shown == 1 || view[0].isAttachedToWindow())) view[0].postDelayed(this, ends && ".?!".indexOf(last) >= 0 ? 260 : ends && last == ',' ? 140 : 45);
                 }
             });
         };
         row(seen.apply(text), null, null, false, false, () -> {
+            if (typing[0]) { hurried[0] = true; return; } // the first tap shows the rest
             String next = tapped.apply(now[0]);
             if (next == null) return;
             now[0] = next;
