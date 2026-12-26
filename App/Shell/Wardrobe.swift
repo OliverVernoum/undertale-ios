@@ -142,17 +142,17 @@ struct Cosmetic: Equatable {
 /// Small surprises of the start screens.
 enum Surprises {
     static let lines = [
-        "* The menu waits quietly.",
-        "* You smell fresh save files.",
-        "* A small red heart reports for duty.",
-        "* Somewhere, a kettle is nearly ready.",
-        "* It is a good day to press a button.",
-        "* (Somebody scratched 0364 into the frame.)",
-        "* (This box feels as if it had buttons.)",
+        "* The game is ready when you are.",
+        "* Your heart glows softly in the dark.",
+        "* A small red heart is ready for an adventure.",
+        "* Somewhere, somebody is putting the kettle on.",
+        "* It's a good day to make a new friend.",
+        "* (Somebody scratched a phone number here: 0364.)",
+        "* (Sometimes, you can hear a phone behind this box.)",
     ]
 
     /// Behind this line, twice in a hundred, is the phone.
-    static let ring = "* (Ring...)\n* (It comes from inside this box.)"
+    static let ring = "* (Ring, ring...)\n* (A phone is ringing behind this box.)"
 
     /// What the box on the start screen says. `luck` is 1...100, as the games' own hidden number.
     static func line(on date: Date, luck: Int, dark: Bool = false, in calendar: Calendar = .current) -> String {
@@ -161,15 +161,15 @@ enum Surprises {
         if luck == 66 { return "* ..." }
         if luck == 61 { return "* (Someone was just here.)" }
         switch (now.month, now.day) {
-        case (12, 24), (12, 25): return "* It is snowing on the menu.\n* Nobody ordered this."
-        case (1, 1): return "* A new year.\n* The save files did not notice."
-        case (9, 15): return "* Long ago today, someone fell down a hole."
-        case (10, 31): return dark ? "* Long ago tonight, someone else woke up." : "* Something flaps above the buttons.\n* It only wants to look."
-        case (12, 31): return "* The last page of the year.\n* It has been saved."
-        case (4, 1): return "* The dog has replaced this line."
+        case (12, 24), (12, 25): return "* It's snowing on the menu.\n* Happy holidays."
+        case (1, 1): return "* Happy New Year!\n* May it fill you with determination."
+        case (9, 15): return "* On this day, long ago, a child fell into the Underground."
+        case (10, 31): return dark ? "* On this night, long ago, a new story began." : "* Happy Halloween.\n* Some bats came to visit. They'd like some candy."
+        case (12, 31): return "* It's the last day of the year.\n* You made it all the way here."
+        case (4, 1): return "* (A dog ate the text that was here.)"
         default: break
         }
-        if (0..<5).contains(now.hour ?? 12) { return "* It is late.\n* The heart is awake if you are." }
+        if (0..<5).contains(now.hour ?? 12) { return "* It's late.\n* Your heart is still awake, too." }
         return lines[luck % lines.count]
     }
 

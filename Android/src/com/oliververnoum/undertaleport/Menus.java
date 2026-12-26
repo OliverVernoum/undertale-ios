@@ -251,7 +251,7 @@ final class Menus {
             boolean three = false, jarona = key.equals("Call") && number.equals("5276");
             if (key.equals("C")) number = "";
             else if (!key.equals("Call")) { if (number.length() < 4) number += key; }
-            else if (number.length() < 4) heard = "* (It wants four digits.)";
+            else if (number.length() < 4) heard = "* (A phone number here has four digits.)";
             else {
                 boolean[] enough = new boolean[1];
                 JSONObject call = store.call(number, () -> enough[0] = true);
@@ -628,7 +628,7 @@ final class Menus {
         if (fun != 0) {
             page.slider("Fun value", "extras.funValue", 66, 1, 100, value -> value + ": " + event(value));
             if (fun == 66) page.line("* (A grey door.)", null, null, false, () -> main.open(() -> {
-                Page door = page("", "black").box(null).text("* (It is very quiet here.)\n\n* (The quiet notices you, and is polite about it.)", Art.GREY);
+                Page door = page("", "black").box(null).text("* (It's very quiet in here.)\n\n* (You feel like somebody was here a moment ago.)", Art.GREY);
                 door.end("Leave").post(() -> main.found("ut_door"));
                 return door;
             }));

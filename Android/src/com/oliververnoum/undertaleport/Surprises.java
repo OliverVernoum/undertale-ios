@@ -4,7 +4,7 @@ import java.util.*;
 
 /** Surprises in Wardrobe.swift: what the box on the start screen says, and the seasons. */
 final class Surprises {
-    static final String RING = "* (Ring...)\n* (It comes from inside this box.)";
+    static final String RING = "* (Ring, ring...)\n* (A phone is ringing behind this box.)";
 
     static String line(org.json.JSONArray lines, boolean dark) {
         Calendar now = Calendar.getInstance();
@@ -13,14 +13,14 @@ final class Surprises {
         if (luck == 66) return "* ...";
         if (luck == 61) return "* (Someone was just here.)";
         switch (today()) {
-            case 1224: case 1225: return "* It is snowing on the menu.\n* Nobody ordered this.";
-            case 101: return "* A new year.\n* The save files did not notice.";
-            case 915: return "* Long ago today, someone fell down a hole.";
-            case 1031: return dark ? "* Long ago tonight, someone else woke up." : "* Something flaps above the buttons.\n* It only wants to look.";
-            case 1231: return "* The last page of the year.\n* It has been saved.";
-            case 401: return "* The dog has replaced this line.";
+            case 1224: case 1225: return "* It's snowing on the menu.\n* Happy holidays.";
+            case 101: return "* Happy New Year!\n* May it fill you with determination.";
+            case 915: return "* On this day, long ago, a child fell into the Underground.";
+            case 1031: return dark ? "* On this night, long ago, a new story began." : "* Happy Halloween.\n* Some bats came to visit. They'd like some candy.";
+            case 1231: return "* It's the last day of the year.\n* You made it all the way here.";
+            case 401: return "* (A dog ate the text that was here.)";
         }
-        if (now.get(Calendar.HOUR_OF_DAY) < 5) return "* It is late.\n* The heart is awake if you are.";
+        if (now.get(Calendar.HOUR_OF_DAY) < 5) return "* It's late.\n* Your heart is still awake, too.";
         return lines.optString(luck % lines.length());
     }
 

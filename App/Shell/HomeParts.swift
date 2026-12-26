@@ -128,7 +128,7 @@ struct PhoneView: View {
         switch key {
         case "C": number = ""
         case "Call":
-            guard number.count == 4 else { return line = "* (It wants four digits.)" }
+            guard number.count == 4 else { return line = "* (A phone number here has four digits.)" }
             let answer = Phone.call(number)
             line = answer.call.text
             MenuMusic.shared.call(answer.call)
@@ -146,7 +146,7 @@ struct DoorView: View {
 
     var body: some View {
         PixelScreen(title: "", backTitle: "Leave", back: back) {
-            Text("* (It is very quiet here.)\n\n* (The quiet notices you, and is polite about it.)")
+            Text("* (It's very quiet in here.)\n\n* (You feel like somebody was here a moment ago.)")
                 .font(Theme.font(.body)).foregroundStyle(Color(Theme.grey))
         }
         .onAppear { AwardCenter.shared.findSecret("ut_door") }

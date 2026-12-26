@@ -1,12 +1,12 @@
 {
-  "0915": {"text": "* Ring... ring...\n* A voice from very far down asks if this is the top.", "sounds": ["0 snd_phone"], "songs": ["mus_fallendown2.ogg"]},
-  "1225": {"text": "* Bells. Somebody is tuning a guitar.\n* \"It's December,\" says a girl's voice.\n* You do not think she means the month.", "sounds": ["0 snd_bell"], "songs": ["mus/noelle_normal.ogg", "mus_snowy.ogg"]},
-  "1031": {"text": "* Heavy breathing.\n* It is a snowman. It is embarrassed.", "sounds": ["0 snd_spooky"], "songs": ["mus_spoopy.ogg"]},
-  "0066": {"text": "* ...\n* The line hums a tune you almost know.", "sounds": [], "songs": ["mus_smile.ogg"]},
-  "0364": {"text": "* Barking.\n* Then the sound of a dog taking notes.\n* It would like you to call 6369.", "sounds": ["0 snd_pombark"], "songs": ["mus_dogroom.ogg"]},
-  "6369": {"text": "* A cat picks up.\n* She is furious.\n* She will not say about what.", "sounds": ["0 snd_catsalad"], "songs": ["mus_dummybattle.ogg"]},
-  "4263": {"text": "* The game answers.\n* It asks you to stop calling and start playing.", "sounds": ["0 snd_save"], "songs": ["mus_menu0.ogg"]},
-  "3333": {"text": "* Three threes, and one more for luck.\n* A deck of cards giggles and hangs up.", "sounds": ["1 snd_joker_laugh0", "0 snd_hurtlaugh"], "songs": ["mus/joker.ogg"]},
-  "5276": {"text": "* \"JARONA!\"\n* He hangs up at once.\n* You feel thoroughly greeted.", "sounds": ["5 snd_flowery_voiceclip_jarona3", "0 snd_phone"], "songs": ["mus/flowery.ogg", "mus/flower_cafe.ogg"]},
-  "3569": {"text": "* \"It's me!\" says somebody, much too close to the phone.\n* He would like you to spell JARO next time.", "sounds": ["5 snd_flowery_voiceclip_itsmeflowery", "0 snd_phone"], "songs": ["mus/flower_cafe.ogg"]}
+  "0915": {"text": "* The wind howls on the line.\n* \"Hello?\" says a tiny voice. \"Is somebody up there?\"", "sounds": ["0 snd_phone"], "songs": ["mus_fallendown2.ogg"]},
+  "1225": {"text": "* Bells. Somebody is tuning a guitar.\n* \"December,\" says a girl's voice.\n* You realize that she's telling you her name.", "sounds": ["0 snd_bell"], "songs": ["mus/noelle_normal.ogg", "mus_snowy.ogg"]},
+  "1031": {"text": "* Somebody is breathing heavily.\n* It's a snowman. He called the wrong number.\n* You both apologize.", "sounds": ["0 snd_spooky"], "songs": ["mus_spoopy.ogg"]},
+  "0066": {"text": "* ...\n* Nobody speaks.\n* Somebody hums a tune that you almost know.", "sounds": [], "songs": ["mus_smile.ogg"]},
+  "0364": {"text": "* A dog barks into the phone.\n* It barks six times, three times, six times, and nine times.", "sounds": ["0 snd_pombark"], "songs": ["mus_dogroom.ogg"]},
+  "6369": {"text": "* An angry doll with cat ears picks up.\n* \"Who gave you this number!? Was it that DOG!?\"", "sounds": ["0 snd_catsalad"], "songs": ["mus_dummybattle.ogg"]},
+  "4263": {"text": "* \"Hello, this is the game.\"\n* \"Stop calling me and come play!\"", "sounds": ["0 snd_save"], "songs": ["mus_menu0.ogg"]},
+  "3333": {"text": "* Somebody can't stop giggling.\n* \"THREE, THREE, THREE, THREE! WHAT A FUN NUMBER, NUMBER!\"", "sounds": ["1 snd_joker_laugh0", "0 snd_hurtlaugh"], "songs": ["mus/joker.ogg"]},
+  "5276": {"text": "* \"JARONA!\"\n* He hangs up right away.\n* You feel thoroughly greeted.", "sounds": ["5 snd_flowery_voiceclip_jarona3", "0 snd_phone"], "songs": ["mus/flowery.ogg", "mus/flower_cafe.ogg"]},
+  "3569": {"text": "* \"It's me, Flowery! You spelled my name!\"\n* \"Now try spelling JARO!\"", "sounds": ["5 snd_flowery_voiceclip_itsmeflowery", "0 snd_phone"], "songs": ["mus/flower_cafe.ogg"]}
 }
