@@ -270,6 +270,9 @@ final class MenuFocus: ObservableObject {
     var items: [UUID: Item] = [:]
     var frames: [UUID: CGRect] = [:]
     var back: (() -> Void)?
+    var backFrame: CGRect?
+    /// The heart is on the way back only because nothing else was there yet.
+    private var waits = false
 
     private static var stack: [MenuFocus] = []
 
@@ -307,8 +310,20 @@ final class MenuFocus: ObservableObject {
     /// Puts the heart on the first item if it is not on one.
     func settle() {
         let order = self.order
-        if let current, order.contains(current) { return }
-        current = order.first
+        if let current, order.contains(current), !waits { return }
+        // Not on the way back, which is above everything else
+        let first = order.first { frames[$0]?.minY ?? 0 > (backFrame?.midY ?? -.infinity) } ?? order.first
+        guard current != first else { return }
+        waits = back != nil && first == order.first // there may be more in a moment
+        current = first
+    }
+
+    /// The nearest one in the next row; `order` is from there on.
+    private func beside(_ id: UUID, in order: [UUID]) -> UUID? {
+        guard let from = frames[id], let at = order.firstIndex(of: id) else { return nil }
+        let after = order[(at + 1)...].filter { abs((frames[$0] ?? .zero).midY - from.midY) > 4 }
+        guard let row = after.first.flatMap({ frames[$0]?.midY }) else { return nil }
+        return after.filter { abs((frames[$0] ?? .zero).midY - row) <= 4 }.min { abs((frames[$0] ?? .zero).midX - from.midX) < abs((frames[$1] ?? .zero).midX - from.midX) }
     }
 
     private func handle(_ command: MenuCommand) {
@@ -318,6 +333,7 @@ final class MenuFocus: ObservableObject {
             return
         }
         settle()
+        waits = false
         let order = self.order
         guard let current, let index = order.firstIndex(of: current), let item = items[current] else { return }
         defer {
@@ -326,8 +342,8 @@ final class MenuFocus: ObservableObject {
         }
         switch command {
         case .confirm: item.activate()
-        case .up: self.current = order[max(0, index - 1)]
-        case .down: self.current = order[min(order.count - 1, index + 1)]
+        case .up: self.current = beside(current, in: order.reversed()) ?? order[max(0, index - 1)]
+        case .down: self.current = beside(current, in: order) ?? order[min(order.count - 1, index + 1)]
         case .left, .right:
             let step = command == .left ? -1 : 1
             if let adjust = item.adjust {
@@ -428,6 +444,18 @@ enum MenuScene: String {
     /// The marsh's picture, with petals the whole year.
     case garden
 
+    /// Where a save is, among the pictures there are.
+    static func of(_ place: String?) -> MenuScene? {
+        switch place {
+        case "Ruins", "New Home": return .ruins
+        case "Snowdin", "Cold Place": return .snow
+        case "Waterfall": return .marsh
+        case "Hotland", "CORE", "True Lab": return .forge
+        case "Garden", "Flower Castle": return .garden
+        default: return nil
+        }
+    }
+
     /// The part of the game's picture that a tall phone puts in the middle, as a fraction of its width.
     var focus: CGFloat {
         guard Art.fromGame else { return 0.5 }
@@ -491,13 +519,15 @@ struct PixelButton: View {
     var spoken: String? = nil
     /// A big window with the title in the logo-style lettering.
     var large = false
+    /// The first one of a page.
+    var roomy = false
     let action: () -> Void
 
     @Environment(\.isEnabled) private var enabled
 
     // Explicit: the memberwise initializer would be private because of the property above.
     init(title: String, detail: String? = nil, icon: String? = nil, picture: UIImage? = nil, mark: String? = nil, boxed: Bool = true, selected: Bool = false,
-         spoken: String? = nil, large: Bool = false, action: @escaping () -> Void) {
+         spoken: String? = nil, large: Bool = false, roomy: Bool = false, action: @escaping () -> Void) {
         self.title = title
         self.detail = detail
         self.icon = icon
@@ -507,6 +537,7 @@ struct PixelButton: View {
         self.selected = selected
         self.spoken = spoken
         self.large = large
+        self.roomy = roomy
         self.action = action
     }
 
@@ -525,11 +556,11 @@ struct PixelButton: View {
                     }
                     VStack(alignment: boxed ? .center : .leading, spacing: 2) {
                         Text(title)
-                            .font(Theme.font(large ? .largeTitle : .body))
+                            .font(Theme.font(large ? .largeTitle : roomy ? .title2 : .body))
                             .lineLimit(large ? 1 : nil)
                             .minimumScaleFactor(large ? 0.5 : 1)
                         if let detail {
-                            Text(detail).font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
+                            Text(detail).font(Theme.font(.footnote)).foregroundStyle(Color(roomy ? .white : Theme.grey)).multilineTextAlignment(boxed ? .center : .leading)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: boxed ? .center : .leading)
@@ -539,7 +570,7 @@ struct PixelButton: View {
                 .foregroundStyle(colour)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .frame(minHeight: large ? 140 : 44)
+                .frame(minHeight: large ? 140 : roomy ? 92 : 44)
                 .overlay {
                     if boxed { Rectangle().strokeBorder(colour, lineWidth: 3) }
                 }
@@ -553,6 +584,43 @@ struct PixelButton: View {
     }
 }
 
+/// A small button with its picture over the words, two beside each other.
+struct PixelTile: View {
+    let title: String
+    let icon: String
+    var mark: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        MenuItem(activate: press) { chosen in
+            let colour = Color(chosen ? Theme.yellow : Theme.orange)
+            Button(action: press) {
+                VStack(spacing: 6) {
+                    if let image = Art.image(icon) {
+                        Image(uiImage: image.withRenderingMode(.alwaysTemplate)).interpolation(.none).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
+                    }
+                    Text(title).font(Theme.font(.callout)).lineLimit(1).minimumScaleFactor(0.6)
+                }
+                .foregroundStyle(colour)
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, minHeight: 68)
+                .overlay(alignment: .topTrailing) {
+                    if let mark { Text(mark).font(Theme.font(.footnote)).foregroundStyle(Color(Theme.yellow)).padding(6) }
+                }
+                .overlay { Rectangle().strokeBorder(colour, lineWidth: 3) }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel([title, mark].compactMap { $0 }.joined(separator: ", "))
+        }
+    }
+
+    private func press() {
+        MenuMusic.shared.blip(BS_MENU_SELECT)
+        action()
+    }
+}
+
 extension PixelButton {
     /// Two device pixels for each of the game's larger icons.
     fileprivate func iconSize(_ image: UIImage) -> CGFloat {
@@ -562,6 +630,22 @@ extension PixelButton {
     fileprivate func press() {
         MenuMusic.shared.blip(BS_MENU_SELECT)
         action()
+    }
+}
+
+/// How far something is.
+struct PixelBar: View {
+    let part: Double
+
+    var body: some View {
+        GeometryReader { area in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Color(white: 0.25))
+                Rectangle().fill(Color(Theme.yellow)).frame(width: area.size.width * min(1, max(0, part)))
+            }
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
     }
 }
 
@@ -723,7 +807,9 @@ struct PixelScreen<Content: View>: View {
                                 MenuMusic.shared.blip(BS_MENU_MOVE)
                                 if taps == 10 { AwardCenter.shared.findSecret("ut_tapper") }
                             }
-                        if let back { PixelButton(title: backTitle, action: back).background(Color.black.opacity(0.6)) }
+                        if let back { PixelButton(title: backTitle, action: back).background(Color.black.opacity(0.6)).background(GeometryReader { place in
+                            Color.clear.onAppear { focus.backFrame = place.frame(in: .global) }.onChange(of: place.frame(in: .global)) { _, now in focus.backFrame = now }
+                        }) }
                         content
                     }
                     .frame(maxWidth: 420)
@@ -826,11 +912,26 @@ struct Typewriter: View {
     var clip: String?
     /// Whoever speaks: the pictures take turns while there are letters coming.
     var face: [UIImage] = []
+    var talk: Talk?
 
-    var body: some View { Typing(line: line, voice: voice, clip: clip, face: face).id(line) } // another line starts anew
+    var body: some View { Typing(line: line, voice: voice, clip: clip, face: face, talk: talk).id(line) } // another line starts anew
+}
+
+/// Whether letters are still coming. The first tap shows the rest of them, the next one goes on.
+@MainActor
+final class Talk {
+    fileprivate var isTyping = false, hurried = false
+
+    /// False = there was nothing left to show.
+    func hurry() -> Bool {
+        guard isTyping else { return false }
+        hurried = true
+        return true
+    }
 }
 
 private struct Typing: View {
+    let talk: Talk?
     let line: String
     let voice: String?
     let clip: String?
@@ -840,7 +941,8 @@ private struct Typing: View {
     @Environment(\.displayScale) private var scale
 
     // Explicit: the memberwise initializer would be private because of the properties above.
-    init(line: String, voice: String?, clip: String?, face: [UIImage]) {
+    init(line: String, voice: String?, clip: String?, face: [UIImage], talk: Talk?) {
+        self.talk = talk
         self.clip = clip
         self.line = line
         self.face = face
@@ -869,12 +971,19 @@ private struct Typing: View {
             .task {
                 if let clip { MenuMusic.shared.speak(clip, loud: true) }
                 if reduceMotion { shown = line.count }
-                while shown < line.count {
-                    try? await Task.sleep(nanoseconds: 45_000_000)
+                talk?.isTyping = shown < line.count
+                talk?.hurried = false
+                let letters = Array(line)
+                while shown < letters.count {
+                    // A breath after a sentence, a short one after a comma
+                    let last = shown > 0 ? letters[shown - 1] : " ", ends = [" ", "\n"].contains(letters[shown])
+                    try? await Task.sleep(nanoseconds: ends && ".?!".contains(last) ? 260_000_000 : ends && last == "," ? 140_000_000 : 45_000_000)
                     if Task.isCancelled { return }
+                    if talk?.hurried == true { shown = letters.count; break }
                     shown += 1
-                    if let voice, clip == nil, shown % 2 == 1, line.dropFirst(shown - 1).first?.isLetter == true { MenuMusic.shared.speak(voice) }
+                    if let voice, clip == nil, shown % 2 == 1, letters[shown - 1].isLetter { MenuMusic.shared.speak(voice) }
                 }
+                talk?.isTyping = false
             }
     }
 }
@@ -937,7 +1046,9 @@ struct Host: View {
     @State private var duet: ArraySlice<Said> = []
     /// What the player chose: a change makes them react.
     private let choice: String
-    @State private var line: String
+    @State private var line = ""
+    @State private var talk = Talk()
+    private let page: String
     @ObservedObject private var pictures = Pictures.shared
 
     init(_ page: String, choice: String = "", speaks: @escaping (String) -> Void = { _ in }) {
@@ -945,21 +1056,31 @@ struct Host: View {
         flower = page.hasPrefix("garden.") ? String(page.dropFirst(7)) : nil
         self.speaks = speaks
         self.choice = choice
-        _line = State(initialValue: Self.all[page]?.lines.randomElement() ?? "")
+        self.page = page
     }
 
     var body: some View {
         if let guest, case let face = self.face(guest), !face.isEmpty {
-            MenuItem(activate: { next(guest.lines) }) { _ in
+            MenuItem(activate: { tapped(guest) }) { _ in
                 PixelBox {
-                    Typewriter(line: line, voice: duet.first.flatMap { Self.all["garden." + $0.who]?.voice } ?? guest.voice, clip: guest.clip(for: line), face: face)
+                    Typewriter(line: line, voice: duet.first.flatMap { Self.all["garden." + $0.who]?.voice } ?? guest.voice, clip: guest.clip(for: line), face: face, talk: talk)
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { next(guest.lines) }
+                .onTapGesture { tapped(guest) }
             }
-            .onChange(of: choice) { next(guest.react ?? guest.lines) }
+            .onAppear { if line.isEmpty { line = mood ?? guest.lines.randomElement() ?? "" } }
+            .onChange(of: choice) {
+                if let mood { line = mood } else { next(guest.react ?? guest.lines) }
+            }
         }
     }
+
+    /// A word about what the player did, before the ordinary ones.
+    private var mood: String? {
+        Life.say(page, game: page.hasSuffix(".deltarune") || flower != nil ? .deltarune : ["wardrobe", "settings"].contains(page) ? Game.last : .undertale)
+    }
+
+    private func tapped(_ guest: Guest) { if !talk.hurry() { next(guest.lines) } }
 
     private func face(_ guest: Guest) -> [UIImage] {
         if let said = duet.first { return Self.frames(said.face).compactMap { Pictures.image($0.name) } }

@@ -22,6 +22,8 @@ struct DojoRecord: Codable, Equatable {
     var wins = 0
     /// Of the best run of a rush; none from before version 0.80.
     var splits: [Double]?
+    /// Lost since the last win.
+    var tries: Int?
 
     static func time(_ seconds: Double) -> String {
         let tenths = Int((seconds * 10).rounded())
@@ -30,9 +32,10 @@ struct DojoRecord: Codable, Equatable {
 
     /// Nil before the first win.
     var summary: String? {
-        guard let best else { return nil }
+        let tries = tries.flatMap { $0 > 0 ? "\($0) \($0 == 1 ? "try" : "tries")" : nil }
+        guard let best else { return tries }
         return ([Self.time(best), noHit ? "no hits" : nil, streak > 1 ? "streak \(streak)" : nil,
-                 longest > max(streak, 1) ? "longest \(longest)" : nil] as [String?]).compactMap { $0 }.joined(separator: ", ")
+                 longest > max(streak, 1) ? "longest \(longest)" : nil, tries.map { $0 + " since" }] as [String?]).compactMap { $0 }.joined(separator: ", ")
     }
 }
 
@@ -41,6 +44,7 @@ enum Stats {
     static func played(_ seconds: Double, game: String, today: Int, in defaults: UserDefaults = .standard) {
         defaults.set(defaults.double(forKey: "stats.time." + game) + seconds, forKey: "stats.time." + game)
         guard defaults.integer(forKey: "stats.day." + game) != today else { return }
+        defaults.set(defaults.integer(forKey: "stats.day." + game) == today - 1 ? defaults.integer(forKey: "stats.row." + game) + 1 : 1, forKey: "stats.row." + game)
         defaults.set(today, forKey: "stats.day." + game)
         defaults.set(defaults.integer(forKey: "stats.days." + game) + 1, forKey: "stats.days." + game)
     }
@@ -92,11 +96,14 @@ enum DojoRecords {
                 record.best = min(record.best ?? .infinity, result.seconds)
                 record.noHit = record.noHit || result.hits == 0
                 record.wins += 1
+                if let tries = record.tries, tries > 0 { lines.append("It took \(tries + 1) tries") }
+                record.tries = nil
                 record.streak += 1
                 record.longest = max(record.longest, record.streak)
                 if record.streak > 1 { lines.append("\(record.streak) wins in a row") }
             } else {
                 record.streak = 0
+                record.tries = (record.tries ?? 0) + 1
             }
             records[title] = record
             if let data = try? JSONEncoder().encode(records) { defaults.set(data, forKey: key) }

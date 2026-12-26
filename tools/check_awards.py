@@ -31,6 +31,9 @@ if path == root / 'App/Assets/awards.json':
         for lines, clips in (('lines', 'clips'), ('react', 'reactClips'), ('react', 'reactFaces')): assert clips not in host or len(host[lines]) == len(host[clips]), name
         for clip in host.get('clips', []) + host.get('reactClips', []): assert not clip or re.fullmatch(r'[0-7] [A-Za-z0-9_]+', clip), (name, clip)
         assert all(len(set(host[k])) > 1 for k in ('lines', 'react') if k in host), name
+    moods = json.loads((root / 'App/Assets/moods.json').read_text())
+    assert len({m['text'] for m in moods}) == len(moods) # they are remembered by their text
+    for m in moods: assert (m['page'] == 'home' or m['page'] in json.loads((root / 'App/Assets/hosts.json').read_text())) and all(len(r) == 2 and r[0] <= r[1] for r in m['when'].values()) and m['rest'] > 0, m
     said = [line['text'] for duet in json.loads((root / 'App/Assets/duets.json').read_text()) for line in duet]
     assert len(said) == len(set(said)) # the menus find a line again by its text
     for duet in json.loads((root / 'App/Assets/duets.json').read_text()):

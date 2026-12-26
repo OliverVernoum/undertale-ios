@@ -25,6 +25,7 @@ final class AppModel: ObservableObject {
     /// The one whose home, settings and game are shown.
     @Published private(set) var game = Game.undertale
     @Published var showSettings = false
+    private var known: [Game: (save: SaveSummary?, at: Date)] = [:]
     var editAfterSettings = false
     /// How a dojo run went.
     @Published var dojoResult: String?
@@ -32,6 +33,25 @@ final class AppModel: ObservableObject {
 
     /// Where leaving a game or a sub-screen goes.
     var homeScreen: Screen { game == .undertale ? .home : .deltaruneHome }
+
+    func save(of game: Game) -> SaveSummary? {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "hosts") { // for the photographs
+            return game == .undertale ? SaveSummary(title: "Save", name: "Chara", level: 3, place: "Waterfall", seconds: 3905, route: "No kills")
+                : SaveSummary(title: "Chapter 2, slot 1", name: "Kris", level: 2, place: "Cyber City", seconds: 7505, route: nil)
+        }
+        #endif
+        // Asked for with every change on the page
+        if let known = known[game], Date().timeIntervalSince(known.at) < 1 { return known.save }
+        let save = SaveSummary.newest(of: game, in: game.savesFolder)
+        known[game] = (save, Date())
+        return save
+    }
+
+    /// The start screens show where the player left off.
+    func scene(of game: Game) -> MenuScene {
+        MenuScene.of(save(of: game)?.place) ?? (game == .undertale ? .cave : .forge)
+    }
 
     /// The game or fight that the heart is just falling into.
     @Published var starting: Screen?
@@ -49,6 +69,7 @@ final class AppModel: ObservableObject {
 
     init() {
         AppSettings.register()
+        Life.started()
         bs_set_pack_folder(PackStore.shared.folder.path)
         DojoScratch.removeLeftovers()
         ModLibrary.applyBundledDefaults()
@@ -252,6 +273,8 @@ struct RootView: View {
         GameScreen(game: model.game, editOnly: editOnly, dojo: dojo, preview: preview) { errorMessage in
             // A finished or quit practice battle goes back to the list.
             if let dojo, errorMessage == nil {
+                let tries = dojo.title.flatMap { DojoRecords.all()[$0]?.tries } ?? 0
+                if !dojo.isPractice { Life.fought(GameViewController.dojoResult, tries: tries) }
                 model.dojoResult = GameViewController.dojoResult.flatMap {
                     DojoRecords.finish($0, title: dojo.title, practice: dojo.isPractice)
                 }
@@ -281,13 +304,10 @@ struct HomeView: View {
     @State private var showSaves = false
 
     var body: some View {
-        PixelScreen(title: "UNDERTALE", scene: .cave) {
+        PixelScreen(title: "UNDERTALE", backTitle: "Games", back: library.has(.deltarune) ? { model.screen = .chooser } : nil, scene: model.scene(of: .undertale)) {
             PixelBox {
                 if library.hasGame {
                     HomeButtons(model: model) { showSaves = true }
-                    if library.hasImported {
-                        PixelButton(title: "Re-import game folder") { pickingFolder = true }
-                    }
                     otherGame
                 } else {
                     Text("This app needs your own copy of Undertale. Copy the game folder from your computer to Files, then import it here.")
@@ -318,10 +338,6 @@ struct HomeView: View {
     }
 
     @ViewBuilder private var otherGame: some View {
-        if library.has(.deltarune) {
-            PixelButton(title: "Games") { model.screen = .chooser }
-        } else {
-            PixelButton(title: "Add DELTARUNE") { model.open(.deltarune) }
-        }
+        if !library.has(.deltarune) { PixelButton(title: "Add DELTARUNE") { model.open(.deltarune) } }
     }
 }

@@ -102,15 +102,17 @@ struct SavesView: View {
     @Environment(\.openURL) private var openURL
     @State private var files: [URL] = []
     @State private var summaries: [SaveSummary] = []
-    @State private var backups: [URL] = []
+    @State private var backups: [Backup] = []
     @State private var picking = false
     @State private var busy = false
     @State private var restoreCandidate: URL?
     @State private var message: String?
+    /// Imported or restored so often: whoever is on the page has a word about it.
+    @State private var changes = 0
 
     var body: some View {
         PixelScreen(title: "SAVES", backTitle: "Done", back: { if !busy { dismiss() } }, scene: .ruins) {
-            Host(game == .undertale ? "saves" : "saves.deltarune")
+            Host(game == .undertale ? "saves" : "saves.deltarune", choice: String(changes))
             PixelBox(footer: "Pick the save files, a zip of them, or the folder holding them (on Windows: %LOCALAPPDATA%\\\(game.name)). Files with the same name are replaced, after your current saves are backed up.") {
                 PixelButton(title: "Import PC saves") { picking = true }
                 if !files.isEmpty {
@@ -134,16 +136,14 @@ struct SavesView: View {
                     }
                 }
             }
-            PixelBox(header: "Save files") {
-                if files.isEmpty { Text("None yet").font(Theme.font(.body)).foregroundStyle(Color(Theme.grey)) }
-                ForEach(files, id: \.self) { Text($0.lastPathComponent).font(Theme.font(.body)) }
+            if summaries.isEmpty {
+                PixelBox { Text(files.isEmpty ? "No saves yet. The game makes the first one at a save point." : "\(files.count) files, and no save the app can read yet.").font(Theme.font(.body)).foregroundStyle(Color(Theme.grey)) }
             }
             PixelBox(header: "Backups (choose to restore)") {
                 if backups.isEmpty { Text("None yet").font(Theme.font(.body)).foregroundStyle(Color(Theme.grey)) }
-                ForEach(backups, id: \.self) { backup in
-                    PixelButton(title: backup.lastPathComponent, boxed: false,
-                                spoken: "Restore backup \(backup.lastPathComponent)") {
-                        restoreCandidate = backup
+                ForEach(backups, id: \.url) { backup in
+                    PixelButton(title: backup.title, detail: backup.detail, boxed: false, spoken: ["Restore backup", backup.title, backup.detail].compactMap { $0 }.joined(separator: ", ")) {
+                        restoreCandidate = backup.url
                     }
                 }
             }
@@ -158,8 +158,8 @@ struct SavesView: View {
                 let game = game
                 run {
                     let count = try SaveStore.importSaves(from: urls, game: game)
-                    return "Imported \(count) file(s)."
-                }
+                    return "Imported \(count) file\(count == 1 ? "" : "s")."
+                } then: { Life.imported = true }
             case .failure(let error):
                 message = error.localizedDescription
             }
@@ -181,7 +181,7 @@ struct SavesView: View {
             run {
                 try SaveStore.restore(backup, game: game)
                 return "Backup restored."
-            }
+            } then: { Life.restored = true }
         }, DialogChoice("Cancel")]
     }
 
@@ -194,21 +194,38 @@ struct SavesView: View {
                          SaveSummary(title: "Chapter 4, slot 2, finished", name: "KRIS", level: 1, place: nil, seconds: 1800, route: nil)]
         }
         #endif
-        backups = SaveStore.backups(game)
+        backups = SaveStore.backups(game).map { Backup($0, game: game) }
     }
 
-    private func run(_ work: @escaping @Sendable () throws -> String) {
+    private func run(_ work: @escaping @Sendable () throws -> String, then done: @escaping @MainActor () -> Void) {
         guard !busy, !bs_is_running() else { return }
         busy = true
         Task { @MainActor in
             do {
                 message = try await Task.detached(priority: .userInitiated, operation: work).value
+                done()
+                changes += 1
             } catch {
                 message = error.localizedDescription
             }
             reload()
             busy = false
         }
+    }
+}
+
+/// A backup by when it was made and what is in it.
+private struct Backup {
+    let url: URL, title: String, detail: String?
+
+    init(_ url: URL, game: Game) {
+        self.url = url
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss-SSS"
+        title = formatter.date(from: url.lastPathComponent).map { SaveSummary.moment($0) } ?? url.lastPathComponent
+        let save = SaveSummary.newest(of: game, in: url)
+        detail = save.map { [$0.whereabouts, "LV \($0.level)", $0.time].filter { !$0.isEmpty }.joined(separator: ", ") }
     }
 }
 

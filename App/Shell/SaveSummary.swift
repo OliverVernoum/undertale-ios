@@ -10,6 +10,8 @@ struct SaveSummary: Equatable {
     var place: String?
     var seconds: Int
     var route: String?
+    /// When the file was written.
+    var date: Date? = nil
 
     var time: String {
         let (hours, minutes) = (seconds / 3600, seconds / 60 % 60)
@@ -23,7 +25,27 @@ struct SaveSummary: Equatable {
         (["LV \(level)", time, place, route].compactMap { $0 }).joined(separator: ", ")
     }
 
+    /// The one that was played last, for the start screens.
+    static func newest(of game: Game, in folder: URL) -> SaveSummary? {
+        all(of: game, in: folder).filter { !$0.title.hasSuffix("finished") }.max { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }
+    }
+
+    /// "Chapter 2, Cyber City", "Waterfall".
+    var whereabouts: String { [title.hasPrefix("Chapter") ? String(title.prefix { $0 != "," }) : nil, place].compactMap { $0 }.joined(separator: ", ") }
+
+    /// "Today 23:40", "Yesterday 23:40", "12 Dec 23:40".
+    static func moment(_ date: Date, now: Date = Date(), in zone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
+        let parts = calendar.dateComponents([.day, .month, .year, .hour, .minute], from: date)
+        let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(parts.month ?? 1) - 1]
+        let day = days == 0 ? "Today" : days == 1 ? "Yesterday" : "\(parts.day ?? 0) \(month)" + (parts.year == calendar.component(.year, from: now) ? "" : " \(parts.year ?? 0)")
+        return day + String(format: " %02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
     static func all(of game: Game, in folder: URL) -> [SaveSummary] {
+        func date(_ name: String) -> Date? { try? folder.appendingPathComponent(name).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
         func text(_ name: String) -> String? {
             let url = folder.appendingPathComponent(name)
             // A save is about 20 kB; anything large is something else.
@@ -33,13 +55,18 @@ struct SaveSummary: Equatable {
         }
         switch game {
         case .undertale:
-            return text("file0").flatMap(undertale).map { [$0] } ?? []
+            guard var save = text("file0").flatMap(undertale) else { return [] }
+            save.date = date("file0")
+            return [save]
         case .deltarune:
             let settings = text("dr.ini") ?? ""
             // 0...2 are the save slots; 3...5 keep the same slots as they were when the chapter was finished.
             return (1...7).flatMap { chapter in
-                (0...5).compactMap { slot in
-                    text("filech\(chapter)_\(slot)").flatMap { deltarune($0, chapter: chapter, slot: slot, settings: settings) }
+                (0...5).compactMap { slot -> SaveSummary? in
+                    let name = "filech\(chapter)_\(slot)"
+                    guard var save = text(name).flatMap({ deltarune($0, chapter: chapter, slot: slot, settings: settings) }) else { return nil }
+                    save.date = date(name)
+                    return save
                 }
             }
         }

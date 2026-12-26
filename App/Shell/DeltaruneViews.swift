@@ -8,7 +8,7 @@ struct ChooserView: View {
     var body: some View {
         PixelScreen(title: "GAMES", scene: .cave) {
             ForEach(Game.allCases, id: \.self) { game in
-                PixelButton(title: game.name, detail: game == Game.last ? "Last played" : nil,
+                PixelButton(title: game.name, detail: model.save(of: game).map { [$0.whereabouts, "LV \($0.level)"].filter { !$0.isEmpty }.joined(separator: ", ") } ?? (game == Game.last ? "Last played" : nil),
                             selected: game == Game.last, large: true) { model.open(game) }
                     .background(Color.black.opacity(0.7))
             }
@@ -25,7 +25,7 @@ struct DeltaruneHomeView: View {
 
     var body: some View {
         // Always passed: the screen keeps the first closure it sees for the controller.
-        PixelScreen(title: "DELTARUNE", backTitle: "Games", back: back, scene: .forge) {
+        PixelScreen(title: "DELTARUNE", backTitle: "Games", back: back, scene: model.scene(of: .deltarune)) {
             PixelBox {
                 if library.has(.deltarune) {
                     HomeButtons(model: model) { showSaves = true }.disabled(library.isImporting)

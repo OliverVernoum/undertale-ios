@@ -49,6 +49,7 @@ struct AwardsView: View {
     @ObservedObject private var center = AwardCenter.shared
     @ObservedObject private var pictures = Pictures.shared
     @AppStorage(AwardCenter.popUps) private var popUps = true
+    @State private var all = false
 
     // Explicit: the memberwise initializer would be private because of the properties above.
     init(game: Game, back: @escaping () -> Void) {
@@ -58,20 +59,44 @@ struct AwardsView: View {
 
     var body: some View {
         let awards = center.all.filter { $0.game == game }
-        let count = awards.filter { center.unlocked[$0.id] != nil }.count
+        let mine = awards.filter { center.unlocked[$0.id] != nil }.sorted { center.unlocked[$0.id] ?? .distantPast > center.unlocked[$1.id] ?? .distantPast }
+        let open = awards.filter { center.unlocked[$0.id] == nil }, shown = all ? open : Array(open.prefix(5))
         return PixelScreen(title: "ACHIEVEMENTS", back: back, scene: game == .undertale ? .ruins : .forge) {
             Host(game == .undertale ? "awards" : "awards.deltarune")
-            PixelBox(footer: "They count in the story and in the dojo. Assist and practice do not count for fights without a hit. Loading an old save also counts what it has done.") {
-                Text("\(count) of \(awards.count)").font(Theme.font(.title2)).foregroundStyle(Color(Theme.yellow))
+            PixelBox {
+                Text("\(mine.count) of \(awards.count)").font(Theme.font(.title2)).foregroundStyle(Color(Theme.yellow))
+                PixelBar(part: Double(mine.count) / Double(max(1, awards.count)))
                 PixelToggle(title: "Tell me while I play", isOn: $popUps)
             }
-            PixelBox(header: "Your numbers") {
-                ForEach(Stats.lines(game: game.rawValue), id: \.name) { one in
-                    PixelButton(title: one.name, mark: one.value, boxed: false, spoken: "\(one.name), \(one.value)") {}
+            if !open.isEmpty {
+                PixelBox(header: "Next") {
+                    ForEach(shown, id: \.id) { row($0) }
+                    if shown.count < open.count { PixelButton(title: "Show the other \(open.count - shown.count)") { all = true } }
                 }
             }
-            PixelBox {
-                ForEach(awards, id: \.id) { row($0) }
+            numbers
+            if !mine.isEmpty {
+                PixelBox(header: "Yours", footer: "They count in the story and in the dojo. Assist and practice do not count for fights without a hit. Loading an old save also counts what it has done.") {
+                    ForEach(mine, id: \.id) { row($0) }
+                }
+            }
+        }
+        .onDisappear { News.look(at: "awards") }
+    }
+
+    private var numbers: some View {
+        let lines = Stats.lines(game: game.rawValue)
+        return PixelBox(header: "Your numbers") {
+            MenuItem(activate: {}) { _ in
+                VStack(spacing: 10) {
+                    ForEach(lines, id: \.name) { one in
+                        HStack { Text(one.name); Spacer(); Text(one.value).foregroundStyle(Color(Theme.yellow)) }
+                    }
+                }
+                .font(Theme.font(.body))
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(lines.map { "\($0.name), \($0.value)" }.joined(separator: ". "))
             }
         }
     }
@@ -81,7 +106,7 @@ struct AwardsView: View {
         let date = center.unlocked[award.id], secret = date == nil && award.hidden == true
         return PixelButton(title: secret ? "???" : award.title, detail: secret ? "A secret." : award.text,
                            icon: secret ? "icon_lock" : "icon_awards", picture: secret ? nil : Pictures.image(award.id),
-                           mark: date.map { $0.formatted(date: .numeric, time: .omitted) }, boxed: false, selected: date != nil,
+                           mark: News.isNew(award.id, on: "awards") ? "NEW" : date.map { $0.formatted(date: .numeric, time: .omitted) }, boxed: false, selected: date != nil,
                            spoken: [secret ? "Secret" : award.title, secret ? nil : award.text, date == nil ? "locked" : "unlocked"]
                                .compactMap { $0 }.joined(separator: ", ")) {}
     }

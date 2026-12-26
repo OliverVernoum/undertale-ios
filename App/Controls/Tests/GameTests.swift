@@ -138,9 +138,14 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(record.summary, "0:50.0, no hits, streak 2")
         XCTAssertNil(fight(0, 5, hits: 9))
         record = try XCTUnwrap(DojoRecords.all(in: defaults)["a"])
-        XCTAssertEqual(record, DojoRecord(best: 50, noHit: true, streak: 0, longest: 2, wins: 2))
+        XCTAssertEqual(record, DojoRecord(best: 50, noHit: true, streak: 0, longest: 2, wins: 2, tries: 1))
+        XCTAssertEqual(record.summary, "0:50.0, no hits, longest 2, 1 try since")
         XCTAssertEqual(fight(2, 5, hits: 9, of: 3), "You won 2 of 3 fights.")
         XCTAssertNil(DojoRecords.all(in: defaults)["b"])
+
+        for _ in 0..<2 { _ = DojoRecords.finish(DojoResult(won: 0, of: 1, seconds: 5, hits: 9), title: "hard", practice: false, in: defaults) }
+        XCTAssertEqual(DojoRecords.all(in: defaults)["hard"]?.summary, "2 tries")
+        XCTAssertEqual(DojoRecords.finish(DojoResult(won: 1, of: 1, seconds: 5, hits: 9), title: "hard", practice: false, in: defaults), "You won!\nTime 0:05.0\nIt took 3 tries")
 
         for (seconds, splits) in [(30.0, [10.0, 20, 30]), (40, [1, 2, 40]), (25, [12, 18, 25])] {
             _ = DojoRecords.finish(DojoResult(won: 3, of: 3, seconds: seconds, hits: 1, splits: splits), title: "rush", practice: false, in: defaults)
@@ -150,6 +155,29 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(DojoRecords.split([10, 19.5], best: best), "0:19.5 (+1.5)")
         XCTAssertEqual(DojoRecords.split([10], best: best), "0:10.0 (-2.0)")
         XCTAssertEqual(DojoRecords.split([10], best: nil), "0:10.0")
+    }
+
+    func testMoods() throws {
+        let name = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let moods = [Mood(page: "home", when: ["fight": [3, 3]], text: "lost", rest: 1), Mood(page: "home", when: ["minutes": [60, 999], "kills": [0, 0]], text: "kind", rest: 7),
+                     Mood(page: "dojo", when: [:], text: "other", rest: 1)]
+        func say(_ state: [String: Int], _ day: Int) -> String? { Mood.say("home", state, today: day, of: moods, in: defaults) }
+        XCTAssertNil(say([:], 1))
+        XCTAssertNil(say(["minutes": 70], 1)) // what is not known is not true
+        XCTAssertEqual(say(["fight": 3, "minutes": 70, "kills": 0], 1), "lost")
+        XCTAssertEqual(say(["fight": 3, "minutes": 70, "kills": 0], 1), "kind")
+        XCTAssertNil(say(["fight": 3, "minutes": 70, "kills": 0], 1))
+        XCTAssertEqual(say(["fight": 3], 2), "lost")
+        XCTAssertNil(say(["minutes": 70, "kills": 0], 7))
+        XCTAssertEqual(say(["minutes": 70, "kills": 0], 8), "kind")
+    }
+
+    func testMoments() throws {
+        let zone = try XCTUnwrap(TimeZone(secondsFromGMT: 0)), now = Date(timeIntervalSince1970: 1_798_246_800) // 26 December 2026, 01:00
+        for (ago, text) in [(1800.0, "Today 00:30"), (7200, "Yesterday 23:00"), (86400 * 3, "23 Dec 01:00"), (86400 * 400, "21 Nov 2025 01:00")] {
+            XCTAssertEqual(SaveSummary.moment(now.addingTimeInterval(-ago), now: now, in: zone), text)
+        }
     }
 
     func testSavesInZip() throws {

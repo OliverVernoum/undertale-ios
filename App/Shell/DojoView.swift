@@ -93,6 +93,7 @@ struct DojoView: View {
     @State private var battles: [Battle] = []
     @State private var records: [String: DojoRecord] = [:]
     @State private var warning = false
+    @State private var open = false
 
     init(game: Game, result: Binding<String?>, start: @escaping (DojoRun) -> Void, close: @escaping () -> Void) {
         self.game = game
@@ -112,7 +113,6 @@ struct DojoView: View {
                 Host(game == .undertale ? "dojo" : "dojo.deltarune")
                 challengeBox
                 startBox
-                rulesBox
                 rushBox
                 ForEach(groups, id: \.self) { group in
                     PixelBox(header: group, footer: group == groups.last ? "Tap fights to add or remove them." : nil) {
@@ -145,14 +145,6 @@ struct DojoView: View {
         }
     }
 
-    private var rulesBox: some View {
-        PixelBox(header: "Harder rules") {
-            PixelPicker(title: "Hits until it is over", selection: $hits, options: [(value: 0, name: "As many as you can take"), (value: 3, name: "Three"), (value: 1, name: "One")])
-            PixelToggle(title: "No items", isOn: $noItems)
-            PixelToggle(title: "1.5x speed", isOn: $fast)
-        }
-    }
-
     private var startBox: some View {
         PixelBox(footer: practice != 0 || slow ? "Practice is not recorded." : nil) {
             PixelButton(title: picked.isEmpty ? "Pick a rush or a fight" : "Start",
@@ -162,16 +154,30 @@ struct DojoView: View {
                               practice: BSPractice(UInt32(practice)), slow: slow, rules: DojoRules(hits: hits, noItems: noItems, fast: fast), title: title, shuffled: shuffle))
             }
             .disabled(picked.isEmpty)
-            if game == .undertale {
-                PixelPicker(title: "Your LV", selection: $level, options: (1...20).map { (value: $0, name: "LV \($0)") })
+            PixelButton(title: "Rules", detail: rules.joined(separator: ", "), mark: open ? "[-]" : "[+]", boxed: false, spoken: "Rules, " + rules.joined(separator: ", ")) { open.toggle() }
+            if open {
+                if game == .undertale {
+                    PixelPicker(title: "Your LV", selection: $level, options: (1...20).map { (value: $0, name: "LV \($0)") })
+                }
+                PixelToggle(title: "Heal between fights", isOn: $heal)
+                PixelToggle(title: "Random order", isOn: $shuffle)
+                PixelToggle(title: "Show times in a rush", note: "After each fight, beside your best run.", isOn: $showSplits)
+                PixelPicker(title: "Practice", selection: $practice,
+                            options: [(value: 0, name: "Off"), (value: 1, name: "No damage"), (value: 2, name: "Endless HP")])
+                PixelToggle(title: "Slow motion", isOn: $slow)
+                PixelPicker(title: "Hits until it is over", selection: $hits, options: [(value: 0, name: "As many as you can take"), (value: 3, name: "Three"), (value: 1, name: "One")])
+                PixelToggle(title: "No items", isOn: $noItems)
+                PixelToggle(title: "1.5x speed", isOn: $fast)
             }
-            PixelToggle(title: "Heal between fights", isOn: $heal)
-            PixelToggle(title: "Random order", isOn: $shuffle)
-            PixelToggle(title: "Show times in a rush", note: "After each fight, beside your best run.", isOn: $showSplits)
-            PixelPicker(title: "Practice", selection: $practice,
-                        options: [(value: 0, name: "Off"), (value: 1, name: "No damage"), (value: 2, name: "Endless HP")])
-            PixelToggle(title: "Slow motion", isOn: $slow)
         }
+    }
+
+    /// The rules in short, for the page with the list closed. The Android app has the same words.
+    private var rules: [String] {
+        let all = [game == .undertale ? "LV \(level)" : nil, heal ? "healing between fights" : "no healing", shuffle ? "random order" : nil,
+                   practice == 1 ? "no damage" : practice == 2 ? "endless HP" : nil, slow ? "slow motion" : nil,
+                   hits == 1 ? "one hit" : hits == 3 ? "three hits" : nil, noItems ? "no items" : nil, fast ? "1.5x speed" : nil]
+        return all.compactMap { $0 }
     }
 
     private var rushBox: some View {

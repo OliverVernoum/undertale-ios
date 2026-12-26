@@ -41,7 +41,7 @@ struct GardenView: View {
 
     var body: some View {
         PixelScreen(title: "GARDEN", back: back, scene: .garden) {
-            GardenStage(flower: flower, speaker: speaker, met: met, visit: visit).overlay(Rectangle().strokeBorder(.white, lineWidth: 4).allowsHitTesting(false))
+            GardenStage(flower: flower, speaker: speaker, met: met, days: last >= today - 1 ? min(7, row) : 0, visit: visit).overlay(Rectangle().strokeBorder(.white, lineWidth: 4).allowsHitTesting(false))
             Host("garden." + flower) { speaker = $0 }.id(flower)
             Text("\(met.count) of \(Garden.flowers.count) visited").font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
             if last == today || last == today + 1 {
@@ -81,16 +81,19 @@ private struct GardenStage: View {
     /// Who hops.
     let speaker: String
     let met: Set<String>
+    /// Watered in a row: so many blossoms at the front.
+    let days: Int
     let visit: (String) -> Void
     @Environment(\.displayScale) private var scale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(AppSettings.calm) private var calm = false
 
     // Explicit: the memberwise initializer would be private because of the properties above.
-    init(flower: String, speaker: String, met: Set<String>, visit: @escaping (String) -> Void) {
+    init(flower: String, speaker: String, met: Set<String>, days: Int, visit: @escaping (String) -> Void) {
         self.flower = flower
         self.speaker = speaker
         self.met = met
+        self.days = days
         self.visit = visit
     }
 
@@ -136,6 +139,17 @@ private struct GardenStage: View {
                     .frame(width: 78 * unit, height: 90 * unit, alignment: .bottom)
                     .position(x: left + place.x * unit, y: (place.y + 15 - 45) * unit)
                 }
+                Canvas { canvas, _ in
+                    for i in 0..<days {
+                        let x = left + (160 + (CGFloat(i) - CGFloat(days - 1) / 2) * 14) * unit, y = 266 * unit
+                        let colour: Color = i == 6 ? .yellow : Color(red: 1, green: 0.47, blue: 0.6)
+                        // A cross of petals around a white middle
+                        canvas.fill(Path(CGRect(x: x - 3 * unit, y: y - unit, width: 6 * unit, height: 2 * unit)), with: .color(colour))
+                        canvas.fill(Path(CGRect(x: x - unit, y: y - 3 * unit, width: 2 * unit, height: 6 * unit)), with: .color(colour))
+                        canvas.fill(Path(CGRect(x: x - unit, y: y - unit, width: 2 * unit, height: 2 * unit)), with: .color(.white))
+                    }
+                }
+                .allowsHitTesting(false).accessibilityHidden(true)
                 if !calm, !reduceMotion { Weather(season: .blossom) }
             }
         }

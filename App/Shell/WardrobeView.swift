@@ -21,6 +21,7 @@ struct WardrobeView: View {
             Host(Game.last == .deltarune && Pictures.image("talk_spr_face_flowery_0") != nil ? "wardrobe.deltarune" : "wardrobe", choice: [icon, soul, backdrop, song, darkSong, sounds].joined(separator: " "))
             PixelBox(footer: "Achievements unlock more. The soul's colour shows in the menus and in the Battle Dojo. In a fight, souls that change the rules keep their own colours.") {
                 Text("\(have) of \(Cosmetic.all.count)").font(Theme.font(.title2)).foregroundStyle(Color(Theme.yellow))
+                PixelBar(part: Double(have) / Double(Cosmetic.all.count))
             }
             ForEach(Cosmetic.Kind.allCases, id: \.self) { kind in
                 // They are cut from the player's own game.
@@ -29,11 +30,16 @@ struct WardrobeView: View {
                         if kind == .icon, AppIcon.someMissing {
                             PixelButton(title: updater.isChecking ? "Getting the app…" : "Put my icons in") { updater.putIconsIn() }.disabled(updater.isChecking)
                         }
-                        ForEach(Cosmetic.of(kind), id: \.id) { row($0, chosen: choice(kind)) }
+                        let locked = Cosmetic.of(kind).filter { !$0.isUnlocked(by: center.unlocked) }
+                        ForEach(Cosmetic.of(kind).filter { $0.isUnlocked(by: center.unlocked) } + locked.prefix(2), id: \.id) { row($0, chosen: choice(kind)) }
+                        if locked.count > 2 {
+                            Text("and \(locked.count - 2) more to earn").font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey)).padding(.leading, 34)
+                        }
                     }
                 }
             }
         }
+        .onDisappear { News.look(at: "wardrobe") }
     }
 
     private var iconNote: String {
@@ -67,10 +73,10 @@ struct WardrobeView: View {
 
     private func row(_ item: Cosmetic, chosen: Binding<String>) -> some View {
         let unlocked = item.isUnlocked(by: center.unlocked)
-        let worn = Cosmetic.chosen(item.kind).id == item.id
+        let worn = Cosmetic.chosen(item.kind).id == item.id, new = unlocked && News.isNew(item.award, on: "wardrobe")
         return PixelButton(title: unlocked ? item.name : "???", detail: unlocked ? nil : hint(item),
-                           icon: unlocked ? fallback(item.kind) : "icon_lock", picture: unlocked ? picture(item) : nil, mark: worn ? "*" : nil, boxed: false, selected: worn,
-                           spoken: [unlocked ? item.name : "Locked", unlocked ? nil : hint(item), worn ? "chosen" : nil].compactMap { $0 }.joined(separator: ", ")) {
+                           icon: unlocked ? fallback(item.kind) : "icon_lock", picture: unlocked ? picture(item) : nil, mark: worn ? "*" : new ? "NEW" : nil, boxed: false, selected: worn,
+                           spoken: [unlocked ? item.name : "Locked", unlocked ? nil : hint(item), worn ? "chosen" : nil, new ? "new" : nil].compactMap { $0 }.joined(separator: ", ")) {
             guard unlocked else { return }
             chosen.wrappedValue = item.id
             if AppIcon.isMissing(item) { updater.offeringIcons = true } else if item.kind == .icon { AppIcon.apply() }

@@ -49,6 +49,7 @@ final class GameViewController: UIViewController {
 
     private var displayLink: CADisplayLink?
     private var playingSince: CFTimeInterval = 0
+    private var playedNow = 0.0
     private var cancellables: [AnyCancellable] = []
     private var lastTimestamp: CFTimeInterval?
     private var accumulator: CFTimeInterval = 0
@@ -511,6 +512,8 @@ final class GameViewController: UIViewController {
             playingSince = CACurrentMediaTime()
             fastHeld = ControllerManager.shared.fastForward // the button that closed the menu
         } else {
+            playedNow += CACurrentMediaTime() - playingSince
+            Life.sitting = Int(playedNow) / 60
             Stats.played(CACurrentMediaTime() - playingSince, game: game.rawValue, today: Surprises.dayNumber())
             displayLink?.invalidate()
             displayLink = nil
@@ -757,7 +760,7 @@ final class GameViewController: UIViewController {
 
     private func addPauseMenu() {
         guard pauseMenu == nil else { return }
-        let menu = PauseMenu(isDojo: dojo != nil, hasExtras: game.hasUndertaleFeatures,
+        let menu = PauseMenu(isDojo: dojo != nil, hasExtras: game.hasUndertaleFeatures, minutes: Int(playedNow + (running ? CACurrentMediaTime() - playingSince : 0)) / 60,
                              resume: { [weak self] in self?.hideMenu() },
                              extras: { [weak self] in self?.showSettings(.extras) },
                              settings: { [weak self] in self?.showSettings(.main) },
