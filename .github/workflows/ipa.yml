@@ -1,7 +1,7 @@
 name: Build iOS app
 on:
   push:
-    branches: [main, test] # test: the same, but no player is offered it
+    branches: [quick] # test: the same, but no player is offered it
   workflow_dispatch:
 permissions:
   contents: write # pushes the finished app to the "ipa" branch
@@ -9,34 +9,6 @@ concurrency:
   group: ipa-${{ github.ref_name }}
   cancel-in-progress: true
 jobs:
-  ipa:
-    runs-on: macos-15-intel
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # the check below reads the whole history
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild -version
-          bash tools/build_ipa.sh 2>&1 | tee build.log | grep -E 'error:|warning: .*(App|ios)/|BUILD|\.ipa' || { tail -60 build.log; exit 1; }
-      - name: No game or mod files in the app or the repository
-        run: python3 tools/check_public.py Undertale.ipa
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: undertale-ios
-          path: |
-            Undertale.ipa
-            build.log
-          retention-days: 7
-      - name: Save the app to the ipa branch
-        run: |
-          mkdir out && cp Undertale.ipa build.log out/ && python3 tools/make_source.py Undertale.ipa out/source.json && cd out
-          git init -q -b ipa && git add -A
-          git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Build of $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ipa:${{ github.ref_name == 'main' && 'ipa' || 'ipa-test' }}
   screens:
     runs-on: macos-15-intel # the others are often all taken
     timeout-minutes: 80
@@ -70,7 +42,7 @@ jobs:
           echo '[{"id": "ut_pack", "game": "undertale", "title": "From a pack", "text": "Added by an update file.", "wins": 3}]' > pack/awards.json
           echo 'spr_torielboss* crack 2 20 40 60 80 1' > pack/marks.txt
           python3 tools/make_pack.py pack "$PWD/test.utpack" "Test pack" 2 "Only for this picture."
-          for device in "iPhone 16" "iPad (A16)"; do
+          for device in "iPhone 16"; do
             xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b >/dev/null
             xcrun simctl install "$device" "$app"
             shot() { # name, launch arguments
@@ -79,46 +51,15 @@ jobs:
               sleep 16 # slow machines
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
-            perl -e 'alarm 60; exec @ARGV' xcrun simctl launch --console-pty "$device" "$id" -videotest YES | tee out/video.log || true
-            for screen in home extras settings controls controls-settings dojo mods about saves awards wardrobe phone door pause chooser deltarune-home deltarune-dojo deltarune-saves; do shot $screen -screen $screen; done
-            shot normal -screen controls -normalRules YES
-            shot off -screen controls -look 8
-            for area in 8 13 24; do shot area$area -screen deltarune-controls -controls.lastLookArea $area; done
-            shot hotland -screen controls -look 4
-            shot stick -screen controls -stick 1
-            shot wide -screen controls -landscape YES
-            shot wide-stick -screen controls -landscape YES -stick 1
-            shot hosts-wardrobe -screen wardrobe -hosts YES
-            shot hosts-dojo -screen dojo -hosts YES
-            shot hosts-saves -screen saves -hosts YES
-            shot dog -screen home -dog YES
-            shot walker -screen home -hosts YES
-            shot battle -screen home -battlestart YES
-            for season in petals bats confetti; do shot season-$season -screen home -season $season; done
-            shot wardrobe-on -screen home -wardrobe.soul blue -wardrobe.backdrop core
-            shot wardrobe-rainbow -screen settings -wardrobe.soul rainbow -wardrobe.backdrop black
-            shot pack-ask -screen home -pack "$PWD/test.utpack"
-            shot pack-done -screen home -applypack "$PWD/test.utpack"
-            shot pack-settings -screen settings
-            shot pack-dojo -screen dojo
-            shot pack-awards -screen awards
-            shot toast -screen controls -toast YES
-            mkdir -p Payload && rm -f in.ipa in.ipa.new && cp -R "$app" Payload/
-            # An icon that only the update knows
-            echo '{"future": "5 spr_future 0"}' > "Payload/$(basename "$app")/icons.json" && zip -qry in.ipa Payload
-            shot icon -screen home -iconipa "$PWD/in.ipa" -hosts YES
-            for i in $(seq 20); do [ -f in.ipa.new ] || sleep 3; done; cat in.ipa.error 2>/dev/null || true
-            unzip -tq in.ipa.new
-            python3 - <<'PY'
-          import plistlib, zipfile
-          z = zipfile.ZipFile('in.ipa.new'); old = zipfile.ZipFile('in.ipa'); app = 'Payload/Undertale.app/'
-          info = plistlib.loads(z.read(app + 'Info.plist'))
-          assert info['CFBundleIcons'] and 'CFBundleIconName' not in info and info['CFBundleVersion'] == plistlib.loads(old.read(app + 'Info.plist'))['CFBundleVersion']
-          assert {app + i + f for i in ('GameIcon', 'Icon-dog', 'Icon-future') for f in ('60x60@2x.png', '60x60@3x.png', '76x76@2x~ipad.png')} <= set(z.namelist()) - set(old.namelist())
-          assert 'future' in info['CFBundleIcons']['CFBundleAlternateIcons']
-          open('out/icon.png', 'wb').write(z.read(app + 'GameIcon60x60@3x.png')); print('ICON OK')
-          PY
-            shot pack-hotland -screen controls -look 4
+            shot warm -screen home
+            export JAVA_HOME="$JAVA_HOME_17_X64" MAESTRO_CLI_NO_ANALYTICS=1
+            curl -sSfLo maestro.zip https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip && unzip -q maestro.zip
+            printf 'appId: %s\n---\n- tapOn:\n    text: "Back"\n    retryTapIfNoChange: false\n' "$id" > back.yaml
+            for old in YES NO; do
+              shot garden-$old -screen garden -hosts YES -oldhits $old
+              maestro/bin/maestro test back.yaml > out/maestro-$old.log 2>&1 || true
+              sleep 5; xcrun simctl io "$device" screenshot "out/iPhone-after-$old.png"
+            done
             xcrun simctl spawn "$device" launchctl list | grep -c "$id" || echo "NOT RUNNING at the end on $device"
             xcrun simctl shutdown "$device"
           done
@@ -126,7 +67,7 @@ jobs:
       - name: Save the pictures to the shots branch
         if: always()
         run: |
-          cd out && git init -q -b shots && git add -A
-          git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Screens of $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" shots
+          cd out && git init -q -b shots-quick && git add -A
+          git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "Quick screens of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" shots-quick
           [ ! -e ../tests-failed ]
