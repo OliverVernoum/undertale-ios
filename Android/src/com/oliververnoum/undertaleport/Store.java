@@ -73,6 +73,13 @@ final class Store {
     File data(boolean deltarune) { return new File(folder(deltarune), "data.win"); }
     boolean has(boolean deltarune) { return data(deltarune).isFile(); }
 
+    /** From a zip of the player's. The app's own copies do not come back over these. */
+    void addGame(InputStream zip, boolean deltarune, GameZip.Progress more) throws IOException {
+        List<String> places = new ArrayList<>();
+        try { GameZip.add(zip, folder(deltarune), deltarune, part -> Engine.probe(part.getPath()), more, places); }
+        finally { for (String place : places) set("own." + (deltarune ? "deltarune/" : "undertale/") + place, true); }
+    }
+
     String chapters() {
         StringBuilder list = new StringBuilder();
         for (int i = 1; i <= 99; i++) if (new File(folder(true), "chapter" + i + "_windows/data.win").isFile()) list.append(list.length() > 0 ? ", " : "").append(i);
@@ -307,7 +314,7 @@ final class Store {
             if (complete) {
                 double best = r.optDouble("best", Double.MAX_VALUE);
                 if (r.has("best")) lines.add(seconds < best ? "New best! Before: " + time(best) : "Best: " + time(best));
-                if (of > 1 && seconds < best) r.put("splits", new JSONArray(splits)); // none from before version 0.44
+                if (of > 1 && seconds < best) r.put("splits", splits.isEmpty() ? null : new JSONArray(splits)); // none from before version 0.44
                 int streak = r.optInt("streak") + 1;
                 r.put("best", Math.min(best, seconds)).put("noHit", r.optBoolean("noHit") || hits == 0).put("wins", r.optInt("wins") + 1)
                     .put("streak", streak).put("longest", Math.max(streak, r.optInt("longest")));

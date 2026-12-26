@@ -27,8 +27,12 @@ final class Menus {
         if (!any) page.text("The app has no games in it. Zip the game folder of your own copy on a computer, " + (main.tv ? "then choose Add and send it here over your Wi-Fi." : "bring it here, and add it."), Art.WHITE);
         if (!store.has(false)) page.button("Add UNDERTALE", "From a zip of your own copy, version 1.08 for Windows", () -> main.pickGame(false));
         page.button(store.has(true) ? "Add to DELTARUNE" : "Add DELTARUNE", "From its zip files, one or several", () -> main.pickGame(true));
+        if (!any) page.button("Settings", "icon_settings", null, () -> main.open(this::settings));
         return page;
     }
+
+    /** A setting of the dojo that each game has for itself. */
+    private static String own(String key, boolean dr) { return (dr ? "deltarune.dojo." : "dojo.") + key; }
 
     /** The same buttons in the same order as HomeParts.swift. */
     Page home() {
@@ -37,8 +41,8 @@ final class Menus {
         Page page = page(dr ? "DELTARUNE" : "UNDERTALE", dr ? "forge" : "cave").box(null).twoColumns();
         page.button("Play", "icon_play", null, () -> { Game.Run run = new Game.Run(); run.deltarune = dr; main.begin(run); });
         page.button("Battle Dojo", "icon_dojo", null, () -> {
-            if (store.on("dojo.spoilers")) main.open(this::dojo);
-            else main.ask("Spoilers ahead: the battle list names bosses from the whole game.", "Show battles", () -> { store.set("dojo.spoilers", true); main.open(this::dojo); });
+            if (store.on(own("spoilers", dr))) main.open(this::dojo);
+            else main.ask("Spoilers ahead: the battle list names bosses from the whole game.", "Show battles", () -> { store.set(own("spoilers", dr), true); main.open(this::dojo); });
         });
         page.button("Achievements", "icon_awards", null, () -> main.open(this::awards));
         page.button("Wardrobe", "icon_wardrobe", null, () -> main.open(this::wardrobe));
@@ -132,7 +136,7 @@ final class Menus {
         int today = Surprises.dayNumber(), last = store.number("garden.watered", 0), row = store.number("garden.row", 0);
         garden.happy = watered;
         watered = false;
-        if (last == today) page.note(row == 1 ? "Watered today." : "Watered " + row + " days in a row.");
+        if (last == today || last == today + 1) page.note(row == 1 ? "Watered today." : "Watered " + row + " days in a row.");
         else page.box(null).button("Water the flowers", null, () -> {
             int now = Surprises.watered(last, row, today);
             store.set("garden.watered", today);
@@ -223,7 +227,7 @@ final class Menus {
     }
 
     private String key(boolean dr, String name, boolean rush) {
-        return (dr ? "deltarune|" : "undertale|") + name + (dr ? "" : "|LV " + store.number("dojo.level", 1)) + (rush ? store.on("dojo.heal", true) ? "|heal" : "|no heal" : "");
+        return (dr ? "deltarune|" : "undertale|") + name + (dr ? "" : "|LV " + store.number("dojo.level", 1)) + (rush ? store.on(own("heal", dr), true) ? "|heal" : "|no heal" : "");
     }
 
     private static int[] only(List<Battle> all, String group, Integer... kinds) {
@@ -285,13 +289,14 @@ final class Menus {
                 for (int id : rush.getValue()) order.add(id);
                 break;
             }
-            if (store.on("dojo.shuffle")) Collections.shuffle(order);
+            run.shuffled = store.on(own("shuffle", dr));
+            if (run.shuffled) Collections.shuffle(order);
             run.deltarune = dr;
             run.battles = order.stream().mapToInt(i -> i).toArray();
             run.mewMew = picked.contains(MEW);
             run.level = store.number("dojo.level", 1);
             run.practice = store.number("dojo.practice", 0);
-            run.heal = store.on("dojo.heal", true);
+            run.heal = store.on(own("heal", dr), true);
             run.slow = store.on("dojo.slow");
             run.hits = store.number("dojo.hits", 0);
             run.noItems = store.on("dojo.noItems");
@@ -307,7 +312,7 @@ final class Menus {
             for (int i = 0; i < 20; i++) { levels[i] = i + 1; names[i] = "LV " + (i + 1); }
             page.pick("Your LV", "dojo.level", 1, levels, names);
         }
-        page.toggle("Heal between fights", null, "dojo.heal", true, main::refresh).toggle("Random order", null, "dojo.shuffle", false, null)
+        page.toggle("Heal between fights", null, own("heal", dr), true, main::refresh).toggle("Random order", null, own("shuffle", dr), false, null)
             .toggle("Show times in a rush", "After each fight, beside your best run.", "dojo.splits", true, null)
             .pick("Practice", "dojo.practice", 0, new int[] { 0, 1, 2 }, new String[] { "Off", "No damage", "Endless HP" })
             .toggle("Slow motion", null, "dojo.slow", false, null).note("Practice and slow motion are not recorded.");
@@ -537,7 +542,7 @@ final class Menus {
         page.toggle("Tap instead of hold", "One press starts it, the next ends it.", "controls.fastTap", false, null)
             .pick("Speed", "controls.fastSpeed", 3, new int[] { 2, 3, 4 }, new String[] { "2x", "3x", "4x" })
             .toggle("Speed up music too", "Keeps scenes that follow the music in step.", "controls.fastMusic", true, null)
-            .note(main.tv ? "Hold fast-forward on the remote, or R1 or R2 on a controller." : "Hold the >> button, R1 or R2 on a controller, fast-forward on a remote, or Tab on a keyboard.");
+            .note(main.tv ? "Fast-forward on the remote, or R1 or R2 on a controller." : "The >> button, R1 or R2 on a controller, fast-forward on a remote, or Tab on a keyboard.");
         if (main.tv) remoteKeys(page.box("Remote and controller")); else page.box("Controller");
         if (main.touch) page.toggle("Hide touch controls when one is used", null, "controls.hide", true, main::showControls);
         else if (!main.tv) page.text("On a remote: OK is Z, play/pause is X, the menu button is C, back pauses.", Art.WHITE);
@@ -565,7 +570,7 @@ final class Menus {
     }
 
     private Page mods() {
-        String[][] kinds = { { "Colour mod", "A data.win with coloured sprites." }, { "Mad Mew Mew", "mewmew.pck, made by the project's tool." },
+        String[][] kinds = { { "Colour mod", "A data.win with coloured sprites." }, { "Mad Mew Mew", "MMMP.exe, or a .pck made from it." },
             { "Border mod", "Without it, borders are our own designs." }, { "Her picture", "A PNG for Mad Mew Mew's Detailed look." } };
         Page page = page("MOD FILES", "marsh");
         for (int i = 0; i < kinds.length; i++) {

@@ -110,6 +110,7 @@ public final class MainActivity extends Activity {
         toast.setAlpha(0);
         FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         top.topMargin = (int) ((tv ? 32 : 12) * getResources().getDisplayMetrics().density);
+        toast.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         root.addView(toast, top);
         menus = new FrameLayout(this);
         root.addView(menus, new FrameLayout.LayoutParams(-1, -1));
@@ -129,6 +130,8 @@ public final class MainActivity extends Activity {
         LinkedHashMap<String, Long> missing = store.missing();
         if (missing.isEmpty()) { home(); makeLook(); pictures.makeIfNeeded(); } else unpack(missing);
         if (store.on("updates.look", true)) updates.look(true);
+        // Android may have closed the app while its file picker was open: the answer still belongs to the same game
+        if (state != null) { deltarune = state.getBoolean("deltarune"); adding = state.getBoolean("adding"); modKind = state.getInt("modKind"); }
         // Only in the build for the emulator, see tools/try.sh
         File clip = new File(store.folder(false), "test-small.mp4");
         if (clip.isFile()) { store.set("test.dog", true); store.set("icon.asked", true); }
@@ -218,11 +221,21 @@ public final class MainActivity extends Activity {
         }, "files").start();
     }
 
+    private boolean lookWaits, drawing;
+
+    /** There is something to draw on. */
+    void canDraw() {
+        drawing = true;
+        if (lookWaits && !inGame) makeLook();
+    }
+
     /** Once for each copy of UNDERTALE, unless the app brought its look along. Raise the number when extras_look.c makes something new. */
     private void makeLook() {
         File data = store.data(false), out = new File(getCacheDir(), "Look");
         String wanted = "3 " + data.length();
         if (!data.isFile() || art.cameAlong || busy || wanted.equals(store.prefs.getString("look.from", ""))) return;
+        lookWaits = !front || !drawing || !gl.getHolder().getSurface().isValid(); // nothing can be drawn now: again when it can
+        if (lookWaits) return;
         store.set("look.from", wanted); // also when it fails: the app then keeps its own instead of trying at every start
         Store.delete(out);
         out.mkdirs();
@@ -291,7 +304,7 @@ public final class MainActivity extends Activity {
     private void addGames(ArrayList<Uri> files) {
         boolean dr = adding;
         work("Adding " + (dr ? "DELTARUNE." : "UNDERTALE."), 0, more -> {
-            for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { GameZip.add(in, store.folder(dr), dr, part -> Engine.probe(part.getPath()), more); }
+            for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { store.addGame(in, dr, more); }
             if (!dr) return "UNDERTALE is ready. You can delete the file you picked.";
             return "DELTARUNE has these chapters now: " + store.chapters() + ". You can delete the files you picked.";
         });
@@ -793,9 +806,17 @@ public final class MainActivity extends Activity {
 
     // ===[ Android ]===
 
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("deltarune", deltarune);
+        state.putBoolean("adding", adding);
+        state.putInt("modKind", modKind);
+    }
+
     @Override protected void onResume() {
         super.onResume();
         front = true;
+        root.post(() -> { if (drawing) canDraw(); updates.ask(); });
         discord.front(true);
         gl.onResume();
         music.update();

@@ -25,8 +25,11 @@ struct Challenge: Equatable {
         rules.hits > 0 ? "Three hits end it" : rules.noItems ? "No items" : "1.5x speed"
     }
 
-    /// Days since 1970 by the player's own calendar.
-    static func day(of date: Date = Date(), in calendar: Calendar = .current) -> Int {
+    /// In the player's time zone. Not `Calendar.current`: a Japanese or Buddhist one counts other years.
+    private static var gregorian: Calendar { Calendar(identifier: .gregorian) }
+
+    /// Days since 1970 by the player's own clock.
+    static func day(of date: Date = Date(), in calendar: Calendar = gregorian) -> Int {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC") ?? .current

@@ -110,7 +110,6 @@ final class GameViewController: UIViewController {
         previewPicture.isHidden = preview == nil
         view.addSubview(previewPicture)
         view.addSubview(controls)
-        toast.appeared = { bs_award_sound() }
 
         loadingLabel.text = editOnly || preview != nil ? "" : "Loading…"
         loadingLabel.textColor = .white
@@ -133,7 +132,7 @@ final class GameViewController: UIViewController {
         pauseButton.addAction(UIAction { [weak self] _ in self?.showMenu() }, for: .touchUpInside)
         view.addSubview(pauseButton)
 
-        fastButton.accessibilityLabel = "Fast-forward, hold"
+        fastButton.accessibilityLabel = "Fast-forward"
         fastButton.contentHorizontalAlignment = .fill
         fastButton.contentVerticalAlignment = .fill
         fastButton.imageView?.layer.magnificationFilter = .nearest
@@ -510,6 +509,7 @@ final class GameViewController: UIViewController {
             link.add(to: .main, forMode: .common)
             displayLink = link
             playingSince = CACurrentMediaTime()
+            fastHeld = ControllerManager.shared.fastForward // the button that closed the menu
         } else {
             Stats.played(CACurrentMediaTime() - playingSince, game: game.rawValue, today: Surprises.dayNumber())
             displayLink?.invalidate()
@@ -623,7 +623,10 @@ final class GameViewController: UIViewController {
         while let id = bs_take_award() { ids.append(String(cString: id)) }
         guard !ids.isEmpty else { return }
         let new = AwardCenter.shared.unlock(ids: ids)
-        if UserDefaults.standard.object(forKey: AwardCenter.popUps) as? Bool ?? true { toast.show(new) }
+        if UserDefaults.standard.object(forKey: AwardCenter.popUps) as? Bool ?? true, !new.isEmpty {
+            bs_award_sound()
+            toast.show(new)
+        }
     }
 
     private var splits: [Double] = []
@@ -634,7 +637,7 @@ final class GameViewController: UIViewController {
         guard let dojo, dojo.battles.count > 1, dojoWon > splits.count else { return }
         splits.append(dojoSteps)
         guard splits.count < dojo.battles.count, UserDefaults.standard.object(forKey: DojoRecords.showSplits) as? Bool ?? true else { return }
-        let best = dojo.isPractice ? nil : dojo.title.flatMap { DojoRecords.all()[$0]?.splits }
+        let best = dojo.isPractice || dojo.shuffled ? nil : dojo.title.flatMap { DojoRecords.all()[$0]?.splits }
         toast.show(heading: "\(splits.count) of \(dojo.battles.count) won", title: DojoRecords.split(splits, best: best))
     }
 
@@ -642,7 +645,7 @@ final class GameViewController: UIViewController {
         guard let dojo else { return }
         let won = dojoWon
         if won > splits.count { splits.append(dojoSteps) }
-        Self.dojoResult = DojoResult(won: Int(won), of: dojo.battles.count, seconds: dojoSteps, hits: dojoHits, splits: splits)
+        Self.dojoResult = DojoResult(won: Int(won), of: dojo.battles.count, seconds: dojoSteps, hits: dojoHits, splits: dojo.shuffled ? [] : splits)
         if let day = dojo.challenge, Self.dojoResult?.complete == true { ChallengeLog.win(day, game: game) }
     }
 
@@ -670,6 +673,7 @@ final class GameViewController: UIViewController {
         Self.dojoResult = nil
         dojoSteps = 0
         dojoHits = 0
+        splits = []
         bs_set_dojo_rules(dojo?.rules.noItems == true ? UInt32(BS_RULE_NO_ITEMS) : 0)
         bs_set_practice(Int32(dojo?.practice.rawValue ?? 0))
         bs_set_awards(dojo == nil ? AwardCenter.shared.watched(in: game) : "")

@@ -17,6 +17,8 @@ struct DojoRun: Equatable {
     var challenge: Int?
     /// What a record is kept under; nil for a mix picked by hand.
     var title: String?
+    /// Fights in another order than that of the record: the times after each cannot be compared.
+    var shuffled = false
     var isPractice: Bool { practice != BS_PRACTICE_OFF || slow }
 }
 
@@ -157,7 +159,7 @@ struct DojoView: View {
                         detail: picked.isEmpty ? nil : "\(picked.count) fight\(picked.count == 1 ? "" : "s")") {
                 let order = rushes.first { !$0.isLucky && Set($0.battles) == picked }?.battles ?? battles.map(\.id).filter(picked.contains)
                 start(DojoRun(battles: shuffle ? order.shuffled() : order, level: Int32(level), heal: heal,
-                              practice: BSPractice(UInt32(practice)), slow: slow, rules: DojoRules(hits: hits, noItems: noItems, fast: fast), title: title))
+                              practice: BSPractice(UInt32(practice)), slow: slow, rules: DojoRules(hits: hits, noItems: noItems, fast: fast), title: title, shuffled: shuffle))
             }
             .disabled(picked.isEmpty)
             if game == .undertale {

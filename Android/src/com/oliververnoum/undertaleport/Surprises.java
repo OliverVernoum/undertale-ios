@@ -35,8 +35,8 @@ final class Surprises {
     /** The garden's sky, by the hour. */
     static String sky(int hour) { return hour >= 7 && hour < 17 ? "day" : hour >= 5 && hour < 21 ? "dusk" : "night"; }
 
-    /** Days in a row that the garden was watered, with today. Days are counted from any one day on. */
-    static int watered(int last, int row, int today) { return last == today ? row : last == today - 1 ? row + 1 : 1; }
+    /** Days in a row that the garden was watered, with today. `last` is tomorrow after a flight to the west. Days are counted from any one day on. */
+    static int watered(int last, int row, int today) { return last == today || last == today + 1 ? row : last == today - 1 ? row + 1 : 1; }
 
     /** The numbers on the page of the achievements: { what, how much }. `records` are those of the dojo. */
     static List<String[]> stats(String game, int seconds, int days, org.json.JSONObject records) {

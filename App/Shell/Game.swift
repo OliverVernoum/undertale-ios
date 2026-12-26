@@ -104,7 +104,7 @@ enum Game: String, CaseIterable, Decodable {
         switch self {
         case .undertale:
             return ["file0", "file8", "file9", "undertale.ini", "config.ini"].contains(name)
-                || name.hasPrefix("system_information_")
+                || name.hasPrefix("system_information_") || name.hasPrefix("extras_") && name.hasSuffix(".ini")
         case .deltarune:
             return name.hasPrefix("filech") || name == "dr.ini" || name == "true_config.ini"
                 || (name.hasSuffix(".ini") && (name.hasPrefix("keyconfig_") || name.hasPrefix("config_")))

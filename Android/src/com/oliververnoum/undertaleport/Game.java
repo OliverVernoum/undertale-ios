@@ -14,7 +14,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         boolean deltarune;
         int[] battles;
         int level = 1, practice;
-        boolean heal = true, slow, mewMew, noItems, fast;
+        boolean heal = true, slow, mewMew, noItems, fast, shuffled;
         /** 0 = as many as you can take. */
         int hits;
         /** The day it is the challenge of, 0 = none. */
@@ -53,7 +53,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         }
     }
 
-    @Override public void onSurfaceChanged(GL10 gl, int w, int h) { screenW = w; screenH = h; }
+    @Override public void onSurfaceChanged(GL10 gl, int w, int h) { screenW = w; screenH = h; main.runOnUiThread(main::canDraw); }
 
     @Override public void onDrawFrame(GL10 gl) {
         if (active && run != null) tick();
@@ -175,7 +175,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         if (r.battles == null || r.battles.length < 2 || Engine.dojoWon(r.deltarune) <= splits.size()) return;
         splits.add(seconds);
         if (splits.size() >= r.battles.length || !main.store.on("dojo.splits", true)) return;
-        String heading = splits.size() + " of " + r.battles.length + " won", text = Store.split(splits, r.isPractice() ? null : main.store.bestSplits(r.title));
+        String heading = splits.size() + " of " + r.battles.length + " won", text = Store.split(splits, r.isPractice() || r.shuffled ? null : main.store.bestSplits(r.title));
         main.runOnUiThread(() -> main.toast(heading, text, null));
     }
 
@@ -186,7 +186,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         if (r.battles != null) {
             int won = Engine.dojoWon(r.deltarune);
             if (won > splits.size()) splits.add(seconds);
-            result = main.store.finish(won, r.battles.length, seconds, hits, splits, r.title, r.isPractice());
+            result = main.store.finish(won, r.battles.length, seconds, hits, r.shuffled ? new ArrayList<>() : splits, r.title, r.isPractice());
             if (r.challenge != 0 && won == r.battles.length) {
                 main.store.winChallenge(r.challenge, r.deltarune);
                 result = (result == null ? "" : result + "\n") + "Challenge of the day: " + main.store.challengeSummary(r.challenge, r.deltarune);

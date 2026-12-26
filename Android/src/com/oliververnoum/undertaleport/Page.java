@@ -181,6 +181,7 @@ final class Page extends FrameLayout {
         // On a television nobody taps
         java.util.function.UnaryOperator<String> seen = line -> main.tv ? line.replaceAll("\\btapped\\b", "poked").replaceAll("\\btap\\b", "poke") : line;
         String[] now = { text };
+        View[] row = new View[1];
         Pixels[] head = new Pixels[1];
         Runnable type = () -> {
             String line = now[0];
@@ -188,6 +189,7 @@ final class Page extends FrameLayout {
             if (!clip.isEmpty()) main.music.speak(clip, 1);
             Bitmap[] face = speaker == null ? new Bitmap[0] : speaker.apply(line);
             String shownLine = seen.apply(line);
+            row[0].setContentDescription(shownLine);
             android.text.SpannableString letters = new android.text.SpannableString(shownLine);
             android.text.style.ForegroundColorSpan none = new android.text.style.ForegroundColorSpan(0);
             view[0].post(new Runnable() { // the hidden rest keeps the box from growing
@@ -209,17 +211,18 @@ final class Page extends FrameLayout {
             now[0] = next;
             type.run();
         });
-        FrameLayout row = lastRow;
-        view[0] = (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(0);
+        FrameLayout whole = lastRow;
+        row[0] = whole;
+        view[0] = (TextView) ((LinearLayout) whole.getChildAt(0)).getChildAt(0);
         if (speaker != null) {
             Bitmap first = speaker.apply(text)[0];
             head[0] = new Pixels(first, false);
-            ((LayoutParams) row.getChildAt(0).getLayoutParams()).leftMargin = px(80);
-            row.setMinimumHeight(px(88));
+            ((LayoutParams) whole.getChildAt(0).getLayoutParams()).leftMargin = px(80);
+            whole.setMinimumHeight(px(88));
             int side = Math.max(1, px(72) / first.getWidth()) * first.getWidth(); // whole pixels stay square
             LayoutParams at = new LayoutParams(side, side, Gravity.CENTER_VERTICAL | Gravity.LEFT);
             at.leftMargin = (px(72) - side) / 2;
-            row.addView(head[0], at);
+            whole.addView(head[0], at);
         }
         type.run();
         return this;
@@ -388,6 +391,7 @@ final class Page extends FrameLayout {
             boolean on = !now.getAsBoolean();
             set.accept(on);
             state[0].setText(on ? "[ON]" : "[OFF]");
+            ((View) state[0].getParent()).setContentDescription(title + (note != null ? ", " + note : "") + (on ? ", on" : ", off"));
             main.settingsChanged();
             if (after != null) after.run();
         });

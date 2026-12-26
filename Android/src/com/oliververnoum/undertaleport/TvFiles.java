@@ -89,7 +89,7 @@ final class TvFiles implements Receive.Handler {
             if (kind.equals("undertale") || kind.equals("deltarune")) {
                 if (!name.toLowerCase(Locale.ROOT).endsWith(".zip")) throw new IOException("This wants a zip.");
                 boolean dr = kind.equals("deltarune");
-                GameZip.add(counted, main.store.folder(dr), dr, part -> Engine.probe(part.getPath()), null);
+                main.store.addGame(counted, dr, null);
                 games = true;
                 answer = dr ? "DELTARUNE has these chapters now: " + main.store.chapters() + "." : "UNDERTALE is ready.";
             } else if (kind.startsWith("saves-")) {

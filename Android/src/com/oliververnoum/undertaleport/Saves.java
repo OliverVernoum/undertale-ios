@@ -85,7 +85,7 @@ final class Saves {
     // ===[ Bringing saves in ]===
 
     private boolean isSave(String name) {
-        if (!deltarune) return name.matches("file\\d+|undertale\\.ini|config\\.ini|system_information_\\d+");
+        if (!deltarune) return name.matches("file\\d+|undertale\\.ini|config\\.ini|system_information_\\d+|extras_\\w+\\.ini");
         return name.matches("filech\\d+_\\d+|dr\\.ini|true_config\\.ini|(keyconfig|config)_\\d+\\.ini");
     }
 

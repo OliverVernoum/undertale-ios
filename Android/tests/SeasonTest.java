@@ -9,7 +9,7 @@ public final class SeasonTest {
             if (!java.util.Objects.equals(Surprises.season((int) day[0], dark == 1), day[1 + dark])) throw new AssertionError(day[0] + " " + dark);
         for (Object[] hour : new Object[][] { { 0, "night" }, { 4, "night" }, { 5, "dusk" }, { 7, "day" }, { 16, "day" }, { 17, "dusk" }, { 20, "dusk" }, { 21, "night" } })
             if (!Surprises.sky((int) hour[0]).equals(hour[1])) throw new AssertionError(hour[0]);
-        for (int[] day : new int[][] { { 0, 0, 9, 1 }, { 9, 3, 9, 3 }, { 8, 3, 9, 4 }, { 7, 3, 9, 1 }, { 10, 3, 9, 1 } })
+        for (int[] day : new int[][] { { 0, 0, 9, 1 }, { 9, 3, 9, 3 }, { 8, 3, 9, 4 }, { 7, 3, 9, 1 }, { 10, 3, 9, 3 }, { 11, 3, 9, 1 } })
             if (Surprises.watered(day[0], day[1], day[2]) != day[3]) throw new AssertionError(day[0]);
         StringBuilder stats = new StringBuilder();
         for (String[] one : Surprises.stats("deltarune", 7500, 2, new org.json.JSONObject("{\"deltarune|A|LV 1\": {\"wins\": 2, \"noHit\": true, \"longest\": 2}, \"deltarune|B|LV 1\": {\"wins\": 1, \"longest\": 1}, \"undertale|A|LV 1\": {\"wins\": 9}}"))) stats.append(one[1]).append(';');

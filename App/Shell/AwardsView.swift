@@ -67,7 +67,7 @@ struct AwardsView: View {
             }
             PixelBox(header: "Your numbers") {
                 ForEach(Stats.lines(game: game.rawValue), id: \.name) { one in
-                    PixelButton(title: one.name, mark: one.value, boxed: false) {}
+                    PixelButton(title: one.name, mark: one.value, boxed: false, spoken: "\(one.name), \(one.value)") {}
                 }
             }
             PixelBox {
@@ -92,8 +92,6 @@ struct AwardsView: View {
 final class AwardToast: UIView {
     private let heading = UILabel(), title = UILabel(), picture = UIImageView()
     private var waiting: [(String, String, UIImage?)] = []
-    /// Called for each as it appears.
-    var appeared: () -> Void = {}
 
     init() {
         super.init(frame: .zero)
@@ -142,7 +140,6 @@ final class AwardToast: UIView {
         picture.frame = CGRect(x: 10, y: 10, width: 44, height: 44)
         heading.frame = CGRect(x: 12 + side, y: 8, width: width - 24 - side, height: 20)
         title.frame = CGRect(x: 12 + side, y: 30, width: width - 24 - side, height: 26)
-        appeared()
         UIAccessibility.post(notification: .announcement, argument: "\(heading.text ?? ""): \(title.text ?? "")")
         UIView.animate(withDuration: 0.2) { self.alpha = 1 } completion: { _ in
             UIView.animate(withDuration: 0.3, delay: 3) { self.alpha = 0 } completion: { _ in self.showNext() }

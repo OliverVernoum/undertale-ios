@@ -173,8 +173,8 @@ enum Surprises {
         return lines[luck % lines.count]
     }
 
-    /// Days in a row that the garden was watered, with today. Days are counted from any one day on.
-    static func watered(last: Int, row: Int, today: Int) -> Int { last == today ? row : last == today - 1 ? row + 1 : 1 }
+    /// Days in a row that the garden was watered, with today. `last` is tomorrow after a flight to the west. Days are counted from any one day on.
+    static func watered(last: Int, row: Int, today: Int) -> Int { last == today || last == today + 1 ? row : last == today - 1 ? row + 1 : 1 }
 
     /// The number of a day in this time zone.
     static func dayNumber(_ date: Date = Date(), in zone: TimeZone = .current) -> Int {

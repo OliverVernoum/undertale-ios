@@ -163,8 +163,8 @@ final class GameTests: XCTestCase {
             }
             return Data(body + table + join((0x06054B50, 4), (0, 2), (0, 2), (files.count, 2), (files.count, 2), (table.count, 4), (body.count, 4), (0, 2)))
         }
-        let mixed = zip([("UNDERTALE/File0", "a"), ("../../undertale.ini", "b"), ("readme.txt", "no"), ("DELTARUNE\\filech1_0", "c"), ("__MACOSX/._file0", "no")])
-        XCTAssertEqual(try Game.undertale.saves(inZip: mixed), ["file0": Data("a".utf8), "undertale.ini": Data("b".utf8)])
+        let mixed = zip([("UNDERTALE/File0", "a"), ("../../undertale.ini", "b"), ("extras_titles.ini", "d"), ("readme.txt", "no"), ("DELTARUNE\\filech1_0", "c"), ("__MACOSX/._file0", "no")])
+        XCTAssertEqual(try Game.undertale.saves(inZip: mixed), ["file0": Data("a".utf8), "undertale.ini": Data("b".utf8), "extras_titles.ini": Data("d".utf8)])
         XCTAssertEqual(try Game.deltarune.saves(inZip: zip([("x/filech1_0", "c"), ("x/empty_0", "")])), ["filech1_0": Data("c".utf8), "empty_0": Data()])
         XCTAssertThrowsError(try Game.undertale.saves(inZip: zip([("file0", "a")], claim: 1 << 30)))
         XCTAssertThrowsError(try Game.undertale.saves(inZip: Data("not a zip".utf8)))
@@ -299,7 +299,7 @@ final class GameTests: XCTestCase {
             try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour)))
         }
         for (hour, sky) in [(0, Surprises.Sky.night), (4, .night), (5, .dusk), (7, .day), (16, .day), (17, .dusk), (20, .dusk), (21, .night)] { XCTAssertEqual(Surprises.sky(hour: hour), sky) }
-        for (last, row, now) in [(0, 0, 1), (9, 3, 3), (8, 3, 4), (7, 3, 1), (10, 3, 1)] { XCTAssertEqual(Surprises.watered(last: last, row: row, today: 9), now) }
+        for (last, row, now) in [(0, 0, 1), (9, 3, 3), (8, 3, 4), (7, 3, 1), (10, 3, 3), (11, 3, 1)] { XCTAssertEqual(Surprises.watered(last: last, row: row, today: 9), now) }
         let zone = try XCTUnwrap(TimeZone(secondsFromGMT: 3600))
         XCTAssertEqual(Surprises.dayNumber(Date(timeIntervalSince1970: 86400 - 3601), in: zone), 0)
         XCTAssertEqual(Surprises.dayNumber(Date(timeIntervalSince1970: 86400 - 3600), in: zone), 1)

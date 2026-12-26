@@ -88,7 +88,7 @@ enum DojoRecords {
                 if let best = record.best {
                     lines.append(result.seconds < best ? "New best! Before: \(DojoRecord.time(best))" : "Best: \(DojoRecord.time(best))")
                 }
-                if result.of > 1, result.seconds < record.best ?? .infinity { record.splits = result.splits }
+                if result.of > 1, result.seconds < record.best ?? .infinity { record.splits = result.splits.isEmpty ? nil : result.splits }
                 record.best = min(record.best ?? .infinity, result.seconds)
                 record.noHit = record.noHit || result.hits == 0
                 record.wins += 1

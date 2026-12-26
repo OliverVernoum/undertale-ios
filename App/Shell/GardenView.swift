@@ -44,7 +44,7 @@ struct GardenView: View {
             GardenStage(flower: flower, speaker: speaker, met: met, visit: visit).overlay(Rectangle().strokeBorder(.white, lineWidth: 4).allowsHitTesting(false))
             Host("garden." + flower) { speaker = $0 }.id(flower)
             Text("\(met.count) of \(Garden.flowers.count) visited").font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
-            if last == today {
+            if last == today || last == today + 1 {
                 Text(row == 1 ? "Watered today." : "Watered \(row) days in a row.").font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey))
             } else {
                 PixelButton(title: "Water the flowers", action: water)

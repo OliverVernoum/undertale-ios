@@ -30,7 +30,7 @@ struct ControlsSettingsView: View {
                 }
                 PixelButton(title: "Reset layout") { confirmingReset = true }
             }
-            PixelBox(header: "Fast-forward", footer: "Hold the >> button, R1 or R2 on a controller, or Tab on a keyboard.") {
+            PixelBox(header: "Fast-forward", footer: "The >> button, R1 or R2 on a controller, or Tab on a keyboard.") {
                 PixelToggle(title: "Tap instead of hold", note: "One press starts it, the next ends it.", isOn: $settings.fastTap)
                 PixelToggle(title: "Show the button", isOn: $settings.fastButton)
                 PixelPicker(title: "Speed", selection: $settings.fastSpeed, options: (2...4).map { (value: $0, name: "\($0)x") })
