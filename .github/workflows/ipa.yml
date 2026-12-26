@@ -52,7 +52,7 @@ jobs:
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
             shot warm -screen home
-            export JAVA_HOME="$JAVA_HOME_17_X64" MAESTRO_CLI_NO_ANALYTICS=1
+            export JAVA_HOME="$JAVA_HOME_17_X64" MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=900000
             curl -sSfLo maestro.zip https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip && unzip -q maestro.zip
             printf 'appId: %s\n---\n- tapOn:\n    text: "Back"\n    retryTapIfNoChange: false\n' "$id" > back.yaml
             for old in YES NO; do
