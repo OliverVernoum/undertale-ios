@@ -80,6 +80,19 @@ final class Pictures {
         return android.os.Build.VERSION.SDK_INT >= 26 ? main.getSystemService(android.content.pm.ShortcutManager.class) : null;
     }
 
+    /** What a long press on the app's icon offers: each game, with where the player is. */
+    void quickStarts(Menus pages) {
+        if (shortcuts() == null) return;
+        List<android.content.pm.ShortcutInfo> list = new ArrayList<>();
+        for (boolean dr : new boolean[] { false, true }) if (main.store.has(dr)) {
+            String name = dr ? "DELTARUNE" : "UNDERTALE", where = pages.there(dr, null);
+            list.add(new android.content.pm.ShortcutInfo.Builder(main, dr ? "deltarune" : "undertale").setShortLabel(name).setLongLabel(where == null ? name : name + ": " + where)
+                .setRank(list.size()).setIcon(android.graphics.drawable.Icon.createWithBitmap(main.art.heart(0, false)))
+                .setIntent(new android.content.Intent(android.content.Intent.ACTION_MAIN).setClass(main, MainActivity.class).putExtra("play", dr ? "deltarune" : "undertale")).build());
+        }
+        try { shortcuts().setDynamicShortcuts(list); } catch (IllegalStateException e) { android.util.Log.w("Shortcuts", e); } // the phone is locked
+    }
+
     boolean canPin() { return shortcuts() != null && shortcuts().isRequestPinShortcutSupported(); }
 
     private boolean isPinned() {

@@ -182,14 +182,21 @@ final class Page extends FrameLayout {
         ((TextView) words.getChildAt(0)).setTextSize(main.tv ? 30 : 26);
         if (detail != null) { ((TextView) words.getChildAt(1)).setTextColor(Art.WHITE); ((TextView) words.getChildAt(1)).setTextSize(main.tv ? 20 : 16); }
         lastRow.setMinimumHeight(px(92));
+        over = lastRow;
     }
+
+    /** The wide button over the tiles: down from it goes to the left one. */
+    private View over;
 
     /** The small buttons that follow have their picture over the words and stand two beside each other. */
     Page tiles() { pairs = true; pair = null; return this; }
 
     void tile(String title, String icon, String mark, Runnable action) {
-        row(title, null, null, true, false, action);
+        if (main.tv) button(title, icon, mark, action); // three rows of pictures over words are too high there
+        else row(title, null, null, true, false, action);
         FrameLayout row = lastRow;
+        if (over != null) { row.setId(View.generateViewId()); over.setNextFocusDownId(row.getId()); over = null; }
+        if (main.tv) return;
         row.setPadding(px(6), px(8), px(6), px(8));
         row.setMinimumHeight(px(68));
         TextView name = (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(0);
@@ -197,7 +204,7 @@ final class Page extends FrameLayout {
         name.setSingleLine();
         Bitmap picture = main.art.icon(icon, Art.ORANGE);
         if (picture != null) {
-            ((LayoutParams) row.getChildAt(0).getLayoutParams()).topMargin = px(30);
+            ((LayoutParams) row.getChildAt(0).getLayoutParams()).gravity = Gravity.BOTTOM;
             row.addView(new Pixels(picture, false), new LayoutParams(px(24), px(24), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         }
         if (mark == null) return;

@@ -141,7 +141,7 @@ private struct GardenStage: View {
                 }
                 Canvas { canvas, _ in
                     for i in 0..<days {
-                        let x = left + (160 + (CGFloat(i) - CGFloat(days - 1) / 2) * 14) * unit, y = 266 * unit
+                        let x = left + (160 + (CGFloat(i) - CGFloat(days - 1) / 2) * 14) * unit, y = 278 * unit
                         let colour: Color = i == 6 ? .yellow : Color(red: 1, green: 0.47, blue: 0.6)
                         // A cross of petals around a white middle
                         canvas.fill(Path(CGRect(x: x - 3 * unit, y: y - unit, width: 6 * unit, height: 2 * unit)), with: .color(colour))

@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 @main
 struct UndertaleApp: App {
+    @UIApplicationDelegateAdaptor(QuickStart.Delegate.self) private var delegate
     @StateObject private var model = AppModel()
 
     var body: some Scene {
@@ -218,6 +219,17 @@ struct RootView: View {
         .updateDialogs(isActive: !model.showSettings && looks.progress == nil && library.message == nil
             && [.home, .chooser, .deltaruneHome, .wardrobe, .phone, .garden, .page(.extras)].contains(model.screen))
         .onOpenURL { UpdatePacks.shared.open($0) }
+        .onReceive(QuickStart.shared.$wanted) { game in
+            guard let game else { return }
+            Task { // not while the value is still being set
+                QuickStart.shared.wanted = nil
+                // While a game is open, the app only comes to the front
+                guard !isPlaying, looks.progress == nil, !library.isImporting, library.has(game) else { return }
+                model.showSettings = false
+                model.open(game)
+                model.begin(.playing)
+            }
+        }
         .onAppear {
             updateMusic(model.screen)
             Idle.watch()
@@ -230,6 +242,7 @@ struct RootView: View {
         }
         .onChange(of: library.isImporting) { looks.makeIfNeeded() }
         .onChange(of: model.screen) { _, screen in updateMusic(screen) }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in QuickStart.offer(model) }
         // A newly imported or removed game changes which song file there is.
         .onChange(of: library.hasImported) { MenuMusic.shared.update() }
         .sheet(isPresented: $model.showSettings, onDismiss: {

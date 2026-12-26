@@ -132,6 +132,7 @@ public final class MainActivity extends Activity {
         if (missing.isEmpty()) { home(); makeLook(); pictures.makeIfNeeded(); } else unpack(missing);
         if (store.on("updates.look", true)) updates.look(true);
         // Android may have closed the app while its file picker was open: the answer still belongs to the same game
+        if (state == null) want(getIntent());
         if (state != null) { deltarune = state.getBoolean("deltarune"); adding = state.getBoolean("adding"); modKind = state.getInt("modKind"); }
         // Only in the build for the emulator, see tools/try.sh
         File clip = new File(store.folder(false), "test-small.mp4");
@@ -228,6 +229,26 @@ public final class MainActivity extends Activity {
     void canDraw() {
         drawing = true;
         if (lookWaits && !inGame) makeLook();
+        quick();
+    }
+
+    /** From a long press on the app's icon: the game to go straight into. */
+    private String wanted;
+
+    private void want(Intent intent) { if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) wanted = intent.getStringExtra("play"); }
+
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); want(intent); }
+
+    private void quick() {
+        boolean dr = "deltarune".equals(wanted), go = wanted != null && !inGame && !busy && !lively.isStarting() && store.has(dr);
+        wanted = null; // while a game is open, the app only comes to the front
+        if (!go) return;
+        home();
+        deltarune = dr;
+        open(pages::home);
+        Game.Run run = new Game.Run();
+        run.deltarune = dr;
+        begin(run);
     }
 
     /** Once for each copy of UNDERTALE, unless the app brought its look along. Raise the number when extras_look.c makes something new. */
@@ -843,6 +864,7 @@ public final class MainActivity extends Activity {
         tvFiles.leftUnless(null);
         if (tv && !stack.isEmpty() && page != null && "SEND FILES".equals(page.getTag())) back(); // its server is gone
         discord.front(false);
+        if (!tv) pictures.quickStarts(pages);
         pause();
         gl.queueEvent(music::stop);
         gl.onPause(); // waits until what was queued is done

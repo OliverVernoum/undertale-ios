@@ -109,7 +109,7 @@ final class Menus {
     }
 
     /** Where the player left off, for the list of games. */
-    private String there(boolean dr, String otherwise) {
+    String there(boolean dr, String otherwise) {
         String[] save = newest(dr);
         if (save == null) return otherwise;
         String where = Saves.whereabouts(save);

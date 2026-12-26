@@ -86,7 +86,7 @@ final class Garden extends FrameLayout {
         for (int i = 0; i < FLOWERS.length; i++) if (pictures[i].length > 0) // whoever is visited hops
             draw(canvas, pictures[i][(int) (beat % pictures[i].length)], left + FEET[i][0] * unit, (FEET[i][1] - ((happy || FLOWERS[i].equals(speaker)) && beat % 2 == 0 && !calm ? 3 : 0)) * unit, unit);
         for (int i = 0; i < days; i++) { // a cross of petals around a white middle
-            float x = left + (160 + (i - (days - 1) / 2f) * 14) * unit, y = 266 * unit;
+            float x = left + (160 + (i - (days - 1) / 2f) * 14) * unit, y = 278 * unit;
             paint.setColor(i == 6 ? Art.YELLOW : 0xFFFF7898);
             canvas.drawRect(x - 3 * unit, y - unit, x + 3 * unit, y + unit, paint);
             canvas.drawRect(x - unit, y - 3 * unit, x + unit, y + 3 * unit, paint);

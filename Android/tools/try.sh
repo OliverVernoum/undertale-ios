@@ -3,6 +3,7 @@
 id=com.oliververnoum.undertaleport
 shot() { sleep 2; adb exec-out screencap -p > "out/$1.png"; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; sleep 0.4; done; }
+open() { for n in $(seq 1 14); do key DPAD_UP; done; for n in $(seq 1 $1); do key DPAD_DOWN; done; key DPAD_CENTER; }
 # The first pages without the question of the updater
 adb install -r test.apk && adb logcat -c; adb shell svc wifi disable; adb shell svc data disable
 adb shell am start -W -n $id/.MainActivity; sleep 6
@@ -11,28 +12,33 @@ key BACK; adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivit
 key DPAD_DOWN DPAD_UP DPAD_CENTER; shot home
 key DPAD_DOWN DPAD_CENTER; shot spoilers
 key DPAD_CENTER; sleep 1; shot dojo
-for n in 1 2 3 4 5 6 7; do key DPAD_DOWN; done; shot dojo-rules; key BACK; sleep 1; shot back
+open 4; for n in 1 2 3; do key DPAD_DOWN; done; shot dojo-rules; key BACK; sleep 1; shot back
 adb shell cmd window set-ignore-orientation-request false 2>/dev/null
-open() { for n in $(seq 1 14); do key DPAD_UP; done; for n in $(seq 1 $1); do key DPAD_DOWN; done; key DPAD_CENTER; }
-i=3 # after Back, Play and the dojo
-for page in awards wardrobe extras settings saves phone; do open $i; shot $page; key BACK; sleep 1; i=$((i + 1)); done
-open 8; for n in 1 2 3 4; do key DPAD_CENTER; done; key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; shot call; key BACK; sleep 1
-open 9; sleep 3; shot dog; key BACK; sleep 1
-open 5; for n in $(seq 1 30); do key DPAD_DOWN; done; key DPAD_UP DPAD_CENTER; shot fun; key BACK; sleep 1
-open 6; open 3; shot modfiles; key BACK; for n in $(seq 1 45); do key DPAD_DOWN; done; key DPAD_CENTER; shot about; key BACK BACK; sleep 1
+# The start page: Games, Play, then two beside each other
+home() {
+  case $1 in play) n=1;; dojo|saves) n=2;; awards|wardrobe) n=3;; extras|settings) n=4;; phone) n=5;; dog) n=6;; esac
+  for k in $(seq 1 14); do key DPAD_UP; done; for k in $(seq 1 $n); do key DPAD_DOWN; done
+  case $1 in saves|wardrobe|settings) key DPAD_RIGHT;; esac
+  key DPAD_CENTER
+}
+for page in awards wardrobe extras settings saves phone; do home $page; shot $page; key BACK; sleep 1; done
+home phone; for n in 1 2 3 4; do key DPAD_CENTER; done; key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; shot call; key BACK; sleep 1
+home dog; sleep 3; shot dog; key BACK; sleep 1
+home extras; for n in $(seq 1 30); do key DPAD_DOWN; done; key DPAD_UP DPAD_CENTER; shot fun; key BACK; sleep 1
+home settings; open 3; shot modfiles; key BACK; for n in $(seq 1 45); do key DPAD_DOWN; done; key DPAD_CENTER; shot about; key BACK BACK; sleep 1
 # Any start after the first: it must not pause itself, see otherSound. The stand-in game cannot run, so the log tells
-adb logcat -c; for n in 1 2 3; do open 1; sleep 4; key DPAD_CENTER; sleep 1; done
+adb logcat -c; for n in 1 2 3; do home play; sleep 4; key DPAD_CENTER; sleep 1; done
 adb logcat -d -s Sound:I | grep -c "focus -" | tee out/sound.log
-open 4; key DPAD_DOWN DPAD_CENTER; shot pin; key BACK; sleep 1; key BACK; sleep 1
+home wardrobe; key DPAD_DOWN DPAD_CENTER; shot pin; key BACK; sleep 1; key BACK; sleep 1
 # Z goes down and to the left, the D-pad grows, and both are still there after a restart
-edit() { open 6; open 1; [ $1 = edit ] && shot controls; open 9; shot $1; }
+edit() { home settings; open 1; [ $1 = edit ] && shot controls; open 9; shot $1; }
 edit edit
 adb shell input swipe 933 1497 560 1900 900; shot edit-moved
 adb shell input tap 250 1500; for n in 1 2 3; do adb shell input tap 386 360; done; shot edit-larger
 key BACK; sleep 1; shot edit-done; key BACK
 adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity; sleep 5; key DPAD_DOWN DPAD_UP DPAD_CENTER; sleep 1
 edit edit-kept; adb shell input tap 583 360; shot edit-reset; key BACK BACK BACK; sleep 1
-open 1; sleep 5; shot play
+home play; sleep 5; shot play
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot landscape
 adb logcat -d -s VideoTest:I | tail -2 | tee out/video.log
 adb shell pidof $id || echo "NOT RUNNING"
@@ -46,13 +52,16 @@ adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez sav
 adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --ez garden true; sleep 5; shot garden; key DPAD_DOWN; for r in 1 2; do for n in 1 2 3 4; do key DPAD_CENTER DPAD_RIGHT; done; key DPAD_DOWN DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT; done; shot garden-all; key BACK; key BACK; sleep 1; shot garden-home
 for season in petals bats confetti; do adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --es season $season; sleep 4; shot season-$season; done
 key DPAD_DOWN DPAD_UP DPAD_CENTER; sleep 7; shot walker
-open 1 & sleep 6; for n in $(seq 10 27); do adb exec-out screencap -p > out/battle$n.png; done; wait
+home play & sleep 6; for n in $(seq 10 27); do adb exec-out screencap -p > out/battle$n.png; done; wait
 # What Discord hears: the menus, and nothing once the app is in the background
 adb install -r discord.apk; adb logcat -c; adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --es discord 123456789012345678; sleep 6
 key DPAD_DOWN DPAD_UP DPAD_CENTER; sleep 1
-open 6; for n in $(seq 1 17); do key DPAD_DOWN; done; shot settings-discord; key BACK; sleep 1; open 1; sleep 5; key DPAD_CENTER; sleep 4; key HOME; sleep 3
+home settings; for n in $(seq 1 17); do key DPAD_DOWN; done; shot settings-discord; key BACK; sleep 1; home play; sleep 5; key DPAD_CENTER; sleep 4; key HOME; sleep 3
 adb logcat -d -s Standin:I | cut -c30- | tee out/discord.log
 for part in "open 123456789012345678 1" ready '"details":"In the menus"' '"activity":null' close; do grep -qF -- "$part" out/discord.log || echo "DISCORD DID NOT HEAR $part" | tee -a out/discord.log; done
+# A long press on the icon goes straight into a game
+adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity --es play undertale; sleep 6; shot quick
+adb shell dumpsys shortcut $id | grep -oE "id=(undertale|deltarune|icon)" | sort -u | tee out/quick.log
 # A small update without games: they are still there
 adb shell settings put system user_rotation 0
 adb install -r update.apk; adb shell am start -W -n $id/.MainActivity; sleep 5; shot updated

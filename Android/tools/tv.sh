@@ -75,7 +75,7 @@ if [ -n "$FIRETV" ]; then
   open "Battle Dojo"; open "Show battles"; shot dojo; to "Main boss rush"; key DPAD_CENTER; shot dojo-picked; key DPAD_DOWN DPAD_DOWN; shot dojo-down; key BACK; sleep 1
   open Achievements; shot awards; key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; shot awards-down; key BACK; sleep 1
   open Wardrobe; shot wardrobe; key BACK; sleep 1
-  open "Mods and extras"; shot extras; key BACK; sleep 1
+  open Extras; shot extras; key BACK; sleep 1
   shot home-back # the focus is on the button that was left
   open Saves; open "Import PC saves"; shot saves-send; key BACK; sleep 1; shot saves-closed; key BACK; sleep 1
   open Play; shot remote
