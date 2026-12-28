@@ -84,7 +84,8 @@ final class Menus {
             if (!fight.data(store.games()).isFile()) { page.text(fight.name + "\n" + fight.detail + "\nNot added yet.", Art.GREY); continue; }
             page.roomy(fight.name, "icon_dojo", fight.detail, () -> { Game.Run run = new Game.Run(); run.deltarune = true; run.fan = fight; main.begin(run); });
         }
-        return page.box(null).button("Add a fan fight", "From its zip", main::pickFan).end("Back");
+        page.box(null).button("Add a fan fight", "From its zip", main::pickFan);
+        return page.end("Back");
     }
 
     /** Somebody from the player's games at the top of a page, with a word for whoever taps them. */
