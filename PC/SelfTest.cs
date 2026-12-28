@@ -18,7 +18,7 @@ namespace PC
         public static int Run()
         {
             var said = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "selftest.txt");
-            try { Steam(); Restoring(); DiscordFrames(); File.WriteAllText(said, "fine"); return 0; }
+            try { Steam(); Fans(); Restoring(); DiscordFrames(); File.WriteAllText(said, "fine"); return 0; }
             catch (Exception e) { File.WriteAllText(said, e.ToString()); return 1; }
         }
 
@@ -41,6 +41,33 @@ namespace PC
             Same(Installed.LooksRight(other + "\\steamapps\\common\\DELTARUNE", Installed.Deltarune), true);
             Directory.Delete(steam, true);
             Directory.Delete(other, true);
+        }
+
+        private static void Fans()
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "fan " + Guid.NewGuid());
+            Directory.CreateDirectory(folder);
+            void Data(string name)
+            {
+                using (var file = new BinaryWriter(File.Create(folder + "\\data.win")))
+                {
+                    file.Write(Encoding.ASCII.GetBytes("FORM")); file.Write(0); file.Write(Encoding.ASCII.GetBytes("GEN8")); file.Write(0);
+                    file.Write(new byte[40]); file.Write(80); file.Write(new byte[16]); file.Write(name.Length); file.Write(Encoding.ASCII.GetBytes(name)); file.Write((byte) 0);
+                }
+            }
+            FanFight.Load(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ui", "data", "fights.json"), id => null);
+            var fight = FanFight.With("disbelief");
+            Same(fight.Find(folder), false); // empty
+            Data(fight.InternalName);
+            Same(FanFight.NameIn(folder + "\\data.win"), fight.InternalName);
+            Same(fight.Find(folder), false); // no program
+            foreach (var name in new[] { "GAME.exe", "Uninstall.exe" }) File.WriteAllText(folder + "\\" + name, "");
+            Same(FanFight.With("scampton").Find(folder), false);
+            Same(fight.Find(folder), true);
+            Same(fight.IsRunning, false);
+            File.WriteAllText(folder + "\\other.exe", "");
+            Same(fight.Find(folder), false); // which one?
+            Directory.Delete(folder, true);
         }
 
         private static void Restoring()

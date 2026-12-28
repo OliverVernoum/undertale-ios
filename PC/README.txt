@@ -10,6 +10,8 @@ Your saves are only changed when you restore a backup (Saves, Restore a backup).
 saves you have before it replaces them. Steam Cloud may bring its own copy back: keep the files on this PC if
 Steam asks.
 
+Fan Fights starts your own copies of boss fights made by fans. Unpack them first and choose their folders once.
+
 Time played counts while a game runs and the launcher is open.
 
 Discord shows what you play once there is an application ID (Settings, Discord). It can be switched off there.

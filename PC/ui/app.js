@@ -12,16 +12,18 @@
 //   extract {jobs: [{chapter, icons, sounds}]}   make the pictures and sounds, then post have and made
 //   presence {details, state, start}       for Discord
 //   icon {id}                              the window's icon, '' = the launcher's own
+//   chooseFan {id}  playFan {id}           only if `can` has 'fans': ask for the folder of a fan fight; start it
 // Host to page, any of these fields in one object:
 //   version, settings, have [ids], made (a number), look [file names], games {id: {folder, running, chapters}}, saves {id: {name: text}},
-//   discord ('off' | 'none' | 'waiting' | 'on'), builtInId, can ['restore']; or {toast: text} alone
+//   discord ('off' | 'none' | 'waiting' | 'on'), builtInId, can ['restore', 'fans'],
+//   times {id: {name: ms}} when each save was written, fans {id: {folder, running}}, restored (true once, after a restore); or {toast: text} alone
 const $ = id => document.getElementById(id);
 const tell = (command, more = {}) => window.chrome?.webview?.postMessage({ command, ...more });
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const capital = name => name[0].toUpperCase() + name.slice(1);
 
-const data = {}; // awards, hosts, walkers, phone, wardrobe, lines, areas: the lists of the phone apps, see Android/tools/shared.py
-const state = { games: { undertale: {}, deltarune: {} }, saves: { undertale: {}, deltarune: {} }, settings: {}, have: [], look: [], version: '' };
+const data = {}; // awards, hosts, walkers, phone, wardrobe, lines, areas, duets, moods, days, fights: the lists of the phone apps, see Android/tools/shared.py
+const state = { games: { undertale: {}, deltarune: {} }, saves: { undertale: {}, deltarune: {} }, settings: {}, have: [], look: [], version: '', times: {}, fans: {} };
 let game = 'undertale', page = null, have = new Set();
 
 function setting(key, otherwise) { return key in state.settings ? state.settings[key] : otherwise; }
@@ -63,7 +65,7 @@ function deltaruneSave(text, chapter, slot, settings) {
     const l = (text || '').split(/\r\n|\n|\r/);
     while (l.length && !l[l.length - 1].trim()) l.pop();
     if (l.length <= 100) return null;
-    const save = { chapter, name: l[0], gold: number(l[10]), level: number(l[12]), room: number(l[l.length - 2]), seconds: Math.trunc(number(l[l.length - 1]) / 30), finished: slot > 2 };
+    const save = { chapter, slot, name: l[0], gold: number(l[10]), level: number(l[12]), room: number(l[l.length - 2]), seconds: Math.trunc(number(l[l.length - 1]) / 30), finished: slot > 2 };
     if (Math.min(save.level, save.room, save.seconds) < 0) return null;
     save.title = `Chapter ${chapter}, slot ${slot % 3 + 1}${save.finished ? ', finished' : ''}`;
     save.place = save.finished ? '' : place('deltarune', save.room);
@@ -83,6 +85,12 @@ function saves(which = game) {
     for (let chapter = 1; chapter <= 7; chapter++) for (let slot = 0; slot < 6; slot++) list.push(deltaruneSave(files[`filech${chapter}_${slot}`], chapter, slot, files['dr.ini']));
     return list.filter(Boolean);
 }
+/** The one that was written last. */
+function newest(which = game) {
+    const list = saves(which), time = save => state.times[which]?.[save.chapter ? `filech${save.chapter}_${save.slot}` : 'file0'] || 0;
+    return list.reduce((best, save) => best && time(best) > time(save) ? best : save, null);
+}
+const whereabouts = save => [save.chapter && `Chapter ${save.chapter}`, save.place].filter(Boolean).join(', ');
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 // ===[ Achievements: what a save can prove. The rest needs the phone app, which sees the fights ]===
@@ -125,6 +133,12 @@ function unlock(ids) {
     if (now.length > 3) toast(`${now.length} achievements from your saves`, now[0].id);
     else for (const award of now) toast(`Achievement: ${award.title}`, award.id);
 }
+
+/** Earned, but its page was not opened since. */
+const unseen = (id, kind) => setting('awards', {})[id] && !setting('seen.' + kind, {})[id];
+const newAwards = (which = game) => data.awards.filter(a => a.game === which && unseen(a.id, 'awards')).length;
+const newClothes = () => data.wardrobe.filter(entry => entry.award && unseen(entry.award, 'clothes')).length;
+const see = kind => set('seen.' + kind, Object.fromEntries(Object.keys(setting('awards', {})).map(id => [id, true])));
 
 const toasts = [];
 function toast(text, picture) {
@@ -216,39 +230,50 @@ async function call(sounds, songs) {
 
 const back = () => ({ chooser: null, home: 'chooser' })[page] === undefined ? open('home') : page === 'home' && open('chooser');
 
-function item(title, action, { detail, icon, picture, mark, boxed = true, chosen = false, big = false, disabled = false } = {}) {
-    return h('button', { className: `item ${boxed ? 'boxed' : ''} ${chosen ? 'chosen' : ''} ${big ? 'big' : ''}`, disabled, onclick: () => { blip(1); action(); } },
+function item(title, action, { detail, icon, picture, mark, boxed = true, chosen = false, big = false, roomy = false, disabled = false } = {}) {
+    return h('button', { className: `item ${boxed ? 'boxed' : ''} ${chosen ? 'chosen' : ''} ${big ? 'big' : ''} ${roomy ? 'roomy' : ''}`, disabled, onclick: () => { blip(1); action(); } },
         picture && have.has(picture) ? h('img', { src: art(picture), alt: '' }) : icon && h('i', { className: 'icon', style: `--i:url(data/own/${icon}.png)` }),
         h('span', {}, title, detail && h('small', {}, detail)), mark && h('em', {}, mark));
 }
 const toggle = (title, key, otherwise, detail, after) => item(title, () => { set(key, !setting(key, otherwise)); after?.(); render(); }, { boxed: false, detail, mark: setting(key, otherwise) ? '[ON]' : '[OFF]' });
 const box = (...children) => h('div', { className: 'box' }, ...children);
+const tiles = (...children) => h('div', { className: 'tiles' }, ...children);
 const note = text => h('div', { className: 'note' }, text);
 
-let typing = 0;
+let typing = 0, kept = null;
 /** Letters that come one by one, with whoever says them. `next` gives another line, null = leave it. */
-function talk(line, next, { voice: sound, face = () => [], clip = () => '' } = {}) {
-    const words = h('p'), head = h('img', { alt: '', hidden: true }), view = h('button', { className: 'item talk box', onclick: () => { const other = next(line); if (other != null) say(other); } }, head, words);
+function talk(name, line, next, { voice: sound, face = () => [], clip = () => '', by = () => null } = {}) {
+    let whole = kept?.name === name, busy = false, hurried = false; // the page was only built again: the same line, at once
+    if (whole) line = kept.line;
+    const words = h('p'), head = h('img', { alt: '', hidden: true }), view = h('button', { className: 'item talk box', onclick: () => { if (busy) { hurried = true; return; } const other = next(line); if (other != null) say(other); } }, head, words);
     function say(text) {
         line = text;
-        const pictures = face(line), own = clip(line), mine = ++typing;
+        kept = { name, line };
+        const pictures = face(line), own = clip(line), mine = ++typing, speaker = by(line), at_once = whole;
+        whole = hurried = false;
+        words.className = speaker?.font || '';
+        words.style.color = speaker?.colour || '';
         view.setAttribute('aria-label', line);
         head.hidden = !pictures.length;
         head.onload = () => { const unit = Math.max(1, Math.floor(110 / head.naturalWidth)); head.style.width = head.naturalWidth * unit + 'px'; };
         if (pictures.length) head.src = art(pictures[0]);
-        if (own) play(own);
-        let shown = 0;
+        if (own && !at_once) play(own);
+        let shown = at_once ? line.length : 0;
         const rest = h('span', { style: 'visibility:hidden' }); // keeps the box from growing
         const step = () => {
             if (mine !== typing || !view.isConnected && shown > 1) return;
+            if (hurried) shown = line.length; // the first click shows the rest
+            busy = shown < line.length;
             words.replaceChildren(line.slice(0, shown), rest);
             rest.textContent = line.slice(shown);
             if (pictures.length > 1 && shown % 3 === 0) head.src = art(pictures[shown >= line.length ? 0 : shown / 3 % pictures.length]);
             if (shown >= line.length) { if (pictures.length) head.src = art(pictures[0]); return; }
             const speaks = typeof sound === 'function' ? sound(line) : sound;
             if (speaks && !own && shown % 2 && /\p{L}/u.test(line[shown])) play(speaks, 0.6);
+            // A breath after a sentence, a short one after a comma
+            const ends = shown && /\s/.test(line[shown]), last = line[shown - 1];
             shown++;
-            setTimeout(step, 45);
+            setTimeout(step, ends && '.?!'.includes(last) ? 260 : ends && last === ',' ? 140 : 45);
         };
         step();
     }
@@ -268,6 +293,7 @@ function host(name, reacts = false) {
     if (!guest || !faces(guest.faces[0]).length) return null;
     const flowerName = name.startsWith('garden.') && name.slice(7), said = line => flowerName ? duet(line)[0] : null;
     const find = (line, first, second) => { for (const [lines, list] of [[guest.lines, first], [guest.react, second]]) { const at = lines?.indexOf(line) ?? -1; if (at >= 0 && list?.[at]) return list[at]; } return ''; };
+    const lines = guest.lines.filter(line => !line.includes('Battle Dojo')); // which is not in here
     const next = line => {
         if (flowerName) {
             const [now, after] = duet(line);
@@ -275,13 +301,33 @@ function host(name, reacts = false) {
             const begins = now ? [] : data.duets.filter(talking => talking.some(one => one.who === flowerName));
             if (begins.length && Math.random() < 0.25) return pick(begins)[0].text;
         }
-        return pick(guest.lines.filter(other => other !== line));
+        return pick(lines.filter(other => other !== line));
     };
-    return talk(pick(reacts && guest.react || guest.lines), next, {
-        voice: line => said(line) ? data.hosts['garden.' + said(line).who].voice : guest.voice,
+    const by = line => said(line) ? data.hosts['garden.' + said(line).who] : guest;
+    if (reacts) kept = null;
+    return talk(name, reacts && guest.react ? pick(guest.react) : kept?.name === name ? kept.line : mood(name) || pick(lines), next, {
+        by, voice: line => by(line).voice,
         face: line => { if (flowerName) hop(said(line)?.who || flowerName); return faces(said(line)?.face || find(line, guest.faces, guest.reactFaces) || guest.faces[0]); },
         clip: line => find(line, guest.clips, guest.reactClips),
     });
+}
+
+// ===[ What the menus say about what the player did: Moods.swift, and `mood` in Menus.java ]===
+
+let sat = 0, restored = false; // seconds played since the launcher was started
+function mood(page) {
+    const today = dayNumber(), now = {}, earned = setting('awards', {}), all = data.awards.filter(a => a.game === game && isHere(a)), save = newest(), day = setting('stats.day.' + game, 0);
+    Object.assign(now, { sat: Math.floor(sat / 60), restored: +restored, hour: new Date().getHours(), visits: setting('visits', 0), newAwards: newAwards(), newClothes: newClothes(), met: Object.keys(setting('garden.met', {})).length, save: +!!save,
+        awards: all.filter(a => earned[a.id]).length });
+    now.percent = Math.floor(now.awards * 100 / Math.max(1, all.length));
+    if (save) { now.minutes = Math.floor(save.seconds / 60); if (save.route === 'No kills') now.kills = 0; if (save.place) now['in.' + save.place] = 1; }
+    if (day) now.away = Math.max(0, today - day);
+    if (day >= today - 1) now.row = setting('stats.row.' + game, 0);
+    const last = setting('garden.watered', 0), row = setting('garden.row', 0);
+    Object.assign(now, { water: last >= today ? row : 0, dry: +(last > 0 && last < today - 1), thirsty: +(game === 'deltarune' && row > 1 && last === today - 1) });
+    const said = setting('moods.said', {}), found = data.moods.find(one => one.page === page && today - (said[one.text] ?? -1000) >= one.rest && Object.entries(one.when).every(([name, [least, most]]) => now[name] >= least && now[name] <= most));
+    if (found) set('moods.said', { ...said, [found.text]: today });
+    return found?.text;
 }
 
 function title(text) {
@@ -291,20 +337,20 @@ function title(text) {
 
 // ===[ The pages ]===
 
-const names = { undertale: 'UNDERTALE', deltarune: 'DELTARUNE' };
-const running = () => state.games.undertale.running ? 'undertale' : state.games.deltarune.running ? 'deltarune' : null;
-const scenes = { chooser: 'cave', home: () => game === 'undertale' ? 'cave' : 'forge', awards: 'snow', wardrobe: 'marsh', garden: 'marsh', saves: 'ruins', settings: 'marsh', phone: 'cave' };
+const names = { undertale: 'UNDERTALE', deltarune: 'DELTARUNE' }; // and the fan fights
+const running = () => ['undertale', 'deltarune'].find(which => state.games[which].running) || Object.keys(state.fans).find(id => state.fans[id].running) || null;
+// Surprises.java: where a save is, among the pictures there are
+const sceneOf = { Ruins: 'ruins', 'New Home': 'ruins', Snowdin: 'snow', 'Cold Place': 'snow', Waterfall: 'marsh', Hotland: 'forge', CORE: 'forge', 'True Lab': 'forge', Garden: 'marsh', 'Flower Castle': 'marsh' };
+const scenes = { chooser: 'cave', home: () => sceneOf[newest()?.place] || (game === 'undertale' ? 'cave' : 'forge'), fans: 'ruins', awards: 'snow', wardrobe: 'marsh', garden: 'marsh', saves: 'ruins', settings: 'marsh', phone: 'cave' };
 let flower = 'flowery', reacted = false, dialled = '', heard = '', dogHere = Math.random() < 1 / 30;
 const homeLine = () => {
     const now = new Date(), day = (now.getMonth() + 1) * 100 + now.getDate(), luck = 1 + Math.floor(Math.random() * 100), dark = game === 'deltarune';
-    if (luck === 33 || luck === 34) return RING;
+    if (luck === 33 || luck === 34) return data.days.ring;
     if (luck === 66) return '* ...';
     if (luck === 61) return '* (Someone was just here.)';
-    const special = { 1224: '* It is snowing on the menu.\n* Nobody ordered this.', 1225: '* It is snowing on the menu.\n* Nobody ordered this.', 1231: '* The last page of the year.\n* It has been saved.',
-        101: '* A new year.\n* The save files did not notice.', 401: '* The dog has replaced this line.', 915: '* Long ago today, someone fell down a hole.', 1031: dark ? '* Long ago tonight, someone else woke up.' : '* Something flaps above the buttons.\n* It only wants to look.' }[day];
-    return special || (now.getHours() < 5 ? '* It is late.\n* The heart is awake if you are.' : pick(data.lines));
+    const texts = data.days.days[day], special = texts && texts[dark ? 0 : texts.length - 1];
+    return special || (now.getHours() < 5 ? data.days.late : pick(data.lines));
 };
-const RING = '* (Ring...)\n* (It comes from inside this box.)';
 const hasGarden = () => data.hosts['garden.aqua'].stand.some(stand => faces(stand).length);
 
 const pages = {
@@ -314,18 +360,27 @@ const pages = {
             : item(names[which], () => tell('choose', { game: which }), { big: true, detail: 'Not found in Steam. Click to choose its folder.' }))],
 
     home: () => {
-        const other = running();
+        const other = running(), save = newest(), fresh = many => many ? `${many} new` : null, begins = homeLine();
         return [title(names[game]), box(
-            item(other ? `${names[other]} is running` : 'Play', begin, { icon: 'icon_play', disabled: !!other }),
-            item('Achievements', () => open('awards'), { icon: 'icon_awards' }),
-            item('Wardrobe', () => open('wardrobe'), { icon: 'icon_wardrobe' }),
-            game === 'deltarune' && hasGarden() && item('Garden', () => { flower = pick(flowers)[0]; open('garden'); }, { icon: 'icon_flower' }),
-            item('Settings', () => open('settings'), { icon: 'icon_settings' }),
-            item('Saves', () => open('saves'), { icon: 'icon_saves' }),
+            item(other ? `${names[other]} is running` : 'Play', begin, { icon: 'icon_play', roomy: true, disabled: !!other, detail: save && `${save.name}   LV ${save.level}   ${clock(save.seconds)}${whereabouts(save) && '\n' + whereabouts(save)}` }),
+            tiles(item('Saves', () => open('saves'), { icon: 'icon_saves' }),
+                item('Achievements', () => open('awards'), { icon: 'icon_awards', mark: fresh(newAwards()) }),
+                item('Wardrobe', () => open('wardrobe'), { icon: 'icon_wardrobe', mark: fresh(newClothes()) }),
+                game === 'deltarune' && hasGarden() && item('Garden', () => { flower = pick(flowers)[0]; open('garden'); }, { icon: 'icon_flower' }),
+                item('Settings', () => open('settings'), { icon: 'icon_settings' }),
+                state.can?.includes('fans') && item('Fan Fights', () => open('fans'), { icon: 'icon_dojo' })),
             item('Games', () => open('chooser'))),
-        talk(homeLine(), line => { if (line === RING) { dialled = ''; heard = '* (A dialling tone.)'; open('phone'); return null; } let next; do next = homeLine(); while (next === line); return next; }),
+        talk('home', begins === data.days.ring || kept?.name === 'home' ? begins : mood('home') || begins, line => { if (line === data.days.ring) { dialled = ''; heard = '* (A dialling tone.)'; open('phone'); return null; } let next; do next = homeLine(); while (next === line); return next; }),
         dogHere && have.has('dog1') && dog()];
     },
+
+    fans: () => [title('FAN FIGHTS'), item('Back', back), note("Boss fights made by fans, here with their creators' permission. Each is a game of its own, with its own saves."),
+        box(...data.fights.map(fight => {
+            const mine = state.fans[fight.id] || {}, other = running();
+            return mine.folder ? item(mine.running ? `${fight.name} is running` : fight.name, () => { tune(true); tell('playFan', { id: fight.id }); setTimeout(() => { if (!running()) tune(); }, 4000); }, { icon: 'icon_dojo', roomy: true, disabled: !!other, detail: fight.detail })
+                : item(`Add ${fight.name}`, () => tell('chooseFan', { id: fight.id }), { roomy: true, detail: fight.detail + '\nClick to choose its folder.' });
+        })),
+        note('These are your own copies. If you have a zip, unpack it first, then choose the folder with data.win in it. To choose another folder later, use Settings.')],
 
     awards: () => {
         const earned = setting('awards', {}), all = data.awards.filter(a => a.game === game), here = all.filter(isHere), phone = all.filter(a => !isHere(a));
@@ -385,7 +440,8 @@ const pages = {
             h('h2', {}, 'Discord'), box(toggle('Show what I play', 'discord', true, { off: 'Off', none: 'It needs an application ID first, see below.', waiting: 'Discord is not running.', on: 'Connected' }[state.discord] || '', presence),
                 !state.builtInId && h('label', { className: 'item', tabIndex: 0 }, h('span', {}, 'Application ID'), h('input', { type: 'text', value: setting('discordId', ''), placeholder: '17 to 20 digits', maxLength: 20, onchange: event => { set('discordId', event.target.value.replace(/\D/g, '')); presence(); } }))),
             note('Friends see the game, the area and your LV, or the page of the menus. Never the name in your save.'),
-            h('h2', {}, 'Games'), box(...['undertale', 'deltarune'].map(which => item(names[which], () => tell('choose', { game: which }), { boxed: false, detail: state.games[which].folder || 'Not found. Click to choose its folder.', mark: '>' }))),
+            h('h2', {}, 'Games'), box(...['undertale', 'deltarune'].map(which => item(names[which], () => tell('choose', { game: which }), { boxed: false, detail: state.games[which].folder || 'Not found. Click to choose its folder.', mark: '>' })),
+                ...state.can?.includes('fans') ? data.fights.map(fight => item(fight.name, () => tell('chooseFan', { id: fight.id }), { boxed: false, detail: state.fans[fight.id]?.folder || 'Not added. Click to choose its folder.', mark: '>' })) : []),
             note(`Version ${state.version}. A fan-made launcher, not by the makers of the games. It needs your own copies and never changes them.`)];
     },
 
@@ -467,9 +523,10 @@ function count() {
     // A gap of more than a minute and a half is a PC that slept, not play; less than nothing is a clock set back
     const now = Date.now(), seconds = Math.max(0, Math.min(now - counted, 90000)) / 1000, today = dayNumber();
     counted = now;
+    if (played.length) sat += seconds;
     for (const which of played) {
         set('stats.time.' + which, Math.round((setting('stats.time.' + which, 0) + seconds) * 10) / 10);
-        if (setting('stats.day.' + which, 0) !== today) { set('stats.days.' + which, setting('stats.days.' + which, 0) + 1); set('stats.day.' + which, today); }
+        if (setting('stats.day.' + which, 0) !== today) { set('stats.row.' + which, setting('stats.day.' + which, 0) === today - 1 ? setting('stats.row.' + which, 0) + 1 : 1); set('stats.days.' + which, setting('stats.days.' + which, 0) + 1); set('stats.day.' + which, today); }
     }
     played = ['undertale', 'deltarune'].filter(which => state.games[which].running);
 }
@@ -482,6 +539,9 @@ function numbers(which) {
 
 function open(name) {
     if (page === 'phone' || page === 'garden') calling = null;
+    if (page === 'awards') see('awards');
+    if (page === 'wardrobe') see('clothes');
+    kept = null;
     page = name;
     $('page').scrollTop = 0;
     if (name === 'garden') visit();
@@ -589,9 +649,9 @@ async function walkBy() {
 
 let since = Math.floor(Date.now() / 1000), shown = '';
 function presence() {
-    const active = running(), newest = active && saves(active).filter(s => !s.finished).pop();
-    const now = active ? { details: names[active], state: [newest?.chapter && `Chapter ${newest.chapter}`, newest?.place, newest && `LV ${newest.level}`].filter(Boolean).join(', ') || 'Just started' }
-        : { details: 'In the menus', state: page === 'garden' ? `Visiting ${capital(flower)} in the garden` : page === 'wardrobe' ? 'Trying on hearts' : page === 'awards' ? 'Counting achievements' : page === 'phone' ? 'On the phone' : 'Deciding what to play' };
+    const active = running(), last = state.games[active] && newest(active);
+    const now = active ? { details: names[active], state: state.fans[active] ? 'A fan fight' : [last && whereabouts(last), last && `LV ${last.level}`].filter(Boolean).join(', ') || 'Just started' }
+        : { details: 'In the menus', state: page === 'garden' ? `Visiting ${capital(flower)} in the garden` : page === 'wardrobe' ? 'Trying on hearts' : page === 'awards' ? 'Counting achievements' : page === 'phone' ? 'On the phone' : page === 'fans' ? 'Looking at the fan fights' : 'Deciding what to play' };
     if (now.details !== shown) { shown = now.details; since = Math.floor(Date.now() / 1000); }
     tell('presence', { ...now, start: since });
 }
@@ -643,18 +703,21 @@ function news(change) {
     const wasRunning = running(), folders = JSON.stringify([state.games.undertale.folder, state.games.deltarune.folder, state.games.deltarune.chapters]);
     if (change.toast) { toast(change.toast); return; }
     Object.assign(state, change);
+    if (change.restored) restored = true;
     if (change.have) have = new Set(change.have);
     if (folders !== JSON.stringify([state.games.undertale.folder, state.games.deltarune.folder, state.games.deltarune.chapters])) extract();
+    if (!page) set('visits', setting('visits.day', 0) === dayNumber() ? setting('visits', 0) + 1 : 1), set('visits.day', dayNumber());
     if (!page) { game = setting('last', 'undertale'); if (!state.games[game].folder) game = state.games.undertale.folder ? 'undertale' : 'deltarune'; open('chooser'); }
-    else if (document.activeElement?.type !== 'text' && (change.games || change.have || change.saves && page === 'saves' || change.discord && page === 'settings')) { if (!(page === 'garden' && !change.have)) render(); }
+    else if (document.activeElement?.type !== 'text' && (change.games || change.have || change.saves && page === 'saves' || change.discord && page === 'settings' || change.fans)) { if (!(page === 'garden' && !change.have)) render(); }
     if (change.games) count();
     if (change.saves) check();
     if (wasRunning !== running()) { if (!running()) $('start').hidden = true; tune(); }
-    if (change.games || change.saves) presence();
+    if (change.games || change.saves || change.fans) presence();
 }
 
 (async () => {
-    await Promise.all(['awards', 'hosts', 'walkers', 'phone', 'wardrobe', 'lines', 'areas', 'duets'].map(async name => { data[name] = await (await fetch(`data/${name}.json`)).json(); }));
+    await Promise.all(['awards', 'hosts', 'walkers', 'phone', 'wardrobe', 'lines', 'areas', 'duets', 'moods', 'days', 'fights'].map(async name => { data[name] = await (await fetch(`data/${name}.json`)).json(); }));
+    for (const fight of data.fights) names[fight.id] = fight.name;
     window.chrome?.webview?.addEventListener('message', event => news(event.data));
     setInterval(weather, 66);
     setInterval(pad, 33);

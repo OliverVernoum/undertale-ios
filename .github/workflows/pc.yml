@@ -1,7 +1,7 @@
 name: Build PC launcher
 on:
   push:
-    branches: [pc]
+    branches: [pc, main] # main: with every release of the phone apps, so that the dialogue and the lists stay the same
 permissions:
   contents: write # pushes the launcher without any game to the "pc-build" branch
 concurrency:

@@ -17,6 +17,16 @@ areas = {game: [[int(a), int(b), name] for a, b, name in re.findall(r'\((\d+)\.\
 assert len(areas['undertale']) > 15 and len(areas['deltarune']) > 60
 (out / 'areas.json').write_text(json.dumps(areas))
 
+# What the start page says on some days, and the fan fights, for the launchers on a computer; the phone apps have them in their code
+surprises, java = (root / 'Android/src/com/oliververnoum/undertaleport/Surprises.java').read_text(), r'"((?:[^"\\]|\\.)*)"'
+days = {day: [json.loads('"' + text + '"') for text in re.findall(java, said)] for cases, said in re.findall(r'((?:case \d+: ?)+)return (.*?);', surprises) for day in re.findall(r'\d+', cases)}
+ring, late = (json.loads(re.search(start + java, surprises).group(1).join('""')) for start in ('RING = ', r'HOUR_OF_DAY\) < 5\) return '))
+assert len(days) == 7 and all(len(texts) in (1, 2) for texts in days.values())
+(out / 'days.json').write_text(json.dumps(dict(days=days, ring=ring, late=late))) # two texts: the first is DELTARUNE's
+fights = re.findall(r'new FanFight\("(.*?)", "(.*?)", "(.*?)", "(.*?)"\)', (root / 'Android/src/com/oliververnoum/undertaleport/FanFight.java').read_text())
+assert len(fights) >= 2
+(out / 'fights.json').write_text(json.dumps([dict(id=i, name=n, detail=d, internalName=x) for i, n, d, x in fights]))
+
 own = out / 'own'  # our own pictures, for whoever has no game yet
 own.mkdir(exist_ok=True)
 for picture in (root / 'App/Assets/Assets.xcassets').glob('*.imageset/*.png'): shutil.copy(picture, own)

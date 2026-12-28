@@ -31,7 +31,7 @@ namespace PC
         private readonly System.Windows.Forms.Timer watch = new System.Windows.Forms.Timer { Interval = 2000 };
         private Dictionary<string, object> settings = new Dictionary<string, object>();
         private Discord discord;
-        private string lastGames, lastSaves, mapped, shownIcon, discordStatus = "off";
+        private string lastGames, lastSaves, lastFans, mapped, shownIcon, discordStatus = "off";
         private List<Dictionary<string, object>> wantedArt;
         private bool ready, extracting;
         private int made;
@@ -93,6 +93,7 @@ namespace PC
                 game.Find(Setting("folder." + game.Id));
                 try { game.Recover(); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
             }
+            FanFight.Load(Path.Combine(Here, "ui", "data", "fights.json"), id => Setting("fan." + id));
             discord = new Discord(now => { try { BeginInvoke((Action) (() => { discordStatus = now; Post(new Dictionary<string, object> { ["discord"] = now }); })); } catch (InvalidOperationException) { } });
             watch.Tick += (sender, e) => Watch();
             FormClosed += (sender, e) => discord.Dispose();
@@ -161,9 +162,9 @@ namespace PC
                 {
                     case "ready":
                         ready = true;
-                        lastGames = lastSaves = null;
+                        lastGames = lastSaves = lastFans = null;
                         Post(new Dictionary<string, object> { ["version"] = Assembly.GetExecutingAssembly().GetName().Version.ToString(2), ["settings"] = settings, ["have"] = Have(), ["discord"] = discordStatus, ["builtInId"] = DiscordId != "",
-                            ["can"] = new[] { "restore" },
+                            ["can"] = new[] { "restore", "fans" }, ["fans"] = Fans(), ["times"] = Times(),
                             ["look"] = Directory.Exists(Look) ? Directory.GetFiles(Look, "game_*").Select(Path.GetFileName).ToArray() : new string[0], ["games"] = Games(), ["saves"] = Saves() });
                         watch.Start();
                         break;
@@ -172,6 +173,8 @@ namespace PC
                         Keep();
                         break;
                     case "play": game?.Play(); break;
+                    case "playFan": FanFight.With(Word("id"))?.Play(); break;
+                    case "chooseFan": if (FanFight.With(Word("id")) is FanFight fight) BeginInvoke((Action) (() => Carefully(() => Choose(fight)))); break;
                     // A dialog waits until the page's message has been dealt with: WebView2 does not like one inside
                     case "choose": if (game != null) BeginInvoke((Action) (() => Carefully(() => Choose(game)))); break;
                     case "restore": if (game != null) BeginInvoke((Action) (() => Carefully(() => Restore(game)))); break;
@@ -209,6 +212,7 @@ namespace PC
                     "Steam Cloud may bring its own copy back when you start the game. If Steam asks, keep the files on this PC. To be sure, switch Steam Cloud off for the game first (in Steam: the game's Properties).";
                 if (MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                 var kept = game.Restore(found, Backups);
+                Post(new Dictionary<string, object> { ["restored"] = true });
                 Toast(kept == null ? "Restored." : "Restored. The saves from before are in " + kept);
                 Watch();
             }
@@ -227,6 +231,12 @@ namespace PC
 
         private static Dictionary<string, object> Saves() => Installed.Both.ToDictionary(game => game.Id, game => (object) game.Saves());
 
+        /// <summary>When each save was written, for the one to show first.</summary>
+        private static Dictionary<string, object> Times() => Installed.Both.ToDictionary(game => game.Id, game => (object) (Directory.Exists(game.SavesFolder) ? new DirectoryInfo(game.SavesFolder).GetFiles() : new FileInfo[0])
+            .GroupBy(file => file.Name.ToLowerInvariant()).ToDictionary(files => files.Key, files => (object) new DateTimeOffset(files.First().LastWriteTimeUtc).ToUnixTimeMilliseconds()));
+
+        private static Dictionary<string, object> Fans() => FanFight.All.ToDictionary(fight => fight.Id, fight => (object) new Dictionary<string, object> { ["folder"] = fight.Folder, ["running"] = fight.IsRunning });
+
         /// <summary>Every two seconds: is a game running, did it save?</summary>
         private void Watch()
         {
@@ -239,7 +249,10 @@ namespace PC
             var text = json.Serialize(games);
             if (text != lastGames) { lastGames = text; Post(new Dictionary<string, object> { ["games"] = games }); }
             var stamp = string.Join("|", Installed.Both.SelectMany(game => Directory.Exists(game.SavesFolder) ? new DirectoryInfo(game.SavesFolder).GetFiles().Select(file => file.Name + file.LastWriteTimeUtc.Ticks) : new string[0]));
-            if (stamp != lastSaves) { lastSaves = stamp; Post(new Dictionary<string, object> { ["saves"] = Saves() }); }
+            if (stamp != lastSaves) { lastSaves = stamp; Post(new Dictionary<string, object> { ["saves"] = Saves(), ["times"] = Times() }); }
+            var fans = Fans();
+            var fansText = json.Serialize(fans);
+            if (fansText != lastFans) { lastFans = fansText; Post(new Dictionary<string, object> { ["fans"] = fans }); }
         }
 
         private void Choose(Installed game)
@@ -252,6 +265,19 @@ namespace PC
                 settings["folder." + game.Id] = dialog.SelectedPath;
                 Keep();
                 MapGames();
+                Post(new Dictionary<string, object> { ["settings"] = settings });
+                Watch();
+            }
+        }
+
+        private void Choose(FanFight fight)
+        {
+            using (var dialog = new FolderBrowserDialog { Description = "The folder of " + fight.Name + ", with data.win in it", ShowNewFolderButton = false, SelectedPath = fight.Folder ?? "" })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (!fight.Find(dialog.SelectedPath)) { Toast("That is not " + fight.Name + ": it needs the folder with its data.win and its program."); return; }
+                settings["fan." + fight.Id] = fight.Folder;
+                Keep();
                 Post(new Dictionary<string, object> { ["settings"] = settings });
                 Watch();
             }
@@ -322,9 +348,9 @@ namespace PC
         private async Task Photograph()
         {
             await Task.Delay(9000);
-            foreach (var page in new[] { "chooser", "home", "awards", "garden", "saves", "settings" })
+            foreach (var page in new[] { "chooser", "home", "awards", "garden", "saves", "settings", "fans" })
             {
-                await view.CoreWebView2.ExecuteScriptAsync("open('" + page + "')");
+                await view.CoreWebView2.ExecuteScriptAsync((page == "home" ? "game = 'undertale'; " : "") + "open('" + page + "')");
                 await Task.Delay(2500);
                 using (var file = File.Create(Path.Combine(Own, page + ".png"))) await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
             }
