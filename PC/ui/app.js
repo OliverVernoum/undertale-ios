@@ -12,7 +12,7 @@
 //   extract {jobs: [{chapter, icons, sounds}]}   make the pictures and sounds, then post have and made
 //   presence {details, state, start}       for Discord
 //   icon {id}                              the window's icon, '' = the launcher's own
-//   dojo {game, battles, level, ...}       only if `can` has 'dojo': our own engine fights them in a window; answered with dojo and dojoResult
+//   dojo {game, battles, level, ...}       only if `can` has 'dojo': our own engine fights them; answered with dojo and dojoResult
 //   add {}                                 only if `can` has 'add': ask for a zip of anything the launcher knows. With files (postMessageWithAdditionalObjects): those
 //   chooseFan {id}  playFan {id}           only if `can` has 'fans': ask for the folder of a fan fight; start it
 // Host to page, any of these fields in one object:
@@ -464,7 +464,7 @@ function dojoPage() {
     const rules = [!dark && 'LV ' + setting('dojo.level', 1), setting(own('heal'), true) ? 'healing between fights' : 'no healing', setting(own('shuffle'), false) && 'random order', setting('dojo.practice', 0) && 'practice', setting('dojo.slow', false) && 'slow motion',
         setting('dojo.hits', 0) && `${setting('dojo.hits', 0)} hits`, setting('dojo.noItems', false) && 'no items', setting('dojo.fast', false) && '1.5x speed'].filter(Boolean).join(', ');
     const parts = [title('BATTLE DOJO'), item('Back', back), said && box(h('p', { style: 'white-space:pre-wrap;margin:0;color:var(--yellow)' }, said.join('\n'))), host(dark ? 'dojo.deltarune' : 'dojo')];
-    if (running() === 'dojo') return [...parts, note('A fight is running in its own window.')];
+    if (running() === 'dojo') return [...parts, note('A fight is running.')];
     if (bosses.length) {
         const daily = challengeOf(today, bosses.length), boss = bosses[daily.boss];
         parts.push(h('h2', {}, 'Challenge of the day'), box(item(boss.name, () => toBattle({ battles: [boss.id], level: daily.level, hits: daily.rule === 0 ? 3 : 0, noItems: daily.rule === 1, fast: daily.rule === 2, practice: 0, slow: false, challenge: today }),

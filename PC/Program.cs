@@ -32,6 +32,8 @@ namespace PC
         private Discord discord;
         private string lastGames, lastSaves, lastFans, mapped, shownIcon, discordStatus = "off";
         private List<Dictionary<string, object>> wantedArt;
+        private readonly Stage stage = new Stage { Dock = DockStyle.Fill, BackColor = Color.Black, Visible = false };
+        private Rectangle small; // where the window was before it filled the screen, for a fight
         private bool ready, extracting;
         private int made;
         private Process dojo; // while a fight runs
@@ -53,6 +55,7 @@ namespace PC
 
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
         [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int how);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title); // for the test
         [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
 
         /// <summary>It is open already: that window comes to the front.</summary>
@@ -60,7 +63,7 @@ namespace PC
         {
             var me = Process.GetCurrentProcess();
             foreach (var other in Process.GetProcessesByName(me.ProcessName))
-                if (other.Id != me.Id && (other.MainWindowTitle == "UNDERTALE and DELTARUNE" || other.MainWindowTitle == "Battle Dojo"))
+                if (other.Id != me.Id && other.MainWindowTitle == "UNDERTALE and DELTARUNE")
                 {
                     if (IsIconic(other.MainWindowHandle)) ShowWindow(other.MainWindowHandle, 9); // restore
                     SetForegroundWindow(other.MainWindowHandle);
@@ -80,6 +83,8 @@ namespace PC
             MinimumSize = new Size(Math.Min((int) (760 * scale), room.Width), Math.Min((int) (560 * scale), room.Height));
             StartPosition = FormStartPosition.CenterScreen;
             Controls.Add(view);
+            Controls.Add(stage);
+            stage.FillScreen += () => FillScreen(FormBorderStyle != FormBorderStyle.None);
             foreach (var folder in new[] { Art, Extras.Look, Extras.Mods }) Directory.CreateDirectory(folder);
             try { if (File.Exists(SettingsFile)) settings = json.Deserialize<Dictionary<string, object>>(File.ReadAllText(SettingsFile)) ?? settings; }
             catch (Exception e) when (e is IOException || e is ArgumentException || e is InvalidOperationException) { File.Copy(SettingsFile, SettingsFile + ".broken", true); } // begins anew, keeps the old one
@@ -91,7 +96,7 @@ namespace PC
             FanFight.Load(Path.Combine(Ui, "data", "fights.json"), id => Setting("fan." + id));
             discord = new Discord(now => { try { BeginInvoke((Action) (() => { discordStatus = now; Post(new Dictionary<string, object> { ["discord"] = now }); })); } catch (InvalidOperationException) { } });
             watch.Tick += (sender, e) => Watch();
-            FormClosed += (sender, e) => discord.Dispose(); // a fight goes on without the menus
+            FormClosed += (sender, e) => discord.Dispose(); // a fight notices that its window is gone, and ends
             Load += async (sender, e) =>
             {
                 await Carried();
@@ -99,7 +104,7 @@ namespace PC
                 if (arguments.Contains("--photograph")) await Photograph();
                 else Add(arguments.Where(File.Exists)); // dropped on the program itself
             };
-            Activated += (sender, e) => { if (ready) view.Focus(); }; // or a controller does nothing until the page is clicked
+            Activated += (sender, e) => { if (ready && dojo == null) view.Focus(); }; // or a controller does nothing until the page is clicked
         }
 
         private string Setting(string key) => settings.TryGetValue(key, out var value) ? value as string : null;
@@ -354,39 +359,52 @@ namespace PC
             string Number(string key) => job.TryGetValue(key, out var value) ? value is bool yes ? yes ? "1" : "0" : Convert.ToInt32(value).ToString() : "0";
             string List(string key) => job.TryGetValue(key, out var value) && value is IEnumerable all && !(value is string) ? string.Join(",", all.Cast<object>().Select(one => Convert.ToString(one, System.Globalization.CultureInfo.InvariantCulture))) : "";
             File.WriteAllLines(jobFile, new[] {
-                "data=" + Path.Combine(game.Folder, "data.win").Replace('\\', '/'), "scratch=" + scratch.Replace('\\', '/'), "mods=" + Extras.Mods.Replace('\\', '/'), "title=Battle Dojo", "deltarune=" + (game == Installed.Deltarune ? 1 : 0),
+                "data=" + Path.Combine(game.Folder, "data.win").Replace('\\', '/'), "scratch=" + scratch.Replace('\\', '/'), "mods=" + Extras.Mods.Replace('\\', '/'), "deltarune=" + (game == Installed.Deltarune ? 1 : 0),
                 "font=" + (File.Exists(font) ? font : Path.Combine(Ui, "data", "PixelType.ttf")), "fontName=" + (File.Exists(font) ? "GameMain" : "Pixel Type"), "battles=" + List("battles"), "best=" + List("best"),
-                "place=" + string.Join(",", Placement()), "parent=" + Process.GetCurrentProcess().Id // it opens where the menus are, and they come back when it closes
+                "window=" + stage.Handle.ToInt64() // it draws in here
             }.Concat(new[] { "level", "heal", "practice", "slow", "fast", "hits", "noItems", "soul", "mewSkin", "calm", "splits", "music", "effects" }.Select(key => key + "=" + Number(key))), new System.Text.UTF8Encoding(false));
             dojo = new Process { StartInfo = Start.AsEngine("dojo", "run", jobFile, result), EnableRaisingEvents = true, SynchronizingObject = this };
             dojo.Exited += (sender, e) =>
             {
                 dojo?.Dispose();
                 dojo = null;
+                if (IsDisposed) return;
                 Post(new Dictionary<string, object> { ["dojo"] = new Dictionary<string, object> { ["running"] = false } });
                 Carefully(() => Post(new Dictionary<string, object> { ["dojoResult"] = File.Exists(result) ? json.Deserialize<Dictionary<string, object>>(File.ReadAllText(result)) : new Dictionary<string, object> { ["error"] = "The fight stopped unexpectedly." } }));
-                Show();
-                Activate();
+                FillScreen(false);
+                view.Visible = true;
+                stage.Visible = false;
+                view.Focus();
             };
             try { dojo.Start(); } catch { dojo = null; throw; }
+            stage.Visible = true;
+            view.Visible = false;
             Post(new Dictionary<string, object> { ["dojo"] = new Dictionary<string, object> { ["running"] = true } });
-            HideBehind(dojo);
         }
 
-        private int[] Placement() { var at = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds; return new[] { at.X, at.Y, at.Width, at.Height, WindowState == FormWindowState.Maximized ? 1 : 0 }; }
-
-        /// <summary>Once the fight has its window, the menus make room for it.</summary>
-        private async void HideBehind(Process fight)
+        /// <summary>F4 in a fight.</summary>
+        private void FillScreen(bool on)
         {
-            for (int i = 0; i < 150 && dojo == fight; i++)
+            if (on == (FormBorderStyle == FormBorderStyle.None)) return;
+            if (on)
             {
-                await Task.Delay(100);
-                if (dojo != fight) return;
-                fight.Refresh();
-                try { if (fight.MainWindowHandle == IntPtr.Zero) continue; } catch (InvalidOperationException) { return; } // over already
-                await Task.Delay(300);
-                if (dojo == fight) Hide();
+                small = WindowState == FormWindowState.Normal ? Bounds : Rectangle.Empty; // empty = it was maximised
+                WindowState = FormWindowState.Normal;
+                FormBorderStyle = FormBorderStyle.None;
+                Bounds = Screen.FromControl(this).Bounds;
                 return;
+            }
+            FormBorderStyle = FormBorderStyle.Sizable;
+            if (small.IsEmpty) WindowState = FormWindowState.Maximized; else Bounds = small;
+        }
+
+        /// <summary>The part of the window that a fight draws in. The engine posts a message to it for F4.</summary>
+        private sealed class Stage : Panel
+        {
+            public event Action FillScreen;
+            protected override void WndProc(ref Message m)
+            {
+                if (m.Msg == 0x8001) FillScreen?.Invoke(); else base.WndProc(ref m); // WM_APP + 1: main.c
             }
         }
 
@@ -461,6 +479,16 @@ namespace PC
                 await Task.Delay(2500);
                 using (var file = File.Create(Path.Combine(Own, page + ".png"))) await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
             }
+            // A fight in this window. The server has no game, so it ends with an error; the menus must be back after it
+            await view.CoreWebView2.ExecuteScriptAsync("game = 'undertale'; toBattle({ battles: [1] })");
+            var seen = "";
+            for (int i = 0; i < 100; i++)
+            {
+                await Task.Delay(50);
+                var now = (dojo != null ? "fight" : "none") + (stage.Visible ? " shown" : " hidden") + (stage.Visible && FindWindowEx(stage.Handle, IntPtr.Zero, "Dojo", null) != IntPtr.Zero ? " inside" : "") + (view.Visible ? " menus" : "");
+                if (!seen.EndsWith(now + "\n")) seen += now + "\n";
+            }
+            File.WriteAllText(Path.Combine(Own, "fight.txt"), seen);
             Close();
         }
     }

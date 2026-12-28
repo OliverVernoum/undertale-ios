@@ -19,12 +19,13 @@ __declspec(dllimport) UINT WINAPI timeBeginPeriod(UINT); // of mmsystem.h, which
 // ===[ What to fight ]===
 
 static struct {
-    char data[1024], scratch[1024], mods[1024], font[1024], fontName[64], title[128];
+    char data[1024], scratch[1024], mods[1024], font[1024], fontName[64];
     bool deltarune, heal, slow, fast, noItems, calm, splits;
     int battles[BS_DOJO_MAX], count, level, practice, hits, soul, mewSkin; // battle -1, alone: Mad Mew Mew, out of `mods`
     float music, effects;
     double best[BS_DOJO_MAX];
-    int bestCount, place[5], parent; // place: of the launcher's window, x y w h and 1 if it fills the screen
+    int bestCount;
+    long long window; // see `inside`
 } job = { .level = 1, .music = 1, .effects = 1 };
 
 static bool readJob(const char* path) {
@@ -38,10 +39,10 @@ static bool readJob(const char* path) {
         *value++ = 0;
         #define TEXT_OF(name) if (!strcmp(line, #name)) snprintf(job.name, sizeof(job.name), "%s", value)
         #define NUMBER_OF(name) if (!strcmp(line, #name)) job.name = atoi(value)
-        TEXT_OF(data); TEXT_OF(scratch); TEXT_OF(mods); TEXT_OF(font); TEXT_OF(fontName); TEXT_OF(title);
+        TEXT_OF(data); TEXT_OF(scratch); TEXT_OF(mods); TEXT_OF(font); TEXT_OF(fontName);
         NUMBER_OF(deltarune); NUMBER_OF(heal); NUMBER_OF(slow); NUMBER_OF(fast); NUMBER_OF(noItems); NUMBER_OF(calm); NUMBER_OF(splits);
-        NUMBER_OF(level); NUMBER_OF(practice); NUMBER_OF(hits); NUMBER_OF(soul); NUMBER_OF(mewSkin); NUMBER_OF(parent);
-        if (!strcmp(line, "place")) sscanf(value, "%d,%d,%d,%d,%d", &job.place[0], &job.place[1], &job.place[2], &job.place[3], &job.place[4]);
+        NUMBER_OF(level); NUMBER_OF(practice); NUMBER_OF(hits); NUMBER_OF(soul); NUMBER_OF(mewSkin);
+        if (!strcmp(line, "window")) job.window = atoll(value);
         if (!strcmp(line, "music")) job.music = atoi(value) / 100.0f;
         if (!strcmp(line, "effects")) job.effects = atoi(value) / 100.0f;
         if (!strcmp(line, "battles")) for (char* part = strtok(value, ","); part && job.count < BS_DOJO_MAX; part = strtok(NULL, ",")) job.battles[job.count++] = atoi(part);
@@ -65,33 +66,44 @@ static int list(const char* path) {
 
 // ===[ The window ]===
 
-static HWND window;
+static HWND window, inside; // of ours, and the part of the launcher's window that it fills; without one it is a window of its own, for the test
 static EGLDisplay display;
 static EGLSurface surface;
 static EGLContext context;
 static int width, height;
 static bool closing, active = true, paused, fastKey, keysDown[256];
 static int chosen;
-static WINDOWPLACEMENT before = { sizeof(before) };
 
-static void fullScreen(void) {
-    LONG style = GetWindowLongA(window, GWL_STYLE);
-    if (style & WS_OVERLAPPEDWINDOW) {
-        MONITORINFO screen = { sizeof(screen) };
-        if (!GetWindowPlacement(window, &before) || !GetMonitorInfoA(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &screen)) return;
-        SetWindowLongA(window, GWL_STYLE, style & ~WS_OVERLAPPEDWINDOW);
-        SetWindowPos(window, HWND_TOP, screen.rcMonitor.left, screen.rcMonitor.top, screen.rcMonitor.right - screen.rcMonitor.left, screen.rcMonitor.bottom - screen.rcMonitor.top, SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
-    } else {
-        SetWindowLongA(window, GWL_STYLE, style | WS_OVERLAPPEDWINDOW);
-        SetWindowPlacement(window, &before);
-        SetWindowPos(window, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+/** The launcher's window grows, and this one with it. */
+static void fullScreen(void) { if (inside) PostMessageA(inside, WM_APP + 1, 0, 0); }
+
+// Keys wait for the next frame: bs_begin_frame forgets the taps of the one before. KeyQueue.swift
+static struct { uint8_t key; bool down; } queue[64];
+static int queued;
+
+static void queueKey(int key, bool down) {
+    if (queued == 64) { memmove(queue, queue + 1, sizeof(queue) - sizeof(*queue)); queued--; }
+    queue[queued].key = (uint8_t) key;
+    queue[queued++].down = down;
+}
+
+/** Each key changes once in a frame, so that a tap shorter than one is still seen. */
+static void giveKeys(void) {
+    bool changed[256] = { false };
+    int left = 0;
+    for (int i = 0; i < queued; i++) {
+        if (changed[queue[i].key]) { queue[left++] = queue[i]; continue; }
+        changed[queue[i].key] = true;
+        bs_key(queue[i].key, queue[i].down);
     }
+    queued = left;
 }
 
 static void pauseGame(bool on) {
     if (paused == on) return;
     paused = on;
     chosen = 0;
+    queued = 0;
     if (!bs_is_running()) return;
     bs_release_all_keys();
     if (on) bs_audio_suspend(); else bs_audio_resume();
@@ -119,7 +131,7 @@ static void press(int key, bool down) {
     }
     if (key == VK_ESCAPE) { if (down) pauseGame(true); return; }
     if (key == VK_TAB) { fastKey = down; return; }
-    if (bs_is_running()) bs_key(key, down);
+    queueKey(key, down);
 }
 
 static LRESULT CALLBACK heard(HWND of, UINT message, WPARAM what, LPARAM more) {
@@ -128,10 +140,8 @@ static LRESULT CALLBACK heard(HWND of, UINT message, WPARAM what, LPARAM more) {
     case WM_SIZE: width = LOWORD(more); height = HIWORD(more); return 0;
     case WM_ERASEBKGND: return 1;
     case WM_SETCURSOR: if (LOWORD(more) == HTCLIENT) { SetCursor(NULL); return 1; } break;
-    case WM_ACTIVATE:
-        active = LOWORD(what) != WA_INACTIVE;
-        if (!active) { fastKey = false; memset(keysDown, 0, sizeof(keysDown)); pauseGame(true); }
-        return 0;
+    case WM_DESTROY: closing = true; return 0; // the launcher was closed
+    case WM_LBUTTONDOWN: SetFocus(of); return 0;
     case WM_KEYDOWN: case WM_KEYUP: case WM_SYSKEYDOWN: case WM_SYSKEYUP: {
         bool down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN, repeated = down && (more & (1 << 30));
         if (message == WM_SYSKEYDOWN && what == VK_F4 && (GetKeyState(VK_MENU) & 0x8000)) { closing = true; return 0; }
@@ -142,6 +152,20 @@ static LRESULT CALLBACK heard(HWND of, UINT message, WPARAM what, LPARAM more) {
     }
     }
     return DefWindowProcA(of, message, what, more);
+}
+
+/** Is the player here? Asked for each picture: a window inside another is told nothing about that. */
+static void lookAround(void) {
+    HWND front = GetForegroundWindow(), top = GetAncestor(window, GA_ROOT);
+    if (front) { // none for a moment while they change
+        bool was = active;
+        active = front == top;
+        if (was && !active) { fastKey = false; memset(keysDown, 0, sizeof(keysDown)); pauseGame(true); }
+    }
+    if (!inside) return;
+    if (active && GetFocus() != window) SetFocus(window);
+    RECT room;
+    if (GetClientRect(inside, &room) && !IsIconic(top) && (room.right != width || room.bottom != height)) SetWindowPos(window, NULL, 0, 0, room.right, room.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 static bool openWindow(HINSTANCE instance) {
@@ -155,9 +179,13 @@ static bool openWindow(HINSTANCE instance) {
     RECT size = { 0, 0, 640 * scale, 480 * scale };
     AdjustWindowRect(&size, WS_OVERLAPPEDWINDOW, FALSE);
     int w = size.right - size.left, h = size.bottom - size.top;
-    window = CreateWindowA("Dojo", job.title[0] ? job.title : "Battle Dojo", WS_OVERLAPPEDWINDOW, (room.left + room.right - w) / 2, (room.top + room.bottom - h) / 2, w, h, NULL, NULL, instance, NULL);
+    inside = (HWND) (intptr_t) job.window;
+    if (inside) {
+        RECT all;
+        if (!GetClientRect(inside, &all)) return false;
+        window = CreateWindowA("Dojo", "Battle Dojo", WS_CHILD, 0, 0, max(1, all.right), max(1, all.bottom), inside, NULL, instance, NULL);
+    } else window = CreateWindowA("Dojo", "Battle Dojo", WS_OVERLAPPEDWINDOW, (room.left + room.right - w) / 2, (room.top + room.bottom - h) / 2, w, h, NULL, NULL, instance, NULL);
     if (!window) return false;
-    if (job.place[2] > 0) SetWindowPos(window, NULL, job.place[0], job.place[1], job.place[2], job.place[3], SWP_NOZORDER | SWP_NOACTIVATE);
     const char* backend = getenv("DOJO_GL"); // for the test: 1 = through OpenGL instead of Direct3D
     EGLDisplay (*with)(EGLenum, void*, const EGLint*) = (void*) eglGetProcAddress("eglGetPlatformDisplayEXT");
     display = backend && with ? with(0x3202 /* EGL_PLATFORM_ANGLE_ANGLE */, GetDC(window), (EGLint[]) { 0x3203 /* its type */, 0x320D /* OpenGL */, EGL_NONE }) : eglGetDisplay(GetDC(window));
@@ -169,8 +197,8 @@ static bool openWindow(HINSTANCE instance) {
     if (!surface || !context || !eglMakeCurrent(display, surface, surface, context)) return false;
     eglSwapInterval(display, 1);
     fprintf(stderr, "%s, %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
-    ShowWindow(window, job.place[4] ? SW_SHOWMAXIMIZED : SW_SHOW);
-    SetForegroundWindow(window);
+    ShowWindow(window, SW_SHOW);
+    if (inside) SetFocus(window); else SetForegroundWindow(window);
     return true;
 }
 
@@ -432,6 +460,8 @@ static int run(HINSTANCE instance, const char* result, bool test) {
     while (!closing && !ended) {
         MSG message;
         while (PeekMessageA(&message, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&message); DispatchMessageA(&message); }
+        if (closing) break;
+        lookAround();
         if (width < 1 || height < 1) { Sleep(50); last = 0; continue; } // minimised
         int unit = max(1, min(width / 640, height / 480)), h = min(height, width * 3 / 4), w = h * 4 / 3;
         if (game.w != w || game.h != h) { // the old picture stays under the pause menu until the game goes on
@@ -455,6 +485,7 @@ static int run(HINSTANCE instance, const char* result, bool test) {
             for (int steps = 0; owed >= step - slack && steps < most && !ended; steps++) {
                 owed -= step;
                 bs_begin_frame();
+                giveKeys();
                 if (test && frames % 9 == 0) bs_key('Z', true);
                 if (test && frames % 9 == 3) bs_key('Z', false);
                 BSFrameResult done = bs_step_and_draw(game.w, game.h, (float) step);
@@ -511,7 +542,6 @@ static int run(HINSTANCE instance, const char* result, bool test) {
     else writeResult(result, ended, error);
     if (bs_is_running()) bs_stop();
     clearFolder(job.scratch);
-    if (job.parent) AllowSetForegroundWindow((DWORD) job.parent);
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(display);
     return error[0] ? 1 : 0;
