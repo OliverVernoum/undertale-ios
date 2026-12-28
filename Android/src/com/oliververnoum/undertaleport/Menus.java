@@ -57,6 +57,7 @@ final class Menus {
             main.open(this::garden);
         });
         page.tile("Settings", "icon_settings", null, () -> main.open(this::settings));
+        page.tile("Fan Fights", "icon_dojo", null, () -> main.open(this::fanFights));
         String begin = store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines, dr), kept = kept(page, "home");
         if (kept != null) begin = kept;
         else if (!begin.equals(Surprises.RING)) { String mood = mood("home", dr); if (mood != null) begin = mood; } // not instead of the phone, which is seldom enough
@@ -73,6 +74,17 @@ final class Menus {
         });
         if (new Random().nextInt(30) == 0 || store.on("test.dog")) page.dog(() -> main.found("ut_dog"));
         return page.end("Games");
+    }
+
+    /** As FanFights.swift. */
+    Page fanFights() {
+        Page page = page("FAN FIGHTS", "ruins").box(null)
+            .text("Boss fights made by fans, here with their creators' permission. Each is a game of its own, with its own saves.", Art.WHITE);
+        for (FanFight fight : FanFight.ALL) {
+            if (!fight.data(store.games()).isFile()) { page.text(fight.name + "\n" + fight.detail + "\nNot added yet.", Art.GREY); continue; }
+            page.roomy(fight.name, "icon_dojo", fight.detail, () -> { Game.Run run = new Game.Run(); run.deltarune = true; run.fan = fight; main.begin(run); });
+        }
+        return page.box(null).button("Add a fan fight", "From its zip", main::pickFan).end("Back");
     }
 
     /** Somebody from the player's games at the top of a page, with a word for whoever taps them. */

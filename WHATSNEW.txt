@@ -1,3 +1,2 @@
-Fixed: the Back button in the garden works again.
-New: everybody in the menus has new things to say, written from how they talk in the games.
-Also from today's earlier update: a start page that shows where you left off, Endless in the Battle Dojo, and a long press on the app's icon goes straight into a game.
+New: Fan Fights. Boss fights made by fans, here with their creators' permission: Disbelief Papyrus by FlamesAtGames, and Scampton the Great by The Winterer and team. Add your own copy of each from its zip.
+Each has its own saves; UNDERTALE's and DELTARUNE's are not touched.

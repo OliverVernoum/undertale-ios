@@ -17,7 +17,7 @@ struct UndertaleApp: App {
 @MainActor
 final class AppModel: ObservableObject {
     enum Screen: Equatable {
-        case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun), awards, wardrobe, phone, garden
+        case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun), awards, wardrobe, phone, garden, fanFights, fan(FanFight)
         // Only reached by the DEBUG launch argument, for screenshots.
         case page(SettingsView.Page), preview(pause: Bool), saves
     }
@@ -129,6 +129,7 @@ extension AppModel {
             _ = AwardCenter.shared.unlock(ids: ["ut_ruins", "ut_snowdin", "ut_waterfall", "ut_core", "dr_ch1"])
             screen = .wardrobe
         case "phone": screen = .phone
+        case "fan-fights": screen = .fanFights
         case "garden":
             game = .deltarune
             screen = .garden
@@ -195,6 +196,10 @@ struct RootView: View {
                 AwardsView(game: model.game) { model.screen = model.homeScreen }
             case .garden:
                 GardenView { model.screen = model.homeScreen }
+            case .fanFights:
+                FanFightsView(library: library, play: { model.begin(.fan($0)) }) { model.screen = model.homeScreen }
+            case .fan(let fight):
+                game(fan: fight)
             case .phone:
                 PhoneView { model.screen = model.homeScreen }
             case .preview(let pause):
@@ -217,7 +222,7 @@ struct RootView: View {
             }
         }
         .updateDialogs(isActive: !model.showSettings && looks.progress == nil && library.message == nil
-            && [.home, .chooser, .deltaruneHome, .wardrobe, .phone, .garden, .page(.extras)].contains(model.screen))
+            && [.home, .chooser, .deltaruneHome, .wardrobe, .phone, .garden, .fanFights, .page(.extras)].contains(model.screen))
         .onOpenURL { UpdatePacks.shared.open($0) }
         .onReceive(QuickStart.shared.$wanted) { game in
             guard let game else { return }
@@ -267,7 +272,7 @@ struct RootView: View {
 
     private var isPlaying: Bool {
         switch model.screen {
-        case .playing, .editingLayout, .dojoBattle, .preview: return true
+        case .playing, .editingLayout, .dojoBattle, .fan, .preview: return true
         default: return false
         }
     }
@@ -276,14 +281,14 @@ struct RootView: View {
         // The title song is UNDERTALE's.
         MenuMusic.shared.songAllowed = screen == .chooser || model.game == .undertale
         switch screen {
-        case .playing, .dojoBattle: MenuMusic.shared.inGame = true
+        case .playing, .dojoBattle, .fan: MenuMusic.shared.inGame = true
         default: MenuMusic.shared.inGame = false
         }
     }
 
-    private func game(editOnly: Bool = false, dojo: DojoRun? = nil,
+    private func game(editOnly: Bool = false, dojo: DojoRun? = nil, fan: FanFight? = nil,
                       preview: GameViewController.Preview? = nil) -> some View {
-        GameScreen(game: model.game, editOnly: editOnly, dojo: dojo, preview: preview) { errorMessage in
+        GameScreen(game: fan == nil ? model.game : .deltarune, editOnly: editOnly, dojo: dojo, fan: fan, preview: preview) { errorMessage in
             // A finished or quit practice battle goes back to the list.
             if let dojo, errorMessage == nil {
                 let tries = dojo.title.flatMap { DojoRecords.all()[$0]?.tries } ?? 0
@@ -301,7 +306,7 @@ struct RootView: View {
                 let new = AwardCenter.shared.checkDojo().map { "Achievement: \($0.title)" }
                 if !new.isEmpty { model.dojoResult = ([model.dojoResult].compactMap { $0 } + new).joined(separator: "\n") }
             }
-            model.screen = dojo != nil && errorMessage == nil ? .dojo : model.homeScreen
+            model.screen = errorMessage != nil ? model.homeScreen : dojo != nil ? .dojo : fan != nil ? .fanFights : model.homeScreen
             library.message = errorMessage
         }
         .ignoresSafeArea()

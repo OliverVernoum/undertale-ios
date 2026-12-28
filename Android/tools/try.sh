@@ -16,12 +16,12 @@ open 5; key DPAD_UP DPAD_UP DPAD_CENTER; shot dojo-rules; key BACK; sleep 1; sho
 adb shell cmd window set-ignore-orientation-request false 2>/dev/null
 # The start page: Games, Play, then two beside each other
 home() {
-  case $1 in play) n=1;; dojo|saves) n=2;; awards|wardrobe) n=3;; extras|settings) n=4;; phone) n=5;; dog) n=6;; esac
+  case $1 in play) n=1;; dojo|saves) n=2;; awards|wardrobe) n=3;; extras|settings) n=4;; fans) n=5;; phone) n=6;; dog) n=7;; esac
   for k in $(seq 1 14); do key DPAD_UP; done; for k in $(seq 1 $n); do key DPAD_DOWN; done
   case $1 in saves|wardrobe|settings) key DPAD_RIGHT;; esac
   key DPAD_CENTER
 }
-for page in awards wardrobe extras settings saves phone; do home $page; shot $page; key BACK; sleep 1; done
+for page in awards wardrobe extras settings saves fans phone; do home $page; shot $page; key BACK; sleep 1; done
 home phone; for n in 1 2 3 4; do key DPAD_CENTER; done; key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; shot call; key BACK; sleep 1
 home dog; sleep 3; shot dog; key BACK; sleep 1
 home extras; for n in $(seq 1 30); do key DPAD_DOWN; done; key DPAD_UP DPAD_CENTER; shot fun; key BACK; sleep 1

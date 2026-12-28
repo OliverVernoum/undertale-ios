@@ -383,6 +383,15 @@ final class GameTests: XCTestCase {
 
     // MARK: Achievements
 
+    func testFanFights() {
+        XCTAssertEqual(FanFight.members(of: ["a/", "a/game.exe", "a/Audiogroup1.dat", "a\\data.win", "b/x.ogg", "a/x.ogg", "a/y.dll"]), ["a/Audiogroup1.dat", "a\\data.win", "a/x.ogg"])
+        XCTAssertEqual(FanFight.members(of: ["data.win", "options.ini", "sub/options.ini"]), ["data.win", "options.ini"])
+        XCTAssertEqual(FanFight.members(of: ["readme.txt"]), [])
+        XCTAssertEqual(Set(FanFight.all.map(\.id)).count, FanFight.all.count)
+        let saves = FanFight.all.map(\.savesFolder) + Game.allCases.map(\.savesFolder)
+        XCTAssertEqual(Set(saves).count, saves.count)
+    }
+
     func testAwards() throws {
         func list(_ json: String) throws -> [Award] { try Award.read(Data(json.utf8)) }
         let one = #"{"id": "a", "game": "undertale", "title": "A", "text": "", "when": "kills=0&room=room_tundra1"}"#

@@ -43,7 +43,7 @@ def build(args):
             add(new, item.filename, data=data, store=item.compress_type == 0)
         for path, name in tree(args.art) if args.art else ():
             if name.startswith('game_'): add(new, 'assets/art/' + name[5:], path)
-        for game, folder in (('undertale', args.game), ('deltarune', args.deltarune)):
+        for game, folder in (('undertale', args.game), ('deltarune', args.deltarune), ('fan', args.fan)):
             for path, name in tree(folder) if folder else ():
                 if name == 'README.txt' or name.startswith('icons/'): continue
                 if game == 'undertale' and name.startswith('game_'):
@@ -105,7 +105,7 @@ def sign(path, key_file, cert_file):
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     for name in ('input', 'output', 'key', 'cert'): p.add_argument(name)
-    for name in ('--game', '--deltarune', '--icon'): p.add_argument(name)
+    for name in ('--game', '--deltarune', '--fan', '--icon'): p.add_argument(name)
     p.add_argument('--art', help='Bundled: only the look, for a small update that leaves the games on the phone')
     p.add_argument('--url', help='for the test: where this one looks for updates')
     p.add_argument('--abis', type=lambda s: s.split(','))

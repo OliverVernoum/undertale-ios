@@ -120,6 +120,45 @@ enum Game: String, CaseIterable, Decodable {
     }
 }
 
+/// A battle game made by fans, added with its creator's permission. Its files are the player's own and never part of the public app.
+/// Runs like DELTARUNE does: none of UNDERTALE's extras, a save folder of its own. The Android app has the same list (FanFight.java).
+struct FanFight: Identifiable, Equatable {
+    let id, name, detail: String
+    /// The name inside its data.win.
+    let internalName: String
+
+    static let all = [
+        FanFight(id: "disbelief", name: "Disbelief Papyrus", detail: "UNDERTALE: Disbelief, by FlamesAtGames", internalName: "DISBELIEF"),
+        FanFight(id: "scampton", name: "Scampton the Great", detail: "DELTARUNE: Chapter Rewritten, by The Winterer and team", internalName: "Scampton_The_Great"),
+    ]
+
+    var importedFolder: URL { URL.applicationSupportDirectory.appendingPathComponent("Fan/\(id)", isDirectory: true) }
+    /// Only in builds for one's own device.
+    var bundledFolder: URL { Bundle.main.bundleURL.appendingPathComponent("Bundled/fan/\(id)", isDirectory: true) }
+    var savesFolder: URL { URL.documentsDirectory.appendingPathComponent("Saves \(name)", isDirectory: true) }
+
+    private static func hasData(_ folder: URL) -> Bool { FileManager.default.fileExists(atPath: folder.appendingPathComponent("data.win").path) }
+    var isImported: Bool { Self.hasData(importedFolder) }
+    var isHere: Bool { isImported || Self.hasData(bundledFolder) }
+    var dataWin: URL { (isImported ? importedFolder : bundledFolder).appendingPathComponent("data.win") }
+
+    /// What a fan game may bring; programs never.
+    static func takes(_ name: String) -> Bool {
+        let name = name.lowercased()
+        return ["data.win", "options.ini"].contains(name) || name.hasSuffix(".ogg") || name.hasPrefix("audiogroup") && name.hasSuffix(".dat")
+    }
+
+    /// The names in a zip that belong to the game in it: those beside the first data.win.
+    static func members(of names: [String]) -> [String] {
+        let split = names.map { name -> (name: String, folder: String, file: String) in
+            let path = name.replacingOccurrences(of: "\\", with: "/") as NSString
+            return (name, path.deletingLastPathComponent, path.lastPathComponent)
+        }
+        guard let folder = split.first(where: { $0.file.lowercased() == "data.win" })?.folder else { return [] }
+        return split.filter { $0.folder == folder && takes($0.file) }.map(\.name)
+    }
+}
+
 /// Finds and checks DELTARUNE's folder tree. Only reads.
 enum DeltaruneTree {
     struct File {

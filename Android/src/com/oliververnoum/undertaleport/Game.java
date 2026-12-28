@@ -12,6 +12,8 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
     /** What to run. `battles` null = the story. */
     static final class Run {
         boolean deltarune;
+        /** A game of its own; `deltarune` is on with it, so that nothing of UNDERTALE's is. */
+        FanFight fan;
         int[] battles;
         int level = 1, practice;
         boolean heal = true, slow, mewMew, noItems, fast, shuffled;
@@ -88,14 +90,14 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
         hits = 0;
         splits.clear();
         madeWall = 0;
-        Engine.awards(r.battles == null ? main.store.watched(r.deltarune) : "");
+        Engine.awards(r.battles == null && r.fan == null ? main.store.watched(r.deltarune) : "");
         // DELTARUNE is many times larger. UNDERTALE's extras draw into its pages, so they stay loaded.
         android.app.ActivityManager.MemoryInfo memory = new android.app.ActivityManager.MemoryInfo();
         main.getSystemService(android.app.ActivityManager.class).getMemoryInfo(memory);
         Engine.memory(r.deltarune, r.deltarune ? memory.totalMem / 8 : 0);
-        String data = main.store.data(r.deltarune).getPath();
+        String data = (r.fan != null ? r.fan.data(main.store.games()) : main.store.data(r.deltarune)).getPath();
         Engine.rules(r.noItems);
-        boolean ok = r.battles == null ? Engine.start(data, main.store.saves(r.deltarune).folder().getPath(), fbo)
+        boolean ok = r.battles == null ? Engine.start(data, (r.fan != null ? main.store.fanSaves(r.fan) : main.store.saves(r.deltarune).folder()).getPath(), fbo)
             : Engine.startDojo(r.mewMew ? 2 : r.deltarune ? 1 : 0, data, main.store.scratch().getPath(), fbo, r.battles, r.level, r.heal);
         applySettings(); // the volumes only reach a sound device that is there
         last = 0;

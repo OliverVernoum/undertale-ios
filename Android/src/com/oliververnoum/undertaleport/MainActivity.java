@@ -324,6 +324,24 @@ public final class MainActivity extends Activity {
         ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 3);
     }
 
+    void pickFan() {
+        if (canChoose()) { ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 7); return; }
+        File own = getExternalFilesDir("Fan fights");
+        File[] zips = own == null ? null : own.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".zip"));
+        if (zips == null || zips.length == 0) { say("This device has no app to choose files with. Copy the zip here first, then choose this again:\n" + own); return; }
+        ArrayList<Uri> files = new ArrayList<>();
+        for (File zip : zips) files.add(Uri.fromFile(zip));
+        addFans(files);
+    }
+
+    private void addFans(ArrayList<Uri> files) {
+        work("Adding the fight.", 0, more -> {
+            StringBuilder names = new StringBuilder();
+            for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { names.append(names.length() > 0 ? ", " : "").append(store.addFan(in, more).name); }
+            return "Ready: " + names + ".";
+        });
+    }
+
     private void addGames(ArrayList<Uri> files) {
         boolean dr = adding;
         work("Adding " + (dr ? "DELTARUNE." : "UNDERTALE."), 0, more -> {
@@ -419,7 +437,7 @@ public final class MainActivity extends Activity {
     void begin(Game.Run run) {
         if (tv && !store.on("tv.keys.seen")) { open(() -> pages.remote(run)); return; }
         android.graphics.RectF there = null;
-        if (run.deltarune && run.battles == null) { // beside "Yes" on the game's first screen, 18 of 640x480 pixels wide
+        if (run.deltarune && run.battles == null && run.fan == null) { // beside "Yes" on the game's first screen, 18 of 640x480 pixels wide
             pad.layoutGame();
             float unit = pad.game.width() / 640;
             there = new android.graphics.RectF(pad.game.left + 269 * unit, pad.game.top + 268 * unit, pad.game.left + 287 * unit, pad.game.top + 286 * unit);
@@ -434,7 +452,8 @@ public final class MainActivity extends Activity {
         inGame = true;
         playedNow = 0;
         deltarune = run.deltarune;
-        discord.playing(run.deltarune, run.battles != null);
+        fan = run.fan != null;
+        if (!fan) discord.playing(run.deltarune, run.battles != null);
         pad.area = run.deltarune ? store.number("lastLook", 6) : store.number("lastArea", 1);
         loading(true);
         pad.layoutGame();
@@ -477,10 +496,13 @@ public final class MainActivity extends Activity {
     }
 
     private long playingSince;
+    /** One of the fan fights is played. */
+    private boolean fan;
     /** Seconds since the game was started. */
     int playedNow;
 
     private void rest() {
+        if (fan) playingSince = 0; // the days and hours are of the two games
         if (playingSince != 0) {
             String of = deltarune ? "deltarune" : "undertale";
             int seconds = (int) ((android.os.SystemClock.elapsedRealtime() - playingSince) / 1000), last = store.number("stats.day." + of, 0);
@@ -523,6 +545,8 @@ public final class MainActivity extends Activity {
         deltarune = dr;
         stack.add(pages::home);
         if (dojo && error == null) stack.add(pages::dojo);
+        if (fan) stack.add(pages::fanFights);
+        fan = false;
         show(true);
         if (error != null || result != null) say(error != null ? error : result);
     }
@@ -814,6 +838,7 @@ public final class MainActivity extends Activity {
         if (result != RESULT_OK || data == null) return;
         Uri uri = data.getData();
         if (request == 3) { addGames(chosen(data)); return; }
+        if (request == 7) { addFans(chosen(data)); return; }
         if (request == 4 && uri != null) {
             int kind = modKind;
             work("Looking at the mod.", 0, more -> {

@@ -74,6 +74,18 @@ final class Store {
     File data(boolean deltarune) { return new File(folder(deltarune), "data.win"); }
     boolean has(boolean deltarune) { return data(deltarune).isFile(); }
 
+    File fanSaves(FanFight fight) {
+        File folder = new File(context.getFilesDir(), "Saves " + fight.name);
+        folder.mkdirs();
+        return folder;
+    }
+
+    FanFight addFan(InputStream zip, GameZip.Progress more) throws IOException {
+        FanFight fight = FanFight.add(zip, games(), part -> Engine.probe(part.getPath()), more);
+        for (File file : fight.folder(games()).listFiles()) set("own.fan/" + fight.id + "/" + file.getName(), true);
+        return fight;
+    }
+
     /** From a zip of the player's. The app's own copies do not come back over these. */
     void addGame(InputStream zip, boolean deltarune, GameZip.Progress more) throws IOException {
         List<String> places = new ArrayList<>();

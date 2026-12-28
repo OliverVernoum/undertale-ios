@@ -36,6 +36,7 @@ struct HomeButtons: View {
             }
             PixelTile(title: "Settings", icon: "icon_settings") { model.showSettings = true }
         }
+        PixelButton(title: "Fan Fights", icon: "icon_dojo") { model.screen = .fanFights }
     }
 }
 

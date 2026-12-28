@@ -261,6 +261,26 @@ static char* convertFragmentShaderToES3(const char* shaderSource) {
 }
 #endif
 
+// Windows compiles these two, OpenGL ES does not (both are in "Scampton The Great"). Returns nullptr when there is nothing to fix.
+static char* fixFragmentShaderForES(const char* source) {
+    bool versioned = strstr(source, "#version") != nullptr;
+    bool derivatives = !versioned && strstr(source, "fwidth(") != nullptr && strstr(source, "#extension") == nullptr;
+    char* out = nullptr;
+    if (derivatives) {
+        const char* header = "#extension GL_OES_standard_derivatives : enable\n";
+        size_t len = strlen(header) + strlen(source) + 1;
+        out = (char *)safeMalloc(len);
+        snprintf(out, len, "%s%s", header, source);
+    }
+    const char* channels[] = { "gl_FragColor.r += vec3(", "gl_FragColor.g += vec3(", "gl_FragColor.b += vec3(", "gl_FragColor.a += vec3(" };
+    repeat(4, i) {
+        if (strstr(source, channels[i]) == nullptr) continue;
+        if (out == nullptr) out = safeStrdup(source);
+        for (char* at = out; (at = strstr(at, channels[i])) != nullptr;) memcpy(strstr(at, "+="), "+=float(", 8);
+    }
+    return out;
+}
+
 static GLuint compileShader(GLenum type, const char* source, bool* ok) {
     #ifdef PLATFORM_VITA
     const char* actualSource = fixShaderForVita(source);
@@ -838,6 +858,9 @@ static void glInit(Renderer* renderer, DataWin* dataWin) {
                 fragmentShaderSource = patchedFragmentSource;
             }
         }
+
+        if (modernGl->isGLES && fragmentShaderSource) patchedFragmentSource = fixFragmentShaderForES(fragmentShaderSource);
+        if (patchedFragmentSource) fragmentShaderSource = patchedFragmentSource;
 
         compileProgram(
             gmlShader,

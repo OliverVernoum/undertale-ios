@@ -9,11 +9,12 @@ struct GameScreen: UIViewControllerRepresentable {
     var game = Game.undertale
     let editOnly: Bool
     var dojo: DojoRun? = nil
+    var fan: FanFight? = nil
     var preview: GameViewController.Preview? = nil
     let onExit: (String?) -> Void
 
     func makeUIViewController(context: Context) -> GameViewController {
-        GameViewController(game: game, editOnly: editOnly, dojo: dojo, preview: preview, onExit: onExit)
+        GameViewController(game: game, editOnly: editOnly, dojo: dojo, fan: fan, preview: preview, onExit: onExit)
     }
 
     func updateUIViewController(_ controller: GameViewController, context: Context) {}
@@ -32,6 +33,7 @@ final class GameViewController: UIViewController {
     private let editOnly: Bool
     private let preview: Preview?
     private let dojo: DojoRun?
+    private let fan: FanFight?
     private var scratch: URL?
     private let onExit: (String?) -> Void
 
@@ -87,11 +89,12 @@ final class GameViewController: UIViewController {
     }
     private var area = min(max(UserDefaults.standard.integer(forKey: lastAreaKey), 1), 7) // kept through menus and the intro
 
-    init(game: Game, editOnly: Bool, dojo: DojoRun?, preview: Preview?, onExit: @escaping (String?) -> Void) {
+    init(game: Game, editOnly: Bool, dojo: DojoRun?, fan: FanFight?, preview: Preview?, onExit: @escaping (String?) -> Void) {
         self.game = game
         self.editOnly = editOnly
         self.preview = preview
         self.dojo = dojo
+        self.fan = fan
         self.onExit = onExit
         super.init(nibName: nil, bundle: nil)
     }
@@ -514,7 +517,7 @@ final class GameViewController: UIViewController {
         } else {
             playedNow += CACurrentMediaTime() - playingSince
             Life.sitting = Int(playedNow) / 60
-            Stats.played(CACurrentMediaTime() - playingSince, game: game.rawValue, today: Surprises.dayNumber())
+            if fan == nil { Stats.played(CACurrentMediaTime() - playingSince, game: game.rawValue, today: Surprises.dayNumber()) }
             displayLink?.invalidate()
             displayLink = nil
             fastTouched = false
@@ -679,7 +682,7 @@ final class GameViewController: UIViewController {
         splits = []
         bs_set_dojo_rules(dojo?.rules.noItems == true ? UInt32(BS_RULE_NO_ITEMS) : 0)
         bs_set_practice(Int32(dojo?.practice.rawValue ?? 0))
-        bs_set_awards(dojo == nil ? AwardCenter.shared.watched(in: game) : "")
+        bs_set_awards(dojo == nil && fan == nil ? AwardCenter.shared.watched(in: game) : "")
         // DELTARUNE is many times larger. Undertale's extras draw into its pages, so they stay loaded.
         let large = game == .deltarune
         bs_set_mapped_loading(large)
@@ -697,6 +700,9 @@ final class GameViewController: UIViewController {
                     ? bs_mewmew_start(GameLibrary.dataWin.path, folder.path, gameView.framebuffer, dojo.level)
                     : bs_dojo_start(GameLibrary.dataWin.path, folder.path, gameView.framebuffer,
                                     dojo.battles, Int32(dojo.battles.count), dojo.level, dojo.heal)
+            } else if let fan {
+                try FileManager.default.createDirectory(at: fan.savesFolder, withIntermediateDirectories: true)
+                started = bs_start(fan.dataWin.path, fan.savesFolder.path, gameView.framebuffer)
             } else {
                 try SaveStore.prepare(game)
                 started = bs_start(GameLibrary.dataWin(for: game).path, game.savesFolder.path, gameView.framebuffer)
