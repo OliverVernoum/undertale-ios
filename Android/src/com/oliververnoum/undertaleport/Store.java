@@ -14,7 +14,7 @@ final class Store {
     final SharedPreferences prefs;
     final JSONArray awards, wardrobe, lines;
     final JSONObject hosts;
-    final JSONArray walkers, duets;
+    final JSONArray walkers, duets, moods;
     private final JSONObject phone;
     private final Saves savesOfUndertale, savesOfDeltarune;
 
@@ -28,6 +28,7 @@ final class Store {
             hosts = new JSONObject(asset("hosts.json"));
             walkers = new JSONArray(asset("walkers.json"));
             duets = new JSONArray(asset("duets.json"));
+            moods = new JSONArray(asset("moods.json"));
             phone = new JSONObject(asset("phone.json"));
             JSONObject areas = new JSONObject(asset("areas.json"));
             savesOfUndertale = new Saves(context.getFilesDir(), false, areas);
@@ -72,6 +73,25 @@ final class Store {
     File folder(boolean deltarune) { return new File(games(), deltarune ? "deltarune" : "undertale"); }
     File data(boolean deltarune) { return new File(folder(deltarune), "data.win"); }
     boolean has(boolean deltarune) { return data(deltarune).isFile(); }
+
+    File fanSaves(FanFight fight) {
+        File folder = new File(context.getFilesDir(), "Saves " + fight.name);
+        folder.mkdirs();
+        return folder;
+    }
+
+    FanFight addFan(InputStream zip, GameZip.Progress more) throws IOException {
+        FanFight fight = FanFight.add(zip, games(), part -> Engine.probe(part.getPath()), more);
+        for (File file : fight.folder(games()).listFiles()) set("own.fan/" + fight.id + "/" + file.getName(), true);
+        return fight;
+    }
+
+    /** From a zip of the player's. The app's own copies do not come back over these. */
+    void addGame(InputStream zip, boolean deltarune, GameZip.Progress more) throws IOException {
+        List<String> places = new ArrayList<>();
+        try { GameZip.add(zip, folder(deltarune), deltarune, part -> Engine.probe(part.getPath()), more, places); }
+        finally { for (String place : places) set("own." + (deltarune ? "deltarune/" : "undertale/") + place, true); }
+    }
 
     String chapters() {
         StringBuilder list = new StringBuilder();
@@ -167,7 +187,7 @@ final class Store {
 
     static int today() { return Challenge.day(Calendar.getInstance()); }
 
-    private JSONObject challenges(boolean deltarune) { return json(deltarune ? "challenge.deltarune" : "challenge.undertale"); }
+    JSONObject challenges(boolean deltarune) { return json(deltarune ? "challenge.deltarune" : "challenge.undertale"); }
 
     void winChallenge(int day, boolean deltarune) {
         JSONObject log = challenges(deltarune);
@@ -264,6 +284,31 @@ final class Store {
         return unlock(ids);
     }
 
+    // ===[ What is new since the player looked ]===
+
+    void started() {
+        int today = Surprises.dayNumber();
+        set("visits", number("visits.day", 0) == today ? number("visits", 0) + 1 : 1);
+        set("visits.day", today);
+        for (String page : new String[] { "awards", "wardrobe" }) if (!prefs.contains("seen." + page)) looked(page); // what is there before the first look is not new
+    }
+
+    void looked(String page) { prefs.edit().putLong("seen." + page, System.currentTimeMillis()).apply(); }
+
+    boolean isNew(String award, String page) { return award != null && earned(award) > prefs.getLong("seen." + page, Long.MAX_VALUE); }
+
+    int newAwards(boolean deltarune) {
+        int count = 0;
+        for (int i = 0; i < awards.length(); i++) if (isOf(awards.optJSONObject(i), deltarune) && isNew(awards.optJSONObject(i).optString("id"), "awards")) count++;
+        return count;
+    }
+
+    int newClothes() {
+        int count = 0;
+        for (int i = 0; i < wardrobe.length(); i++) if (!wardrobe.optJSONObject(i).isNull("award") && isNew(wardrobe.optJSONObject(i).optString("award"), "wardrobe")) count++;
+        return count;
+    }
+
     // ===[ Records of the dojo ]===
 
     static String time(double seconds) {
@@ -273,14 +318,52 @@ final class Store {
 
     String record(String title) {
         JSONObject r = json("dojo.records").optJSONObject(title);
-        if (r == null || !r.has("best")) return null;
+        int tries = r == null ? 0 : r.optInt("tries");
+        String lost = tries > 0 ? tries + (tries == 1 ? " try" : " tries") : null;
+        if (r == null || !r.has("best")) return lost;
         int streak = r.optInt("streak"), longest = r.optInt("longest");
         return time(r.optDouble("best")) + (r.optBoolean("noHit") ? ", no hits" : "") + (streak > 1 ? ", streak " + streak : "")
-            + (longest > Math.max(streak, 1) ? ", longest " + longest : "");
+            + (longest > Math.max(streak, 1) ? ", longest " + longest : "") + (lost != null ? ", " + lost + " since" : "");
+    }
+
+    /** Fights until you fall, again and again in another order. No boss comes twice in a row. */
+    static int[] endlessOrder(List<Integer> bosses, Random luck) {
+        List<Integer> all = new ArrayList<>(), next = new ArrayList<>(bosses);
+        while (all.size() < 100) { // BS_DOJO_MAX
+            Collections.shuffle(next, luck);
+            if (!all.isEmpty() && all.get(all.size() - 1).equals(next.get(0))) Collections.reverse(next);
+            all.addAll(next);
+        }
+        return all.subList(0, 100).stream().mapToInt(i -> i).toArray();
+    }
+
+    /** What to tell the player after it. */
+    String endless(int won, String key, boolean practice) {
+        String text = won == 1 ? "1 fight won before the end." : won + " fights won before the end.";
+        int best = number(key, 0);
+        if (practice) return text + "\nPractice is not recorded.";
+        if (won > best) set(key, won);
+        return text + (won > best ? best > 0 ? "\nNew best! Before: " + best : "\nThat is one to beat." : best > 0 ? "\nBest: " + best : "");
+    }
+
+    int tries(String title) {
+        JSONObject record = json("dojo.records").optJSONObject(title);
+        return record == null ? 0 : record.optInt("tries");
+    }
+
+    JSONArray bestSplits(String title) {
+        JSONObject record = title == null ? null : json("dojo.records").optJSONObject(title);
+        return record == null ? null : record.optJSONArray("splits");
+    }
+
+    /** The time now, and how far from the best run: "1:12.4 (-3.2)". */
+    static String split(List<Double> splits, JSONArray best) {
+        int last = splits.size() - 1;
+        return time(splits.get(last)) + (best == null || best.length() <= last ? "" : String.format(Locale.ROOT, " (%+.1f)", splits.get(last) - best.optDouble(last)));
     }
 
     /** `title` is null for what is not recorded. Returns what to tell the player, or null. */
-    String finish(int won, int of, double seconds, int hits, String title, boolean practice) {
+    String finish(int won, int of, double seconds, int hits, List<Double> splits, String title, boolean practice) {
         ArrayList<String> lines = new ArrayList<>();
         boolean complete = of > 0 && won == of;
         if (complete) {
@@ -296,11 +379,14 @@ final class Store {
             if (complete) {
                 double best = r.optDouble("best", Double.MAX_VALUE);
                 if (r.has("best")) lines.add(seconds < best ? "New best! Before: " + time(best) : "Best: " + time(best));
+                if (of > 1 && seconds < best) r.put("splits", splits.isEmpty() ? null : new JSONArray(splits)); // none from before version 0.44
                 int streak = r.optInt("streak") + 1;
+                if (r.optInt("tries") > 0) lines.add("It took " + (r.optInt("tries") + 1) + " tries");
+                r.remove("tries");
                 r.put("best", Math.min(best, seconds)).put("noHit", r.optBoolean("noHit") || hits == 0).put("wins", r.optInt("wins") + 1)
                     .put("streak", streak).put("longest", Math.max(streak, r.optInt("longest")));
                 if (streak > 1) lines.add(streak + " wins in a row");
-            } else r.put("streak", 0);
+            } else r.put("streak", 0).put("tries", r.optInt("tries") + 1);
             set("dojo.records", all.put(title, r).toString());
         } catch (JSONException e) { throw new IllegalStateException(e); }
         return lines.isEmpty() ? null : String.join("\n", lines);

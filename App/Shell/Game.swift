@@ -85,12 +85,26 @@ enum Game: String, CaseIterable, Decodable {
             && !name.unicodeScalars.contains { $0.value < 32 || "/\\:".unicodeScalars.contains($0) }
     }
 
+    /// The saves in a zip, without its folders, so nothing can land beside them.
+    func saves(inZip zip: Data) throws -> [String: Data] {
+        guard let entries = try? IpaIcon.read(zip).0 else { throw ShellError("This zip cannot be read. Nothing was changed.") }
+        var found: [String: Data] = [:]
+        for entry in entries where !entry.name.hasSuffix("/") {
+            let name = (entry.name.replacingOccurrences(of: "\\", with: "/") as NSString).lastPathComponent.lowercased()
+            guard takesSave(named: name), self == .deltarune || isKnownSave(name) else { continue }
+            guard entry.packed < 1 << 20, entry.size < 1 << 20 else { throw ShellError("\(name) is too large for a save. Nothing was changed.") }
+            guard let data = entry.size == 0 ? Data() : try? IpaIcon.contents(of: entry, in: zip) else { throw ShellError("\(name) in the zip is damaged. Nothing was changed.") }
+            found[name] = data
+        }
+        return found
+    }
+
     /// At least one of these must be picked, so that a wrong folder is not merged into the saves.
     func isKnownSave(_ name: String) -> Bool {
         switch self {
         case .undertale:
             return ["file0", "file8", "file9", "undertale.ini", "config.ini"].contains(name)
-                || name.hasPrefix("system_information_")
+                || name.hasPrefix("system_information_") || name.hasPrefix("extras_") && name.hasSuffix(".ini")
         case .deltarune:
             return name.hasPrefix("filech") || name == "dr.ini" || name == "true_config.ini"
                 || (name.hasSuffix(".ini") && (name.hasPrefix("keyconfig_") || name.hasPrefix("config_")))
@@ -103,6 +117,45 @@ enum Game: String, CaseIterable, Decodable {
     static var last: Game {
         get { UserDefaults.standard.string(forKey: lastKey).flatMap(Game.init(rawValue:)) ?? .undertale }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: lastKey) }
+    }
+}
+
+/// A battle game made by fans, added with its creator's permission. Its files are the player's own and never part of the public app.
+/// Runs like DELTARUNE does: none of UNDERTALE's extras, a save folder of its own. The Android app has the same list (FanFight.java).
+struct FanFight: Identifiable, Equatable {
+    let id, name, detail: String
+    /// The name inside its data.win.
+    let internalName: String
+
+    static let all = [
+        FanFight(id: "disbelief", name: "Disbelief Papyrus", detail: "UNDERTALE: Disbelief, by FlamesAtGames", internalName: "DISBELIEF"),
+        FanFight(id: "scampton", name: "Scampton the Great", detail: "DELTARUNE: Chapter Rewritten, by The Winterer and team", internalName: "Scampton_The_Great"),
+    ]
+
+    var importedFolder: URL { URL.applicationSupportDirectory.appendingPathComponent("Fan/\(id)", isDirectory: true) }
+    /// Only in builds for one's own device.
+    var bundledFolder: URL { Bundle.main.bundleURL.appendingPathComponent("Bundled/fan/\(id)", isDirectory: true) }
+    var savesFolder: URL { URL.documentsDirectory.appendingPathComponent("Saves \(name)", isDirectory: true) }
+
+    private static func hasData(_ folder: URL) -> Bool { FileManager.default.fileExists(atPath: folder.appendingPathComponent("data.win").path) }
+    var isImported: Bool { Self.hasData(importedFolder) }
+    var isHere: Bool { isImported || Self.hasData(bundledFolder) }
+    var dataWin: URL { (isImported ? importedFolder : bundledFolder).appendingPathComponent("data.win") }
+
+    /// What a fan game may bring; programs never.
+    static func takes(_ name: String) -> Bool {
+        let name = name.lowercased()
+        return ["data.win", "options.ini"].contains(name) || name.hasSuffix(".ogg") || name.hasPrefix("audiogroup") && name.hasSuffix(".dat")
+    }
+
+    /// The names in a zip that belong to the game in it: those beside the first data.win.
+    static func members(of names: [String]) -> [String] {
+        let split = names.map { name -> (name: String, folder: String, file: String) in
+            let path = name.replacingOccurrences(of: "\\", with: "/") as NSString
+            return (name, path.deletingLastPathComponent, path.lastPathComponent)
+        }
+        guard let folder = split.first(where: { $0.file.lowercased() == "data.win" })?.folder else { return [] }
+        return split.filter { $0.folder == folder && takes($0.file) }.map(\.name)
     }
 }
 

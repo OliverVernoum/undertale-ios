@@ -121,7 +121,10 @@ final class GameLibrary: ObservableObject {
         Task {
             defer { isImporting = false }
             do {
-                try await Task.detached(priority: .userInitiated) { try GameLibrary.copyBuiltIn() }.value
+                try await Task.detached(priority: .userInitiated) {
+                    try GameLibrary.copyBuiltIn()
+                    try GameLibrary.keepBuiltInFanFights()
+                }.value
                 try excludeFromBackup(Self.importedFolder)
                 hasImported = true
                 LookMaker.keptBuiltIn()

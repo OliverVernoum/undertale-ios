@@ -1,1 +1,2 @@
-HOTFIX 4L3X: the joystick is now the default way of moving. If you like the D-pad better, turn "Joystick" off in Settings.
+New: Fan Fights. Boss fights made by fans, here with their creators' permission: Disbelief Papyrus by FlamesAtGames, and Scampton the Great by The Winterer and team. Add your own copy of each from its zip.
+Each has its own saves; UNDERTALE's and DELTARUNE's are not touched.

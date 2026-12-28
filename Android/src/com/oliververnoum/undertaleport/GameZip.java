@@ -31,7 +31,10 @@ final class GameZip {
     }
 
     /** Adds to what is there and replaces the same files. Returns how many came in. */
-    static int add(InputStream from, File game, boolean deltarune, Probe probe, Progress progress) throws IOException {
+    static int add(InputStream from, File game, boolean deltarune, Probe probe, Progress progress) throws IOException { return add(from, game, deltarune, probe, progress, new ArrayList<>()); }
+
+    /** `places` gets every file that came in, also when a later one fails. */
+    static int add(InputStream from, File game, boolean deltarune, Probe probe, Progress progress, Collection<String> places) throws IOException {
         String root = game.getCanonicalPath() + File.separator;
         int count = 0;
         try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(from, 1 << 18))) {
@@ -49,6 +52,7 @@ final class GameZip {
                     part.delete(); // gone already if all went well
                 }
                 count++;
+                places.add(place);
             }
         }
         if (count == 0) throw new IOException("There is no " + (deltarune ? "DELTARUNE" : "UNDERTALE") + " in that file.");

@@ -312,7 +312,7 @@ static void be32(uint8_t** out, uint32_t v) { be16(out, (int32_t) (v >> 16)); be
 static void put16(uint8_t* p, int32_t v) { p[0] = (uint8_t) (v >> 8); p[1] = (uint8_t) v; }
 static void put32(uint8_t* p, uint32_t v) { put16(p, (int32_t) (v >> 16)); put16(p + 2, (int32_t) (v & 0xFFFF)); }
 
-enum { UNIT = 100, EM = 16, ASCENT = 13, DESCENT = 4, CELL = 64 }; // font units for one pixel; a letter fits in CELL x CELL
+enum { UNIT = 100, EM = 16, CELL = 64 }; // font units for one pixel; a letter fits in CELL x CELL
 
 typedef struct { int32_t code, advance, w, h, left; bool on[CELL][CELL]; } Letter;
 typedef struct { int32_t xMin, yMin, xMax, yMax, points, contours; } Bounds;
@@ -372,13 +372,37 @@ static Bounds outline(const Letter* letter, int32_t base, uint8_t** glyf) {
     return b;
 }
 
+// One of the game's fonts, and what the app calls it
+typedef struct {
+    const char* source, * name, * file;
+    int32_t pixel;   // of the texture, for one of the letter's
+    int32_t ascent, descent;
+    int32_t step;    // from letter to letter, 0 = the font's own
+    const char* wider[4], * tighter[7]; // letters with so many more or fewer: as the game's writer has it (obj_base_writer)
+} Lettering;
+
+static const Lettering LETTERINGS[] = {
+    { "fnt_main", "GameMain", "game_main.ttf", 2, 13, 4 },
+    { "fnt_papyrus", "GamePapyrus", "game_papyrus.ttf", 1, 14, 5, 11, { [1] = "DMCAHBG", [2] = "OW", [3] = "Q" }, { [1] = "LKTFJ", [2] = "PR", [3] = ".!?", [6] = "I'" } },
+    { "fnt_comicsans", "GameSans", "game_sans.ttf", 1, 14, 5, 8, { [2] = "wm" }, { [1] = "sj", [2] = "il" } },
+};
+
+static int32_t advanceOf(const Lettering* kind, const FontGlyph* glyph) {
+    if (kind->step == 0) return (glyph->shift + kind->pixel - 1) / kind->pixel;
+    int32_t code = glyph->character, step = kind->step;
+    if (code <= 0 || code > 127) return step;
+    repeat(4, i) if (kind->wider[i] != nullptr && strchr(kind->wider[i], code) != nullptr) step += (int32_t) i;
+    repeat(7, i) if (kind->tighter[i] != nullptr && strchr(kind->tighter[i], code) != nullptr) step -= (int32_t) i;
+    return step;
+}
+
 static uint32_t checksum(const uint8_t* data, size_t size) {
     uint32_t sum = 0;
     repeat(size, i) sum += (uint32_t) data[i] << (24 - 8 * (i % 4));
     return sum;
 }
 
-static bool writeFont(const Letter* letters, int32_t count, int32_t base) { // letters sorted by code
+static bool writeFont(const Lettering* kind, const Letter* letters, int32_t count, int32_t base) { // letters sorted by code
     enum { OS2, CMAP, GLYF, HEAD, HHEA, HMTX, LOCA, MAXP, NAME, POST, TABLES };
     static const char* const TAGS[TABLES] = { "OS/2", "cmap", "glyf", "head", "hhea", "hmtx", "loca", "maxp", "name", "post" };
     uint8_t* t[TABLES] = { nullptr };
@@ -422,7 +446,7 @@ static bool writeFont(const Letter* letters, int32_t count, int32_t base) { // l
     be16(&t[HEAD], all.xMin); be16(&t[HEAD], all.yMin); be16(&t[HEAD], all.xMax); be16(&t[HEAD], all.yMax);
     be16(&t[HEAD], 0); be16(&t[HEAD], 8); be16(&t[HEAD], 2); be16(&t[HEAD], 1); be16(&t[HEAD], 0); // 1: long offsets
 
-    be32(&t[HHEA], 0x00010000); be16(&t[HHEA], ASCENT * UNIT); be16(&t[HHEA], -DESCENT * UNIT); be16(&t[HHEA], 0); be16(&t[HHEA], widest);
+    be32(&t[HHEA], 0x00010000); be16(&t[HHEA], kind->ascent * UNIT); be16(&t[HHEA], -kind->descent * UNIT); be16(&t[HHEA], 0); be16(&t[HHEA], widest);
     be16(&t[HHEA], all.xMin); be16(&t[HHEA], 0); be16(&t[HHEA], all.xMax); be16(&t[HHEA], 1);
     repeat(7, i) be16(&t[HHEA], 0);
     be16(&t[HHEA], glyphs);
@@ -435,10 +459,10 @@ static bool writeFont(const Letter* letters, int32_t count, int32_t base) { // l
     repeat(5, i) be16(&t[OS2], 0); // panose
     be32(&t[OS2], 1); be32(&t[OS2], 0); be32(&t[OS2], 0); be32(&t[OS2], 0); // Latin
     be32(&t[OS2], 0x20202020); be16(&t[OS2], 0x40); be16(&t[OS2], letters[0].code); be16(&t[OS2], letters[count - 1].code);
-    be16(&t[OS2], ASCENT * UNIT); be16(&t[OS2], -DESCENT * UNIT); be16(&t[OS2], 0); be16(&t[OS2], ASCENT * UNIT); be16(&t[OS2], DESCENT * UNIT);
+    be16(&t[OS2], kind->ascent * UNIT); be16(&t[OS2], -kind->descent * UNIT); be16(&t[OS2], 0); be16(&t[OS2], kind->ascent * UNIT); be16(&t[OS2], kind->descent * UNIT);
     be32(&t[OS2], 1); be32(&t[OS2], 0); be16(&t[OS2], 0); be16(&t[OS2], 0); be16(&t[OS2], 0); be16(&t[OS2], 32); be16(&t[OS2], 0);
 
-    static const char* const NAMES[] = { "GameMain", "Regular", "GameMain", "GameMain", "Version 1.000", "GameMain" }; // name IDs 1 to 6
+    const char* const NAMES[] = { kind->name, "Regular", kind->name, kind->name, "Version 1.000", kind->name }; // name IDs 1 to 6
     be16(&t[NAME], 0); be16(&t[NAME], 6); be16(&t[NAME], 6 + 12 * 6);
     int32_t offset = 0;
     repeat(6, i) {
@@ -470,7 +494,7 @@ static bool writeFont(const Letter* letters, int32_t count, int32_t base) { // l
     arrfree(first);
 
     char path[1200];
-    snprintf(path, sizeof(path), "%s/game_main.ttf", g.folder);
+    snprintf(path, sizeof(path), "%s/%s", g.folder, kind->file);
     FILE* out = fopen(path, "wb");
     bool good = out != nullptr && fwrite(file, (size_t) arrlen(file), 1, out) == 1;
     if (out != nullptr && fclose(out) != 0) good = false;
@@ -478,26 +502,26 @@ static bool writeFont(const Letter* letters, int32_t count, int32_t base) { // l
     return good;
 }
 
-static bool makeFont(DataWin* dw) { // fnt_main, whose pixels are 2x2 in the game's texture
+static bool makeFont(DataWin* dw, const Lettering* kind) {
     const Font* font = nullptr;
-    repeat(dw->font.count, i) if (dw->font.fonts[i].name != nullptr && strcmp(dw->font.fonts[i].name, "fnt_main") == 0) font = &dw->font.fonts[i];
+    repeat(dw->font.count, i) if (dw->font.fonts[i].name != nullptr && strcmp(dw->font.fonts[i].name, kind->source) == 0) font = &dw->font.fonts[i];
     if (font == nullptr || 0 > font->tpagIndex) return false;
     const TexturePageItem* item = &dw->tpag.items[font->tpagIndex];
     if (!loadPage(dw, item->texturePageId)) return false;
     Letter* letters = nullptr;
     repeat((int32_t) (font->glyphCount), i) {
         const FontGlyph* glyph = &font->glyphs[i];
-        int32_t w = (glyph->sourceWidth + 1) / 2, h = (glyph->sourceHeight + 1) / 2;
+        int32_t w = (glyph->sourceWidth + kind->pixel - 1) / kind->pixel, h = (glyph->sourceHeight + kind->pixel - 1) / kind->pixel;
         if (glyph->character >= 0x3000 || w > CELL || h > CELL) continue; // the Japanese placeholders
-        Letter letter = { .code = glyph->character, .advance = (glyph->shift + 1) >> 1, .w = w, .h = h, .left = glyph->offset >> 1 };
-        repeat(h, y) repeat(w, x) letter.on[y][x] = pagePixel(item->sourceX + glyph->sourceX + (int32_t) x * 2, item->sourceY + glyph->sourceY + (int32_t) y * 2)->a > 127;
+        Letter letter = { .code = glyph->character, .advance = advanceOf(kind, glyph), .w = w, .h = h, .left = glyph->offset >> (kind->pixel - 1) };
+        repeat(h, y) repeat(w, x) letter.on[y][x] = pagePixel(item->sourceX + glyph->sourceX + (int32_t) x * kind->pixel, item->sourceY + glyph->sourceY + (int32_t) y * kind->pixel)->a > 127;
         arrput(letters, letter);
     }
     int32_t count = (int32_t) arrlen(letters), base = 0;
     if (count == 0) return false;
     qsort(letters, (size_t) count, sizeof(*letters), byCode);
     repeat(count, i) if (letters[i].code == 'A') repeat(letters[i].h, y) repeat(letters[i].w, x) if (letters[i].on[y][x]) base = (int32_t) y + 1;
-    bool good = base > 0 && writeFont(letters, count, base);
+    bool good = base > 0 && writeFont(kind, letters, count, base);
     arrfree(letters);
     return good;
 }
@@ -602,7 +626,8 @@ bool Look_start(Runner* runner, const char* dataWinPath, const char* outFolder) 
     g.dataWinPath = safeStrdup(dataWinPath);
     makeButtons(runner->dataWin);
     makeDog(runner->dataWin);
-    if (!makeFont(runner->dataWin)) { logWarn("Look: no usable font\n"); g.failed = true; }
+    if (!makeFont(runner->dataWin, &LETTERINGS[0])) { logWarn("Look: no usable font\n"); g.failed = true; }
+    repeat(2, i) if (!makeFont(runner->dataWin, &LETTERINGS[i + 1])) logWarn("Look: no %s\n", LETTERINGS[i + 1].source); // the main one does too
     free(g.page);
     g.page = nullptr;
     return !g.failed;

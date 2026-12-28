@@ -9,11 +9,12 @@ struct GameScreen: UIViewControllerRepresentable {
     var game = Game.undertale
     let editOnly: Bool
     var dojo: DojoRun? = nil
+    var fan: FanFight? = nil
     var preview: GameViewController.Preview? = nil
     let onExit: (String?) -> Void
 
     func makeUIViewController(context: Context) -> GameViewController {
-        GameViewController(game: game, editOnly: editOnly, dojo: dojo, preview: preview, onExit: onExit)
+        GameViewController(game: game, editOnly: editOnly, dojo: dojo, fan: fan, preview: preview, onExit: onExit)
     }
 
     func updateUIViewController(_ controller: GameViewController, context: Context) {}
@@ -32,6 +33,7 @@ final class GameViewController: UIViewController {
     private let editOnly: Bool
     private let preview: Preview?
     private let dojo: DojoRun?
+    private let fan: FanFight?
     private var scratch: URL?
     private let onExit: (String?) -> Void
 
@@ -49,6 +51,7 @@ final class GameViewController: UIViewController {
 
     private var displayLink: CADisplayLink?
     private var playingSince: CFTimeInterval = 0
+    private var playedNow = 0.0
     private var cancellables: [AnyCancellable] = []
     private var lastTimestamp: CFTimeInterval?
     private var accumulator: CFTimeInterval = 0
@@ -65,6 +68,8 @@ final class GameViewController: UIViewController {
     private var dojoSteps = 0.0 // seconds of game time
     private var dojoHits = 0
     private var fastTouched = false
+    /// Of the setting "Tap instead of hold".
+    private var fastHeld = false, fastOn = false
     private var menuTouch: MenuTouch?
     private let toast = AwardToast()
     private var lastSoundSpeed: Int32 = 0
@@ -84,11 +89,12 @@ final class GameViewController: UIViewController {
     }
     private var area = min(max(UserDefaults.standard.integer(forKey: lastAreaKey), 1), 7) // kept through menus and the intro
 
-    init(game: Game, editOnly: Bool, dojo: DojoRun?, preview: Preview?, onExit: @escaping (String?) -> Void) {
+    init(game: Game, editOnly: Bool, dojo: DojoRun?, fan: FanFight?, preview: Preview?, onExit: @escaping (String?) -> Void) {
         self.game = game
         self.editOnly = editOnly
         self.preview = preview
         self.dojo = dojo
+        self.fan = fan
         self.onExit = onExit
         super.init(nibName: nil, bundle: nil)
     }
@@ -108,7 +114,6 @@ final class GameViewController: UIViewController {
         previewPicture.isHidden = preview == nil
         view.addSubview(previewPicture)
         view.addSubview(controls)
-        toast.appeared = { bs_award_sound() }
 
         loadingLabel.text = editOnly || preview != nil ? "" : "Loading…"
         loadingLabel.textColor = .white
@@ -131,7 +136,7 @@ final class GameViewController: UIViewController {
         pauseButton.addAction(UIAction { [weak self] _ in self?.showMenu() }, for: .touchUpInside)
         view.addSubview(pauseButton)
 
-        fastButton.accessibilityLabel = "Fast-forward, hold"
+        fastButton.accessibilityLabel = "Fast-forward"
         fastButton.contentHorizontalAlignment = .fill
         fastButton.contentVerticalAlignment = .fill
         fastButton.imageView?.layer.magnificationFilter = .nearest
@@ -508,11 +513,15 @@ final class GameViewController: UIViewController {
             link.add(to: .main, forMode: .common)
             displayLink = link
             playingSince = CACurrentMediaTime()
+            fastHeld = ControllerManager.shared.fastForward // the button that closed the menu
         } else {
-            Stats.played(CACurrentMediaTime() - playingSince, game: game.rawValue, today: Surprises.dayNumber())
+            playedNow += CACurrentMediaTime() - playingSince
+            Life.sitting = Int(playedNow) / 60
+            if fan == nil { Stats.played(CACurrentMediaTime() - playingSince, game: game.rawValue, today: Surprises.dayNumber()) }
             displayLink?.invalidate()
             displayLink = nil
             fastTouched = false
+            fastOn = false
             setTextEntry(false)
             InputHub.shared.releaseAll()
             if bs_is_running() {
@@ -539,7 +548,10 @@ final class GameViewController: UIViewController {
         }
         let step = 1.0 / Double(hz)
         let slack = 0.002 // Absorbs display link jitter so 30 Hz steps do not alternate 1 and 3 refreshes.
-        let fast = fastTouched || ControllerManager.shared.fastForward
+        let held = fastTouched || ControllerManager.shared.fastForward
+        if held, !fastHeld { fastOn.toggle() }
+        fastHeld = held
+        let fast = settings.fastTap ? fastOn : held
         let speed = (fast ? Double(settings.fastSpeed) : 1) * (dojo?.slow == true ? 0.5 : 1) * (dojo?.rules.fast == true ? DojoRules.speed : 1)
         let soundSpeed = fast && settings.fastMusic ? max(1, Int32(speed)) : 1
         if soundSpeed != lastSoundSpeed {
@@ -573,6 +585,7 @@ final class GameViewController: UIViewController {
             }
             present = result == BS_FRAME_PRESENT
             if dojo != nil, !bs_dojo_waiting() { dojoSteps += step }
+            takeSplit()
             // The rest can wait: a slow device must still show pictures while it hurries.
             if steps > 1, CACurrentMediaTime() - link.timestamp > 0.03 { accumulator = min(accumulator, step); break }
         }
@@ -616,13 +629,29 @@ final class GameViewController: UIViewController {
         while let id = bs_take_award() { ids.append(String(cString: id)) }
         guard !ids.isEmpty else { return }
         let new = AwardCenter.shared.unlock(ids: ids)
-        if UserDefaults.standard.object(forKey: AwardCenter.popUps) as? Bool ?? true { toast.show(new) }
+        if UserDefaults.standard.object(forKey: AwardCenter.popUps) as? Bool ?? true, !new.isEmpty {
+            bs_award_sound()
+            toast.show(new)
+        }
+    }
+
+    private var splits: [Double] = []
+    private var dojoWon: Int { Int(game == .deltarune ? bs_dr_dojo_won() : bs_dojo_won()) }
+
+    /// The time at the end of each fight of a rush, beside that of the best run.
+    private func takeSplit() {
+        guard let dojo, dojo.battles.count > 1, dojoWon > splits.count else { return }
+        splits.append(dojoSteps)
+        guard splits.count < dojo.battles.count, UserDefaults.standard.object(forKey: DojoRecords.showSplits) as? Bool ?? true else { return }
+        let best = dojo.isPractice || dojo.shuffled ? nil : dojo.title.flatMap { DojoRecords.all()[$0]?.splits }
+        toast.show(heading: "\(splits.count)" + (dojo.endless == nil ? " of \(dojo.battles.count) won" : " won"), title: DojoRecords.split(splits, best: best))
     }
 
     private func keepDojoResult() {
         guard let dojo else { return }
-        let won = game == .deltarune ? bs_dr_dojo_won() : bs_dojo_won()
-        Self.dojoResult = DojoResult(won: Int(won), of: dojo.battles.count, seconds: dojoSteps, hits: dojoHits)
+        let won = dojoWon
+        if won > splits.count { splits.append(dojoSteps) }
+        Self.dojoResult = DojoResult(won: Int(won), of: dojo.battles.count, seconds: dojoSteps, hits: dojoHits, splits: dojo.shuffled ? [] : splits)
         if let day = dojo.challenge, Self.dojoResult?.complete == true { ChallengeLog.win(day, game: game) }
     }
 
@@ -650,9 +679,10 @@ final class GameViewController: UIViewController {
         Self.dojoResult = nil
         dojoSteps = 0
         dojoHits = 0
+        splits = []
         bs_set_dojo_rules(dojo?.rules.noItems == true ? UInt32(BS_RULE_NO_ITEMS) : 0)
         bs_set_practice(Int32(dojo?.practice.rawValue ?? 0))
-        bs_set_awards(dojo == nil ? AwardCenter.shared.watched(in: game) : "")
+        bs_set_awards(dojo == nil && fan == nil ? AwardCenter.shared.watched(in: game) : "")
         // DELTARUNE is many times larger. Undertale's extras draw into its pages, so they stay loaded.
         let large = game == .deltarune
         bs_set_mapped_loading(large)
@@ -670,6 +700,9 @@ final class GameViewController: UIViewController {
                     ? bs_mewmew_start(GameLibrary.dataWin.path, folder.path, gameView.framebuffer, dojo.level)
                     : bs_dojo_start(GameLibrary.dataWin.path, folder.path, gameView.framebuffer,
                                     dojo.battles, Int32(dojo.battles.count), dojo.level, dojo.heal)
+            } else if let fan {
+                try FileManager.default.createDirectory(at: fan.savesFolder, withIntermediateDirectories: true)
+                started = bs_start(fan.dataWin.path, fan.savesFolder.path, gameView.framebuffer)
             } else {
                 try SaveStore.prepare(game)
                 started = bs_start(GameLibrary.dataWin(for: game).path, game.savesFolder.path, gameView.framebuffer)
@@ -733,7 +766,7 @@ final class GameViewController: UIViewController {
 
     private func addPauseMenu() {
         guard pauseMenu == nil else { return }
-        let menu = PauseMenu(isDojo: dojo != nil, hasExtras: game.hasUndertaleFeatures,
+        let menu = PauseMenu(isDojo: dojo != nil, hasExtras: game.hasUndertaleFeatures, minutes: Int(playedNow + (running ? CACurrentMediaTime() - playingSince : 0)) / 60,
                              resume: { [weak self] in self?.hideMenu() },
                              extras: { [weak self] in self?.showSettings(.extras) },
                              settings: { [weak self] in self?.showSettings(.main) },

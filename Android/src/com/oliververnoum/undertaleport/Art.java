@@ -20,6 +20,8 @@ final class Art {
     private final File walls, kept;
     private final HashMap<String, Bitmap> cache = new HashMap<>();
     Typeface font, titleFont;
+    /** Of those who have a font to themselves (hosts.json), or null. */
+    Typeface papyrus, sans;
     /** The look came with the app: nothing to make. */
     boolean cameAlong;
 
@@ -42,6 +44,8 @@ final class Art {
         Typeface own = Typeface.createFromAsset(assets, "PixelType.ttf");
         font = face("art/main.ttf", own);
         titleFont = face("art/title.ttf", font);
+        papyrus = face("art/papyrus.ttf", null);
+        sans = face("art/sans.ttf", null);
     }
 
     private Typeface face(String name, Typeface otherwise) {

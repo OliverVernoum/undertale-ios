@@ -21,7 +21,7 @@ assert not missing, missing
 swift = sorted(str(p) for p in pathlib.Path('App').rglob('*.swift') if 'Tests' not in p.parts)
 tests = ['App/Controls/Tests/KeyQueueTests.swift', 'App/Controls/KeyQueue.swift',
          'App/Controls/Tests/GameTests.swift', 'App/Shell/Game.swift', 'App/Shell/SaveSummary.swift',
-         'App/Shell/DojoRecords.swift', 'App/Shell/UpdateInfo.swift', 'App/Shell/UpdatePack.swift', 'App/Shell/Awards.swift', 'App/Shell/IpaIcon.swift', 'App/Shell/Wardrobe.swift', 'App/Shell/Challenge.swift']
+         'App/Shell/DojoRecords.swift', 'App/Shell/UpdateInfo.swift', 'App/Shell/UpdatePack.swift', 'App/Shell/Awards.swift', 'App/Shell/IpaIcon.swift', 'App/Shell/Wardrobe.swift', 'App/Shell/Challenge.swift', 'App/Shell/Moods.swift']
 other = ['App/Info.plist', 'App/Shell/Undertale-Bridging-Header.h', 'Engine/src/ios/bs_bridge.h']
 TYPES = {'.swift': 'sourcecode.swift', '.c': 'sourcecode.c.c', '.m': 'sourcecode.c.objc', '.h': 'sourcecode.c.h', '.plist': 'text.plist.xml', '.xcassets': 'folder.assetcatalog', '.ttf': 'file', '.json': 'text.json'}
 FRAMEWORKS = ['OpenGLES', 'AVFoundation', 'AudioToolbox', 'CoreAudio', 'Foundation', 'QuartzCore', 'GameController', 'CoreMedia', 'CoreVideo']
@@ -35,7 +35,7 @@ def add(key, isa, **kw):
 with open('App/Assets/icons.json', 'w') as f:
     json.dump(dict(re.findall(r'\.init\(\.icon, "(\w+)", "[^"]*", "([^"]+)"', open('App/Shell/Wardrobe.swift').read())), f, indent=1)
 engine = ['Engine/' + f for f in files]
-assets = ['App/Assets/Assets.xcassets', 'App/Assets/PixelType.ttf', 'App/Assets/awards.json', 'App/Assets/phone.json', 'App/Assets/hosts.json', 'App/Assets/walkers.json', 'App/Assets/duets.json', 'App/Assets/icons.json']
+assets = ['App/Assets/Assets.xcassets', 'App/Assets/PixelType.ttf', 'App/Assets/awards.json', 'App/Assets/phone.json', 'App/Assets/hosts.json', 'App/Assets/walkers.json', 'App/Assets/duets.json', 'App/Assets/icons.json', 'App/Assets/moods.json']
 paths = sorted(set(engine + swift + tests + other + assets))
 for p in paths:
     add('ref ' + p, 'PBXFileReference', lastKnownFileType=q(TYPES[os.path.splitext(p)[1]]), name=q(os.path.basename(p)), path=q(p), sourceTree='SOURCE_ROOT')

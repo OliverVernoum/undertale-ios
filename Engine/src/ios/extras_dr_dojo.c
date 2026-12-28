@@ -312,7 +312,7 @@ static void openChapter(Runner* runner) {
 }
 
 bool bs_dr_dojo_start(const char* dataWinPath, const char* scratchPath, uint32_t hostFramebuffer, const int32_t* battles, int32_t count, bool healBetween) {
-    if (bs_is_running() || battles == nullptr || count < 1 || count > ENTRY_COUNT) return false;
+    if (bs_is_running() || battles == nullptr || count < 1 || count > BS_DOJO_MAX) return false;
     repeat(count, i) if (0 > battles[i] || battles[i] >= ENTRY_COUNT) return false;
     if (!bs_start(dataWinPath, scratchPath, hostFramebuffer)) return false;
     if (gExtrasOn) { bs_stop(); return false; } // Undertale

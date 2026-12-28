@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 @main
 struct UndertaleApp: App {
+    @UIApplicationDelegateAdaptor(QuickStart.Delegate.self) private var delegate
     @StateObject private var model = AppModel()
 
     var body: some Scene {
@@ -16,7 +17,7 @@ struct UndertaleApp: App {
 @MainActor
 final class AppModel: ObservableObject {
     enum Screen: Equatable {
-        case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun), awards, wardrobe, phone, garden
+        case home, chooser, deltaruneHome, playing, editingLayout, dojo, dojoBattle(DojoRun), awards, wardrobe, phone, garden, fanFights, fan(FanFight)
         // Only reached by the DEBUG launch argument, for screenshots.
         case page(SettingsView.Page), preview(pause: Bool), saves
     }
@@ -25,6 +26,7 @@ final class AppModel: ObservableObject {
     /// The one whose home, settings and game are shown.
     @Published private(set) var game = Game.undertale
     @Published var showSettings = false
+    private var known: [Game: (save: SaveSummary?, at: Date)] = [:]
     var editAfterSettings = false
     /// How a dojo run went.
     @Published var dojoResult: String?
@@ -32,6 +34,25 @@ final class AppModel: ObservableObject {
 
     /// Where leaving a game or a sub-screen goes.
     var homeScreen: Screen { game == .undertale ? .home : .deltaruneHome }
+
+    func save(of game: Game) -> SaveSummary? {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "hosts") { // for the photographs
+            return game == .undertale ? SaveSummary(title: "Save", name: "Chara", level: 3, place: "Waterfall", seconds: 3905, route: "No kills")
+                : SaveSummary(title: "Chapter 2, slot 1", name: "Kris", level: 2, place: "Cyber City", seconds: 7505, route: nil)
+        }
+        #endif
+        // Asked for with every change on the page
+        if let known = known[game], Date().timeIntervalSince(known.at) < 1 { return known.save }
+        let save = SaveSummary.newest(of: game, in: game.savesFolder)
+        known[game] = (save, Date())
+        return save
+    }
+
+    /// The start screens show where the player left off.
+    func scene(of game: Game) -> MenuScene {
+        MenuScene.of(save(of: game)?.place) ?? (game == .undertale ? .cave : .forge)
+    }
 
     /// The game or fight that the heart is just falling into.
     @Published var starting: Screen?
@@ -49,6 +70,7 @@ final class AppModel: ObservableObject {
 
     init() {
         AppSettings.register()
+        Life.started()
         bs_set_pack_folder(PackStore.shared.folder.path)
         DojoScratch.removeLeftovers()
         ModLibrary.applyBundledDefaults()
@@ -107,6 +129,7 @@ extension AppModel {
             _ = AwardCenter.shared.unlock(ids: ["ut_ruins", "ut_snowdin", "ut_waterfall", "ut_core", "dr_ch1"])
             screen = .wardrobe
         case "phone": screen = .phone
+        case "fan-fights": screen = .fanFights
         case "garden":
             game = .deltarune
             screen = .garden
@@ -173,6 +196,10 @@ struct RootView: View {
                 AwardsView(game: model.game) { model.screen = model.homeScreen }
             case .garden:
                 GardenView { model.screen = model.homeScreen }
+            case .fanFights:
+                FanFightsView(library: library, play: { model.begin(.fan($0)) }) { model.screen = model.homeScreen }
+            case .fan(let fight):
+                game(fan: fight)
             case .phone:
                 PhoneView { model.screen = model.homeScreen }
             case .preview(let pause):
@@ -195,8 +222,19 @@ struct RootView: View {
             }
         }
         .updateDialogs(isActive: !model.showSettings && looks.progress == nil && library.message == nil
-            && [.home, .chooser, .deltaruneHome, .wardrobe, .phone, .garden, .page(.extras)].contains(model.screen))
+            && [.home, .chooser, .deltaruneHome, .wardrobe, .phone, .garden, .fanFights, .page(.extras)].contains(model.screen))
         .onOpenURL { UpdatePacks.shared.open($0) }
+        .onReceive(QuickStart.shared.$wanted) { game in
+            guard let game else { return }
+            Task { // not while the value is still being set
+                QuickStart.shared.wanted = nil
+                // While a game is open, the app only comes to the front
+                guard !isPlaying, looks.progress == nil, !library.isImporting, library.has(game) else { return }
+                model.showSettings = false
+                model.open(game)
+                model.begin(.playing)
+            }
+        }
         .onAppear {
             updateMusic(model.screen)
             Idle.watch()
@@ -209,6 +247,7 @@ struct RootView: View {
         }
         .onChange(of: library.isImporting) { looks.makeIfNeeded() }
         .onChange(of: model.screen) { _, screen in updateMusic(screen) }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in QuickStart.offer(model) }
         // A newly imported or removed game changes which song file there is.
         .onChange(of: library.hasImported) { MenuMusic.shared.update() }
         .sheet(isPresented: $model.showSettings, onDismiss: {
@@ -233,7 +272,7 @@ struct RootView: View {
 
     private var isPlaying: Bool {
         switch model.screen {
-        case .playing, .editingLayout, .dojoBattle, .preview: return true
+        case .playing, .editingLayout, .dojoBattle, .fan, .preview: return true
         default: return false
         }
     }
@@ -242,18 +281,21 @@ struct RootView: View {
         // The title song is UNDERTALE's.
         MenuMusic.shared.songAllowed = screen == .chooser || model.game == .undertale
         switch screen {
-        case .playing, .dojoBattle: MenuMusic.shared.inGame = true
+        case .playing, .dojoBattle, .fan: MenuMusic.shared.inGame = true
         default: MenuMusic.shared.inGame = false
         }
     }
 
-    private func game(editOnly: Bool = false, dojo: DojoRun? = nil,
+    private func game(editOnly: Bool = false, dojo: DojoRun? = nil, fan: FanFight? = nil,
                       preview: GameViewController.Preview? = nil) -> some View {
-        GameScreen(game: model.game, editOnly: editOnly, dojo: dojo, preview: preview) { errorMessage in
+        GameScreen(game: fan == nil ? model.game : .deltarune, editOnly: editOnly, dojo: dojo, fan: fan, preview: preview) { errorMessage in
             // A finished or quit practice battle goes back to the list.
             if let dojo, errorMessage == nil {
+                let tries = dojo.title.flatMap { DojoRecords.all()[$0]?.tries } ?? 0
+                if !dojo.isPractice { Life.fought(GameViewController.dojoResult, tries: tries) }
                 model.dojoResult = GameViewController.dojoResult.flatMap {
-                    DojoRecords.finish($0, title: dojo.title, practice: dojo.isPractice)
+                    if let key = dojo.endless { return DojoRecords.endless(won: $0.won, key: key, practice: dojo.isPractice) }
+                    return DojoRecords.finish($0, title: dojo.title, practice: dojo.isPractice)
                 }
                 if let day = dojo.challenge, GameViewController.dojoResult?.complete == true {
                     let log = ChallengeLog.load(model.game)
@@ -264,7 +306,7 @@ struct RootView: View {
                 let new = AwardCenter.shared.checkDojo().map { "Achievement: \($0.title)" }
                 if !new.isEmpty { model.dojoResult = ([model.dojoResult].compactMap { $0 } + new).joined(separator: "\n") }
             }
-            model.screen = dojo != nil && errorMessage == nil ? .dojo : model.homeScreen
+            model.screen = errorMessage != nil ? model.homeScreen : dojo != nil ? .dojo : fan != nil ? .fanFights : model.homeScreen
             library.message = errorMessage
         }
         .ignoresSafeArea()
@@ -281,13 +323,10 @@ struct HomeView: View {
     @State private var showSaves = false
 
     var body: some View {
-        PixelScreen(title: "UNDERTALE", scene: .cave) {
+        PixelScreen(title: "UNDERTALE", backTitle: "Games", back: library.has(.deltarune) ? { model.screen = .chooser } : nil, scene: model.scene(of: .undertale)) {
             PixelBox {
                 if library.hasGame {
                     HomeButtons(model: model) { showSaves = true }
-                    if library.hasImported {
-                        PixelButton(title: "Re-import game folder") { pickingFolder = true }
-                    }
                     otherGame
                 } else {
                     Text("This app needs your own copy of Undertale. Copy the game folder from your computer to Files, then import it here.")
@@ -318,10 +357,6 @@ struct HomeView: View {
     }
 
     @ViewBuilder private var otherGame: some View {
-        if library.has(.deltarune) {
-            PixelButton(title: "Games") { model.screen = .chooser }
-        } else {
-            PixelButton(title: "Add DELTARUNE") { model.open(.deltarune) }
-        }
+        if !library.has(.deltarune) { PixelButton(title: "Add DELTARUNE") { model.open(.deltarune) } }
     }
 }

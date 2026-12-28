@@ -30,12 +30,17 @@ public final class MainActivity extends Activity {
     Pad pad;
     final Keys keys = new Keys();
     boolean deltarune, touch;
-    volatile boolean front, inGame, menuOpen, fastKey;
+    /** A television, Fire TV above all: seen from far away, with a remote. Phones and tablets never. */
+    boolean tv;
+    TvFiles tvFiles;
+    /** On a television: where the heart was on each page that another was opened from, to come back to it. */
+    private final Map<Builder, Integer> places = new IdentityHashMap<>();
+    volatile boolean front, inGame, menuOpen, fastKey, fastAxis;
     /** The heart of the menus is broken for a minute after walking out of a battle. */
     long brokenUntil;
 
     private FrameLayout root, menus;
-    private Menus pages;
+    Menus pages;
     private final ArrayList<Builder> stack = new ArrayList<>();
     private Page page;
     private TextView loading, toast;
@@ -48,6 +53,7 @@ public final class MainActivity extends Activity {
         try { android.system.Os.setenv("TMPDIR", getCacheDir().getPath(), true); } catch (android.system.ErrnoException e) { throw new IllegalStateException(e); }
         store = new Store(getApplicationContext());
         store.enableOwnMods();
+        store.started();
         art = new Art(getAssets(), new File(getFilesDir(), "walls"), new File(getFilesDir(), "art"));
         music = new Music(this);
         pictures = new Pictures(this);
@@ -57,6 +63,8 @@ public final class MainActivity extends Activity {
         updates = new Updates(this);
         touch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
             && getSystemService(android.app.UiModeManager.class).getCurrentModeType() != android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
+        tv = fireTv() || getSystemService(android.app.UiModeManager.class).getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
+        tvFiles = new TvFiles(this);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 
@@ -92,17 +100,18 @@ public final class MainActivity extends Activity {
         loading.setText("Loading…");
         loading.setTypeface(art.font);
         loading.setTextColor(Art.WHITE);
-        loading.setTextSize(20);
+        loading.setTextSize(tv ? 25 : 20);
         loading.setVisibility(View.GONE);
         root.addView(loading, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         toast = new TextView(this);
         toast.setTypeface(art.font);
         toast.setTextColor(Art.WHITE);
-        toast.setTextSize(18);
+        toast.setTextSize(tv ? 23 : 18);
         toast.setGravity(Gravity.CENTER);
         toast.setAlpha(0);
         FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        top.topMargin = (int) (12 * getResources().getDisplayMetrics().density);
+        top.topMargin = (int) ((tv ? 32 : 12) * getResources().getDisplayMetrics().density);
+        toast.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         root.addView(toast, top);
         menus = new FrameLayout(this);
         root.addView(menus, new FrameLayout.LayoutParams(-1, -1));
@@ -122,13 +131,17 @@ public final class MainActivity extends Activity {
         LinkedHashMap<String, Long> missing = store.missing();
         if (missing.isEmpty()) { home(); makeLook(); pictures.makeIfNeeded(); } else unpack(missing);
         if (store.on("updates.look", true)) updates.look(true);
+        // Android may have closed the app while its file picker was open: the answer still belongs to the same game
+        if (state == null) want(getIntent());
+        if (state != null) { deltarune = state.getBoolean("deltarune"); adding = state.getBoolean("adding"); modKind = state.getInt("modKind"); }
         // Only in the build for the emulator, see tools/try.sh
         File clip = new File(store.folder(false), "test-small.mp4");
         if (clip.isFile()) { store.set("test.dog", true); store.set("icon.asked", true); }
         if (clip.isFile() && getIntent().hasExtra("hosts")) {
             pictures.pretend();
             toast(Collections.singletonList("A Soft Landing"));
-            open(pages::wardrobe);
+            String which = String.valueOf(getIntent().getStringExtra("hosts"));
+            open(which.equals("awards") ? pages::awards : which.equals("extras") ? pages::extras : pages::wardrobe);
         }
         if (clip.isFile() && getIntent().hasExtra("discord")) { Discord.id = getIntent().getStringExtra("discord"); store.set("discord", true); }
         if (clip.isFile() && getIntent().hasExtra("season")) { season = getIntent().getStringExtra("season"); lively.wait = 1000; pictures.pretend(); }
@@ -182,7 +195,7 @@ public final class MainActivity extends Activity {
         TextView progress = new TextView(this);
         progress.setTypeface(art.font);
         progress.setTextColor(Art.YELLOW);
-        progress.setTextSize(24);
+        progress.setTextSize(tv ? 30 : 24);
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         at.bottomMargin = (int) (60 * getResources().getDisplayMetrics().density);
         root.addView(progress, at);
@@ -211,11 +224,41 @@ public final class MainActivity extends Activity {
         }, "files").start();
     }
 
+    private boolean lookWaits, drawing;
+
+    /** There is something to draw on. */
+    void canDraw() {
+        drawing = true;
+        if (lookWaits && !inGame) makeLook();
+        quick();
+    }
+
+    /** From a long press on the app's icon: the game to go straight into. */
+    private String wanted;
+
+    private void want(Intent intent) { if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) wanted = intent.getStringExtra("play"); }
+
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); want(intent); }
+
+    private void quick() {
+        boolean dr = "deltarune".equals(wanted), go = wanted != null && !inGame && !busy && !lively.isStarting() && store.has(dr);
+        wanted = null; // while a game is open, the app only comes to the front
+        if (!go) return;
+        home();
+        deltarune = dr;
+        open(pages::home);
+        Game.Run run = new Game.Run();
+        run.deltarune = dr;
+        begin(run);
+    }
+
     /** Once for each copy of UNDERTALE, unless the app brought its look along. Raise the number when extras_look.c makes something new. */
     private void makeLook() {
         File data = store.data(false), out = new File(getCacheDir(), "Look");
-        String wanted = "3 " + data.length();
+        String wanted = "4 " + data.length();
         if (!data.isFile() || art.cameAlong || busy || wanted.equals(store.prefs.getString("look.from", ""))) return;
+        lookWaits = !front || !drawing || !gl.getHolder().getSurface().isValid(); // nothing can be drawn now: again when it can
+        if (lookWaits) return;
         store.set("look.from", wanted); // also when it fails: the app then keeps its own instead of trying at every start
         Store.delete(out);
         out.mkdirs();
@@ -246,13 +289,33 @@ public final class MainActivity extends Activity {
 
     private boolean adding; // to DELTARUNE
 
+    private boolean fireTv() { return getPackageManager().hasSystemFeature("amazon.hardware.fire_tv"); }
+
+    /** A Fire TV has no file picker, and other televisions have a stand-in that only says so. */
+    private boolean canChoose() {
+        android.content.ComponentName picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").resolveActivity(getPackageManager());
+        return picker != null && !(tv && (fireTv() || picker.getPackageName().contains("stubs")));
+    }
+
+    /** A television without a picker gets its files over the network. */
+    private boolean overNetwork() {
+        if (!tv || canChoose()) return false;
+        tvFiles.open();
+        return true;
+    }
+
+    /** After games came over the network. */
+    void gamesCame() {
+        root.post(() -> { refreshIfIdle(); makeLook(); pictures.makeIfNeeded(); });
+    }
+
     void pickGame(boolean dr) {
         adding = dr;
-        // A Fire TV has no file picker: there the app takes the zips from its own folder on the shared storage.
-        if (new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").resolveActivity(getPackageManager()) == null) {
+        // Without a file picker the app takes the zips from its own folder on the shared storage.
+        if (!canChoose()) {
             File own = getExternalFilesDir(null);
             File[] zips = own == null ? null : own.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".zip") && name.toLowerCase(Locale.ROOT).contains("deltarune") == dr);
-            if (zips == null || zips.length == 0) { say("This device has no app to choose files with. Copy the zip here first, with " + (dr ? "DELTARUNE" : "UNDERTALE") + " in its name, then choose this again:\n" + own); return; }
+            if (zips == null || zips.length == 0) { if (!overNetwork()) say("This device has no app to choose files with. Copy the zip here first, with " + (dr ? "DELTARUNE" : "UNDERTALE") + " in its name, then choose this again:\n" + own); return; }
             ArrayList<Uri> files = new ArrayList<>();
             for (File zip : zips) files.add(Uri.fromFile(zip));
             addGames(files);
@@ -261,10 +324,28 @@ public final class MainActivity extends Activity {
         ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 3);
     }
 
+    void pickFan() {
+        if (canChoose()) { ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 7); return; }
+        File own = getExternalFilesDir("Fan fights");
+        File[] zips = own == null ? null : own.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".zip"));
+        if (zips == null || zips.length == 0) { say("This device has no app to choose files with. Copy the zip here first, then choose this again:\n" + own); return; }
+        ArrayList<Uri> files = new ArrayList<>();
+        for (File zip : zips) files.add(Uri.fromFile(zip));
+        addFans(files);
+    }
+
+    private void addFans(ArrayList<Uri> files) {
+        work("Adding the fight.", 0, more -> {
+            StringBuilder names = new StringBuilder();
+            for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { names.append(names.length() > 0 ? ", " : "").append(store.addFan(in, more).name); }
+            return "Ready: " + names + ".";
+        });
+    }
+
     private void addGames(ArrayList<Uri> files) {
         boolean dr = adding;
         work("Adding " + (dr ? "DELTARUNE." : "UNDERTALE."), 0, more -> {
-            for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { GameZip.add(in, store.folder(dr), dr, part -> Engine.probe(part.getPath()), more); }
+            for (Uri file : files) try (InputStream in = getContentResolver().openInputStream(file)) { store.addGame(in, dr, more); }
             if (!dr) return "UNDERTALE is ready. You can delete the file you picked.";
             return "DELTARUNE has these chapters now: " + store.chapters() + ". You can delete the files you picked.";
         });
@@ -274,11 +355,13 @@ public final class MainActivity extends Activity {
 
     void home() {
         stack.clear();
+        places.clear();
         deltarune = false;
         open(pages::chooser);
     }
 
     void open(Builder builder) {
+        if (tv && page != null && !stack.isEmpty()) places.put(stack.get(stack.size() - 1), page.place());
         stack.add(builder);
         show(true);
     }
@@ -286,14 +369,23 @@ public final class MainActivity extends Activity {
     /** Builds the page on top again, for instance after something on it changed. */
     void refresh() { show(false); }
 
+    /** The page that is being built was there before. */
+    boolean again;
+
     void refreshIfIdle() { if (!busy && !stack.isEmpty()) refresh(); }
 
     private void show(boolean top) {
+        tvFiles.leftUnless(stack.isEmpty() ? null : stack.get(stack.size() - 1));
         int scroll = !top && page != null ? page.scroll.getScrollY() : 0, place = !top && page != null ? page.place() : -1;
+        if (top && page != null) page.left.run();
         menus.removeAllViews();
         page = null;
         if (stack.isEmpty()) return;
-        page = stack.get(stack.size() - 1).build();
+        Builder builder = stack.get(stack.size() - 1);
+        again = !top;
+        page = builder.build();
+        again = false;
+        if (top && places.containsKey(builder)) place = places.remove(builder);
         page.place(place);
         menus.addView(page, new FrameLayout.LayoutParams(-1, -1));
         Page now = page;
@@ -343,8 +435,9 @@ public final class MainActivity extends Activity {
 
     /** From a button of the menus, with the heart falling into its place first. */
     void begin(Game.Run run) {
+        if (tv && !store.on("tv.keys.seen")) { open(() -> pages.remote(run)); return; }
         android.graphics.RectF there = null;
-        if (run.deltarune && run.battles == null) { // beside "Yes" on the game's first screen, 18 of 640x480 pixels wide
+        if (run.deltarune && run.battles == null && run.fan == null) { // beside "Yes" on the game's first screen, 18 of 640x480 pixels wide
             pad.layoutGame();
             float unit = pad.game.width() / 640;
             there = new android.graphics.RectF(pad.game.left + 269 * unit, pad.game.top + 268 * unit, pad.game.left + 287 * unit, pad.game.top + 286 * unit);
@@ -357,8 +450,10 @@ public final class MainActivity extends Activity {
         menus.removeAllViews();
         page = null;
         inGame = true;
+        playedNow = 0;
         deltarune = run.deltarune;
-        discord.playing(run.deltarune, run.battles != null);
+        fan = run.fan != null;
+        if (!fan) discord.playing(run.deltarune, run.battles != null);
         pad.area = run.deltarune ? store.number("lastLook", 6) : store.number("lastArea", 1);
         loading(true);
         pad.layoutGame();
@@ -380,6 +475,7 @@ public final class MainActivity extends Activity {
     };
 
     void resume() {
+        tvFiles.leftUnless(null);
         stack.clear();
         menus.removeAllViews();
         page = null;
@@ -400,18 +496,28 @@ public final class MainActivity extends Activity {
     }
 
     private long playingSince;
+    /** One of the fan fights is played. */
+    private boolean fan;
+    /** Seconds since the game was started. */
+    int playedNow;
 
     private void rest() {
+        if (fan) playingSince = 0; // the days and hours are of the two games
         if (playingSince != 0) {
             String of = deltarune ? "deltarune" : "undertale";
-            store.set("stats.time." + of, store.number("stats.time." + of, 0) + (int) ((android.os.SystemClock.elapsedRealtime() - playingSince) / 1000));
-            if (store.number("stats.day." + of, 0) != Surprises.dayNumber()) store.set("stats.days." + of, store.number("stats.days." + of, 0) + 1);
+            int seconds = (int) ((android.os.SystemClock.elapsedRealtime() - playingSince) / 1000), last = store.number("stats.day." + of, 0);
+            playedNow += seconds;
+            store.set("stats.time." + of, store.number("stats.time." + of, 0) + seconds);
+            if (last != Surprises.dayNumber()) {
+                store.set("stats.days." + of, store.number("stats.days." + of, 0) + 1);
+                store.set("stats.row." + of, last == Surprises.dayNumber() - 1 ? store.number("stats.row." + of, 0) + 1 : 1);
+            }
             store.set("stats.day." + of, Surprises.dayNumber());
             playingSince = 0;
         }
         pad.letGo();
         keys.clear();
-        fastKey = false;
+        fastKey = fastAxis = false;
         wantText(false);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         gl.queueEvent(() -> game.setActive(false));
@@ -439,6 +545,8 @@ public final class MainActivity extends Activity {
         deltarune = dr;
         stack.add(pages::home);
         if (dojo && error == null) stack.add(pages::dojo);
+        if (fan) stack.add(pages::fanFights);
+        fan = false;
         show(true);
         if (error != null || result != null) say(error != null ? error : result);
     }
@@ -451,10 +559,14 @@ public final class MainActivity extends Activity {
     }
 
     void toast(List<String> titles) {
-        toast.setText(titles.size() > 3 ? "Achievements\n" + titles.size() + " new ones, see the menu" : "Achievement\n" + String.join("\n", titles));
-        int side = (int) (14 * getResources().getDisplayMetrics().density);
         android.graphics.Bitmap picture = null;
         for (int i = 0; titles.size() == 1 && i < store.awards.length(); i++) if (store.awards.optJSONObject(i).optString("title").equals(titles.get(0))) picture = pictures.get(store.awards.optJSONObject(i).optString("id"));
+        toast(titles.size() > 3 ? "Achievements" : "Achievement", titles.size() > 3 ? titles.size() + " new ones, see the menu" : String.join("\n", titles), picture);
+    }
+
+    void toast(String heading, String text, android.graphics.Bitmap picture) {
+        toast.setText(heading + "\n" + text);
+        int side = (int) (14 * getResources().getDisplayMetrics().density);
         android.graphics.drawable.BitmapDrawable beside = picture == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), picture);
         if (beside != null) { beside.setFilterBitmap(false); beside.setBounds(0, 0, 3 * side, 3 * side); }
         toast.setCompoundDrawables(beside, null, null, null);
@@ -591,6 +703,9 @@ public final class MainActivity extends Activity {
         return lively.isStarting() || super.dispatchTouchEvent(event);
     }
 
+    /** A, B, X, Y and L1 of a controller, and what they do in a game: 0 Z, 1 X, 2 C, 3 fast-forward, 4 nothing. The menus always take A and B. */
+    static final int[] BUTTONS = { KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L1 }, ACTIONS = { 0, 1, 2, 2, 4 };
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         lively.touched = System.currentTimeMillis();
         if (lively.isStarting() && !event.isSystem()) return true;
@@ -616,16 +731,23 @@ public final class MainActivity extends Activity {
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE) return super.dispatchKeyEvent(event);
         if (controller) padInput();
         String source = "keys" + event.getDeviceId();
+        if (tv && code == KeyEvent.KEYCODE_MEDIA_REWIND) code = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE; // cancel, as play/pause
         int key = 0;
+        for (int i = 0; i < BUTTONS.length; i++) if (code == BUTTONS[i]) {
+            int action = store.number("controls.button" + i, ACTIONS[i]);
+            if (action == 3) fastKey = down;
+            else if (action < 3 && event.getRepeatCount() == 0) keys.set(new int[] { Keys.Z, Keys.X, Keys.C }[action], down, source + "-" + i); // two buttons may be the same key
+            return true;
+        }
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT: key = Keys.LEFT; break;
             case KeyEvent.KEYCODE_DPAD_UP: key = Keys.UP; break;
             case KeyEvent.KEYCODE_DPAD_RIGHT: key = Keys.RIGHT; break;
             case KeyEvent.KEYCODE_DPAD_DOWN: key = Keys.DOWN; break;
             // A remote control has no more than these: OK, play/pause and menu are Z, X and C.
-            case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: key = Keys.Z; break;
-            case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_SHIFT_LEFT: case KeyEvent.KEYCODE_SHIFT_RIGHT: key = Keys.X; break;
-            case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y: case KeyEvent.KEYCODE_BUTTON_START: case KeyEvent.KEYCODE_MENU:
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: key = Keys.Z; break;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_SHIFT_LEFT: case KeyEvent.KEYCODE_SHIFT_RIGHT: key = Keys.X; break;
+            case KeyEvent.KEYCODE_BUTTON_START: case KeyEvent.KEYCODE_MENU:
             case KeyEvent.KEYCODE_CTRL_LEFT: case KeyEvent.KEYCODE_CTRL_RIGHT: key = Keys.C; break;
             case KeyEvent.KEYCODE_Z: if (!typing) key = Keys.Z; break;
             case KeyEvent.KEYCODE_X: if (!typing) key = Keys.X; break;
@@ -650,7 +772,7 @@ public final class MainActivity extends Activity {
         // The right stick is Mad Mew Mew's red half: J I L K
         redBefore = typing ? 0 : Keys.sectors(event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ), 0.35f, redBefore);
         for (int i = 0; i < 4; i++) keys.set(new int[] { 74, 73, 76, 75 }[i], (redBefore >> i & 1) != 0, source);
-        fastKey = Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS)) > 0.4f;
+        fastAxis = Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS)) > 0.4f;
         return true;
     }
 
@@ -666,18 +788,20 @@ public final class MainActivity extends Activity {
     }
 
     void pickExport() {
+        if (overNetwork()) return;
         ask(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
             .putExtra(Intent.EXTRA_TITLE, (deltarune ? "DELTARUNE" : "UNDERTALE") + " saves.zip"), 1);
     }
 
-    void pickImport() { ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 2); }
+    void pickImport() { if (!overNetwork()) ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 2); }
 
     void pickReport() {
+        if (overNetwork()) return;
         ask(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Undertale report.txt"), 6);
     }
 
     /** The app's own log, and how it ended before. No saves, and nothing goes anywhere by itself. */
-    private String report() throws IOException {
+    String report() throws IOException {
         StringBuilder text = new StringBuilder("0." + updates.version() + ", Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL + ", " + String.join(" ", Build.SUPPORTED_ABIS) + "\n\n");
         if (Build.VERSION.SDK_INT >= 30) for (android.app.ApplicationExitInfo end : getSystemService(android.app.ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 5)) {
             text.append(new Date(end.getTimestamp())).append(": reason ").append(end.getReason()).append(", status ").append(end.getStatus()).append(", ").append(end.getDescription()).append("\n");
@@ -693,6 +817,7 @@ public final class MainActivity extends Activity {
 
     void pickMod(int kind) {
         modKind = kind;
+        if (overNetwork()) return;
         ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 4);
     }
 
@@ -713,6 +838,7 @@ public final class MainActivity extends Activity {
         if (result != RESULT_OK || data == null) return;
         Uri uri = data.getData();
         if (request == 3) { addGames(chosen(data)); return; }
+        if (request == 7) { addFans(chosen(data)); return; }
         if (request == 4 && uri != null) {
             int kind = modKind;
             work("Looking at the mod.", 0, more -> {
@@ -734,6 +860,7 @@ public final class MainActivity extends Activity {
                 HashMap<String, byte[]> found = new HashMap<>();
                 for (Uri file : chosen(data)) try (InputStream in = getContentResolver().openInputStream(file)) { saves.take(nameOf(file), in, found); }
                 saves.add(found);
+                pages.imported();
                 refresh();
                 say("Imported " + found.size() + (found.size() == 1 ? " file." : " files.") + " The saves from before are under Backups.");
             }
@@ -742,9 +869,17 @@ public final class MainActivity extends Activity {
 
     // ===[ Android ]===
 
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("deltarune", deltarune);
+        state.putBoolean("adding", adding);
+        state.putInt("modKind", modKind);
+    }
+
     @Override protected void onResume() {
         super.onResume();
         front = true;
+        root.post(() -> { if (drawing) canDraw(); updates.ask(); });
         discord.front(true);
         gl.onResume();
         music.update();
@@ -752,7 +887,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         front = false;
+        tvFiles.leftUnless(null);
+        if (tv && !stack.isEmpty() && page != null && "SEND FILES".equals(page.getTag())) back(); // its server is gone
         discord.front(false);
+        if (!tv) pictures.quickStarts(pages);
         pause();
         gl.queueEvent(music::stop);
         gl.onPause(); // waits until what was queued is done

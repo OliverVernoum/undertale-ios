@@ -125,6 +125,19 @@ final class GameTests: XCTestCase {
 
     // MARK: Dojo records
 
+    func testEndless() throws {
+        let name = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let order = DojoRecords.endlessOrder([1, 2, 3], count: 100)
+        XCTAssertEqual(order.count, 100)
+        XCTAssertFalse(zip(order, order.dropFirst()).contains { $0 == $1 })
+        XCTAssertEqual(DojoRecords.endlessOrder([1], count: 100), [])
+        XCTAssertEqual(DojoRecords.endless(won: 3, key: "a", practice: false, in: defaults), "3 fights won before the end.\nThat is one to beat.")
+        XCTAssertEqual(DojoRecords.endless(won: 9, key: "a", practice: true, in: defaults), "9 fights won before the end.\nPractice is not recorded.")
+        XCTAssertEqual(DojoRecords.endless(won: 1, key: "a", practice: false, in: defaults), "1 fight won before the end.\nBest: 3")
+        XCTAssertEqual(DojoRecords.endless(won: 4, key: "a", practice: false, in: defaults), "4 fights won before the end.\nNew best! Before: 3")
+    }
+
     func testDojoRecords() throws {
         let name = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
@@ -138,9 +151,64 @@ final class GameTests: XCTestCase {
         XCTAssertEqual(record.summary, "0:50.0, no hits, streak 2")
         XCTAssertNil(fight(0, 5, hits: 9))
         record = try XCTUnwrap(DojoRecords.all(in: defaults)["a"])
-        XCTAssertEqual(record, DojoRecord(best: 50, noHit: true, streak: 0, longest: 2, wins: 2))
+        XCTAssertEqual(record, DojoRecord(best: 50, noHit: true, streak: 0, longest: 2, wins: 2, tries: 1))
+        XCTAssertEqual(record.summary, "0:50.0, no hits, longest 2, 1 try since")
         XCTAssertEqual(fight(2, 5, hits: 9, of: 3), "You won 2 of 3 fights.")
         XCTAssertNil(DojoRecords.all(in: defaults)["b"])
+
+        for _ in 0..<2 { _ = DojoRecords.finish(DojoResult(won: 0, of: 1, seconds: 5, hits: 9), title: "hard", practice: false, in: defaults) }
+        XCTAssertEqual(DojoRecords.all(in: defaults)["hard"]?.summary, "2 tries")
+        XCTAssertEqual(DojoRecords.finish(DojoResult(won: 1, of: 1, seconds: 5, hits: 9), title: "hard", practice: false, in: defaults), "You won!\nTime 0:05.0\nIt took 3 tries")
+
+        for (seconds, splits) in [(30.0, [10.0, 20, 30]), (40, [1, 2, 40]), (25, [12, 18, 25])] {
+            _ = DojoRecords.finish(DojoResult(won: 3, of: 3, seconds: seconds, hits: 1, splits: splits), title: "rush", practice: false, in: defaults)
+        }
+        let best = DojoRecords.all(in: defaults)["rush"]?.splits
+        XCTAssertEqual(best, [12, 18, 25])
+        XCTAssertEqual(DojoRecords.split([10, 19.5], best: best), "0:19.5 (+1.5)")
+        XCTAssertEqual(DojoRecords.split([10], best: best), "0:10.0 (-2.0)")
+        XCTAssertEqual(DojoRecords.split([10], best: nil), "0:10.0")
+    }
+
+    func testMoods() throws {
+        let name = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let moods = [Mood(page: "home", when: ["fight": [3, 3]], text: "lost", rest: 1), Mood(page: "home", when: ["minutes": [60, 999], "kills": [0, 0]], text: "kind", rest: 7),
+                     Mood(page: "dojo", when: [:], text: "other", rest: 1)]
+        func say(_ state: [String: Int], _ day: Int) -> String? { Mood.say("home", state, today: day, of: moods, in: defaults) }
+        XCTAssertNil(say([:], 1))
+        XCTAssertNil(say(["minutes": 70], 1)) // what is not known is not true
+        XCTAssertEqual(say(["fight": 3, "minutes": 70, "kills": 0], 1), "lost")
+        XCTAssertEqual(say(["fight": 3, "minutes": 70, "kills": 0], 1), "kind")
+        XCTAssertNil(say(["fight": 3, "minutes": 70, "kills": 0], 1))
+        XCTAssertEqual(say(["fight": 3], 2), "lost")
+        XCTAssertNil(say(["minutes": 70, "kills": 0], 7))
+        XCTAssertEqual(say(["minutes": 70, "kills": 0], 8), "kind")
+    }
+
+    func testMoments() throws {
+        let zone = try XCTUnwrap(TimeZone(secondsFromGMT: 0)), now = Date(timeIntervalSince1970: 1_798_246_800) // 26 December 2026, 01:00
+        for (ago, text) in [(1800.0, "Today 00:30"), (7200, "Yesterday 23:00"), (86400 * 3, "23 Dec 01:00"), (86400 * 400, "21 Nov 2025 01:00")] {
+            XCTAssertEqual(SaveSummary.moment(now.addingTimeInterval(-ago), now: now, in: zone), text)
+        }
+    }
+
+    func testSavesInZip() throws {
+        func join(_ numbers: (Int, Int)...) -> [UInt8] { numbers.flatMap { value, bytes in (0..<bytes).map { UInt8(value >> (8 * $0) & 255) } } }
+        func zip(_ files: [(String, String)], claim: Int? = nil) -> Data {
+            var body: [UInt8] = [], table: [UInt8] = []
+            for (name, text) in files {
+                let size = text.utf8.count
+                table += join((0x02014B50, 4), (20, 2), (20, 2), (0, 2), (0, 2), (0, 4), (0, 4), (size, 4), (claim ?? size, 4), (name.utf8.count, 2), (0, 2), (0, 2), (0, 2), (0, 2), (0, 4), (body.count, 4)) + Array(name.utf8)
+                body += join((0x04034B50, 4), (20, 2), (0, 2), (0, 2), (0, 4), (0, 4), (size, 4), (size, 4), (name.utf8.count, 2), (0, 2)) + Array(name.utf8) + Array(text.utf8)
+            }
+            return Data(body + table + join((0x06054B50, 4), (0, 2), (0, 2), (files.count, 2), (files.count, 2), (table.count, 4), (body.count, 4), (0, 2)))
+        }
+        let mixed = zip([("UNDERTALE/File0", "a"), ("../../undertale.ini", "b"), ("extras_titles.ini", "d"), ("readme.txt", "no"), ("DELTARUNE\\filech1_0", "c"), ("__MACOSX/._file0", "no")])
+        XCTAssertEqual(try Game.undertale.saves(inZip: mixed), ["file0": Data("a".utf8), "undertale.ini": Data("b".utf8), "extras_titles.ini": Data("d".utf8)])
+        XCTAssertEqual(try Game.deltarune.saves(inZip: zip([("x/filech1_0", "c"), ("x/empty_0", "")])), ["filech1_0": Data("c".utf8), "empty_0": Data()])
+        XCTAssertThrowsError(try Game.undertale.saves(inZip: zip([("file0", "a")], claim: 1 << 30)))
+        XCTAssertThrowsError(try Game.undertale.saves(inZip: Data("not a zip".utf8)))
     }
 
     // MARK: Updates
@@ -272,7 +340,7 @@ final class GameTests: XCTestCase {
             try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour)))
         }
         for (hour, sky) in [(0, Surprises.Sky.night), (4, .night), (5, .dusk), (7, .day), (16, .day), (17, .dusk), (20, .dusk), (21, .night)] { XCTAssertEqual(Surprises.sky(hour: hour), sky) }
-        for (last, row, now) in [(0, 0, 1), (9, 3, 3), (8, 3, 4), (7, 3, 1), (10, 3, 1)] { XCTAssertEqual(Surprises.watered(last: last, row: row, today: 9), now) }
+        for (last, row, now) in [(0, 0, 1), (9, 3, 3), (8, 3, 4), (7, 3, 1), (10, 3, 3), (11, 3, 1)] { XCTAssertEqual(Surprises.watered(last: last, row: row, today: 9), now) }
         let zone = try XCTUnwrap(TimeZone(secondsFromGMT: 3600))
         XCTAssertEqual(Surprises.dayNumber(Date(timeIntervalSince1970: 86400 - 3601), in: zone), 0)
         XCTAssertEqual(Surprises.dayNumber(Date(timeIntervalSince1970: 86400 - 3600), in: zone), 1)
@@ -314,6 +382,15 @@ final class GameTests: XCTestCase {
     }
 
     // MARK: Achievements
+
+    func testFanFights() {
+        XCTAssertEqual(FanFight.members(of: ["a/", "a/game.exe", "a/Audiogroup1.dat", "a\\data.win", "b/x.ogg", "a/x.ogg", "a/y.dll"]), ["a/Audiogroup1.dat", "a\\data.win", "a/x.ogg"])
+        XCTAssertEqual(FanFight.members(of: ["data.win", "options.ini", "sub/options.ini"]), ["data.win", "options.ini"])
+        XCTAssertEqual(FanFight.members(of: ["readme.txt"]), [])
+        XCTAssertEqual(Set(FanFight.all.map(\.id)).count, FanFight.all.count)
+        let saves = FanFight.all.map(\.savesFolder) + Game.allCases.map(\.savesFolder)
+        XCTAssertEqual(Set(saves).count, saves.count)
+    }
 
     func testAwards() throws {
         func list(_ json: String) throws -> [Award] { try Award.read(Data(json.utf8)) }

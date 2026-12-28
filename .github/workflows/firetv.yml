@@ -1,0 +1,52 @@
+name: Try the Android app as on a Fire TV
+on:
+  push:
+    branches: [firetv]
+permissions:
+  contents: write # pushes pictures and logs to the "firetv-build" branch
+concurrency:
+  group: firetv
+  cancel-in-progress: true
+jobs:
+  tv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir out t
+          c=Android/src/com/oliververnoum/undertaleport
+          javac -d t $c/GameZip.java $c/Receive.java Android/tests/GameZipTest.java Android/tests/ReceiveTest.java
+          java -cp t com.oliververnoum.undertaleport.GameZipTest
+          java -cp t com.oliververnoum.undertaleport.ReceiveTest
+          ABIS=x86:i686-linux-android24 bash Android/build.sh out/empty.apk > out/build.log 2>&1 || { grep -E 'error|undefined' out/build.log | head -60; tail -5 out/build.log; touch failed; }
+          tail -3 out/build.log
+      - name: Sign, without a game and with stand-ins
+        run: |
+          [ ! -e failed ]
+          pip -q install cryptography pillow
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 30 -subj /CN=test 2>/dev/null
+          mkdir -p game/chapters dr/chapter1_windows && for f in game dr dr/chapter1_windows; do head -c 3000 /dev/urandom > $f/data.win; done
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null && bash Android/tools/clip.sh game
+          # Never the real place for updates
+          python3 Android/tools/apk.py out/empty.apk bare.apk key.pem cert.pem --url http://127.0.0.1:9/
+          python3 Android/tools/apk.py out/empty.apk test.apk key.pem cert.pem --url http://127.0.0.1:9/ --game game --deltarune dr
+          rm out/empty.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Try it on a television with a remote control (API 30 is Fire OS 8)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86
+          target: android-tv
+          profile: tv_1080p
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: FIRETV=1 bash Android/tools/tv.sh
+      - name: Save to the firetv-build branch
+        if: always()
+        run: |
+          cd out && git init -q -b firetv-build && git add -A
+          git -c user.name="build" -c user.email="build@localhost" commit -qm "Fire TV walk, $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" firetv-build

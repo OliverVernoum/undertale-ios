@@ -28,7 +28,21 @@ public final class GameZipTest {
         try { return new String(Files.readAllBytes(new File(game, path).toPath())); } catch (IOException e) { throw new UncheckedIOException(e); }
     }
 
+    static String fan(File games, String... files) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            for (int i = 0; i < files.length; i += 2) { zip.putNextEntry(new ZipEntry(files[i])); zip.write(files[i + 1].getBytes()); }
+        }
+        try { return FanFight.add(new ByteArrayInputStream(bytes.toByteArray()), games, f -> text(f.getParentFile(), f.getName()), null).id; } catch (IOException e) { return e.getMessage(); }
+    }
+
     public static void main(String[] zips) throws IOException {
+        File games = Files.createTempDirectory("fan").toFile();
+        same(fan(games, "a/audiogroup1.dat", "one", "a/data.win", "17 Scampton_The_Great", "a/game.exe", "no", "../../x.ogg", "s"), "scampton");
+        same(String.join(",", new java.util.TreeSet<>(java.util.Arrays.asList(new File(games, "fan/scampton").list()))), "audiogroup1.dat,data.win,x.ogg");
+        same(fan(games, "a/data.win", "17 Other"), "This is not one of the fights on this page (found: 17 Other).");
+        same(fan(games, "a/readme.txt", "x"), "There is no data.win in that zip.");
+        same(text(games, "fan/scampton/data.win") + new File(games, "fan/new").exists(), "17 Scampton_The_Greatfalse");
         File game = new File(Files.createTempDirectory("zip").toFile(), "deltarune");
         for (String zip : zips) System.out.println(zip + ": " + add(game, new FileInputStream(zip)));
         if (zips.length > 0) { System.out.println(game); return; }

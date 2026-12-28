@@ -58,6 +58,7 @@ public final class SavesTest {
         same(dark.summaries().size(), 2);
         same(String.join("|", dark.summaries().get(0)), "Chapter 4, slot 2|KRIS|LV 1|30:00|Dark Sanctuary|Weird route");
         same(dark.summaries().get(1)[0], "Chapter 4, slot 2, finished");
+        same(Saves.whereabouts(dark.newest(null)), "Chapter 4, Dark Sanctuary");
         System.out.println("Saves fine");
     }
 }

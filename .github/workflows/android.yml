@@ -17,14 +17,14 @@ jobs:
         run: |
           mkdir out
           mkdir t
-          javac -d t Android/src/com/oliververnoum/undertaleport/GameZip.java Android/tests/GameZipTest.java
-          java -cp t com.oliververnoum.undertaleport.GameZipTest
           curl -sfL --retry 5 --retry-all-errors -o json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
           cp="json.jar:$(ls $ANDROID_HOME/platforms/android-3[4-9]*/android.jar | sort -V | head -1)"
           python3 Android/tools/shared.py . assets
           javac -nowarn -cp "$cp" -d t $(find Android/src Android/tests -name '*.java') || touch failed
+          java -cp "t:$cp" com.oliververnoum.undertaleport.GameZipTest || touch failed
           java -cp "t:$cp" com.oliververnoum.undertaleport.ChallengeTest || touch failed
           java -cp "t:$cp" com.oliververnoum.undertaleport.SeasonTest || touch failed
+          java -cp "t:$cp" com.oliververnoum.undertaleport.ReceiveTest || touch failed
           java -cp "t:$cp" com.oliververnoum.undertaleport.SavesTest assets/areas.json || touch failed
           NEXT=next.apk VERSION=$GITHUB_RUN_NUMBER bash Android/build.sh out/empty.apk > out/build.log 2>&1 || { grep -E 'error|undefined' out/build.log | head -60; tail -5 out/build.log; touch failed; }
           tail -3 out/build.log
@@ -36,9 +36,11 @@ jobs:
           mkdir -p game/chapters dr/chapter1_windows && for f in game dr dr/chapter1_windows; do head -c 3000 /dev/urandom > $f/data.win; done
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null && bash Android/tools/clip.sh game
           python3 -c "from PIL import Image; [Image.new('RGBA', (29, 15), c).save(f'game/game_dog{i}.png') for i, c in enumerate(('red', 'white', 'gray', 'yellow'))]"
+          pip -q install numpy fonttools && mkdir -p Bundled && python3 tools/game_fonts.py --stand-in && cp Bundled/game_{papyrus,sans}.ttf game/
           # The app under test finds its update at a place of its own
           python3 Android/tools/apk.py next.apk update-app.apk key.pem cert.pem && bash Android/release.sh update-app.apk "$((GITHUB_RUN_NUMBER + 1))" android-test "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" | tail -1 > sha
           url="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(cat sha)/"
+          bash Android/tools/discord.sh discord.apk key.pem cert.pem
           python3 Android/tools/apk.py out/empty.apk test.apk key.pem cert.pem --url "$url" --game game --deltarune dr
           python3 Android/tools/apk.py out/empty.apk update.apk key.pem cert.pem --url "$url" --art game
           "$(ls -d $ANDROID_HOME/build-tools/3* | sort -V | tail -1)"/apksigner verify --verbose --min-sdk-version 24 test.apk | tee out/verify.log

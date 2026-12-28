@@ -18,38 +18,50 @@ final class Menus {
         boolean any = store.has(false) || store.has(true);
         for (boolean dr : new boolean[] { false, true }) {
             if (!store.has(dr)) continue;
-            page.button(dr ? "DELTARUNE" : "UNDERTALE", store.has(!dr) && store.number("last", 0) == (dr ? 2 : 1) ? "Last played" : null, () -> {
+            page.button(dr ? "DELTARUNE" : "UNDERTALE", there(dr, store.has(!dr) && store.number("last", 0) == (dr ? 2 : 1) ? "Last played" : null), () -> {
                 store.set("last", dr ? 2 : 1);
                 main.deltarune = dr;
                 main.open(this::home);
             });
         }
-        if (!any) page.text("The app has no games in it. Zip the game folder of your own copy on a computer, bring it here, and add it.", Art.WHITE);
+        if (!any) page.text("The app has no games in it. Zip the game folder of your own copy on a computer, " + (main.tv ? "then choose Add and send it here over your Wi-Fi." : "bring it here, and add it."), Art.WHITE);
         if (!store.has(false)) page.button("Add UNDERTALE", "From a zip of your own copy, version 1.08 for Windows", () -> main.pickGame(false));
         page.button(store.has(true) ? "Add to DELTARUNE" : "Add DELTARUNE", "From its zip files, one or several", () -> main.pickGame(true));
+        if (!any) page.button("Settings", "icon_settings", null, () -> main.open(this::settings));
         return page;
     }
+
+    /** A setting of the dojo that each game has for itself. */
+    private static String own(String key, boolean dr) { return (dr ? "deltarune.dojo." : "dojo.") + key; }
 
     /** The same buttons in the same order as HomeParts.swift. */
     Page home() {
         main.music.call(null);
         boolean dr = main.deltarune;
-        Page page = page(dr ? "DELTARUNE" : "UNDERTALE", dr ? "forge" : "cave").box(null);
-        page.button("Play", "icon_play", null, () -> { Game.Run run = new Game.Run(); run.deltarune = dr; main.begin(run); });
-        page.button("Battle Dojo", "icon_dojo", null, () -> {
-            if (store.on("dojo.spoilers")) main.open(this::dojo);
-            else main.ask("Spoilers ahead: the battle list names bosses from the whole game.", "Show battles", () -> { store.set("dojo.spoilers", true); main.open(this::dojo); });
+        String[] save = newest(dr);
+        Page page = page(dr ? "DELTARUNE" : "UNDERTALE", Surprises.scene(save == null ? "" : save[4], dr ? "forge" : "cave")).box(null);
+        String where = save == null ? "" : Saves.whereabouts(save);
+        page.roomy("Play", "icon_play", save == null ? null : save[1] + "   " + save[2] + "   " + save[3] + (where.isEmpty() ? "" : "\n" + where), () -> { Game.Run run = new Game.Run(); run.deltarune = dr; main.begin(run); });
+        page.tiles();
+        page.tile("Battle Dojo", "icon_dojo", null, () -> {
+            if (store.on(own("spoilers", dr))) main.open(this::dojo);
+            else main.ask("Spoilers ahead: the battle list names bosses from the whole game.", "Show battles", () -> { store.set(own("spoilers", dr), true); main.open(this::dojo); });
         });
-        page.button("Achievements", "icon_awards", null, () -> main.open(this::awards));
-        page.button("Wardrobe", "icon_wardrobe", null, () -> main.open(this::wardrobe));
-        if (!dr) page.button("Mods and extras", "icon_extras", null, () -> main.open(this::extras));
-        if (dr && main.pictures.face(store.hosts.optJSONObject("garden.aqua").optJSONArray("faces").optString(0)).length > 0) page.button("Garden", "icon_flower", null, () -> {
+        page.tile("Saves", "icon_saves", null, () -> main.open(this::saves));
+        int awards = store.newAwards(dr), clothes = store.newClothes();
+        page.tile("Achievements", "icon_awards", awards > 0 ? awards + " new" : null, () -> main.open(this::awards));
+        page.tile("Wardrobe", "icon_wardrobe", clothes > 0 ? clothes + " new" : null, () -> main.open(this::wardrobe));
+        if (!dr) page.tile("Extras", "icon_extras", null, () -> main.open(this::extras));
+        if (dr && main.pictures.face(store.hosts.optJSONObject("garden.aqua").optJSONArray("faces").optString(0)).length > 0) page.tile("Garden", "icon_flower", null, () -> {
             flower = Garden.FLOWERS[new Random().nextInt(Garden.FLOWERS.length)];
             main.open(this::garden);
         });
-        page.button("Settings", "icon_settings", null, () -> main.open(this::settings));
-        page.button("Saves", "icon_saves", null, () -> main.open(this::saves));
-        page.box(null).typed(null, line -> "", store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines, dr), line -> null, line -> {
+        page.tile("Settings", "icon_settings", null, () -> main.open(this::settings));
+        page.tile("Fan Fights", "icon_dojo", null, () -> main.open(this::fanFights));
+        String begin = store.on("test.dog") ? Surprises.RING : Surprises.line(store.lines, dr), kept = kept(page, "home");
+        if (kept != null) begin = kept;
+        else if (!begin.equals(Surprises.RING)) { String mood = mood("home", dr); if (mood != null) begin = mood; } // not instead of the phone, which is seldom enough
+        page.box(null).typed(null, line -> { keptLine = line; return ""; }, begin, line -> null, line -> {
             if (line.equals(Surprises.RING)) {
                 number = "";
                 heard = "* (A dialling tone.)";
@@ -64,8 +76,101 @@ final class Menus {
         return page.end("Games");
     }
 
+    /** As FanFights.swift. */
+    Page fanFights() {
+        Page page = page("FAN FIGHTS", "ruins").box(null)
+            .text("Boss fights made by fans, here with their creators' permission. Each is a game of its own, with its own saves.", Art.WHITE);
+        for (FanFight fight : FanFight.ALL) {
+            if (!fight.data(store.games()).isFile()) { page.text(fight.name + "\n" + fight.detail + "\nNot added yet.", Art.GREY); continue; }
+            page.roomy(fight.name, "icon_dojo", fight.detail, () -> { Game.Run run = new Game.Run(); run.deltarune = true; run.fan = fight; main.begin(run); });
+        }
+        page.box(null).button("Add a fan fight", "From its zip", main::pickFan);
+        return page.end("Back");
+    }
+
     /** Somebody from the player's games at the top of a page, with a word for whoever taps them. */
     private Page host(Page page, String name, boolean react) { return host(page, name, react, null); }
+
+    private String keptName, keptLine;
+
+    /** What was said on this page before it was built again, or null. */
+    private String kept(Page page, String name) {
+        String line = main.again && name.equals(keptName) ? keptLine : null;
+        keptName = name;
+        page.instant = line != null;
+        return line;
+    }
+
+    // ===[ What the player did, for moods.json: Life in HomeParts.swift ]===
+
+    /** The last fight since the app started: 1 won, 2 won without a hit, 3 lost, 4 left. */
+    private volatile int fight, tries, fell;
+    private boolean restored, imported;
+
+    void imported() { imported = true; keptName = null; }
+
+    void fought(int how, int before) {
+        fight = how;
+        tries = how == 3 ? before + 1 : 0;
+        fell = how < 3 && before > 0 ? before + 1 : 0;
+        if (how >= 3) main.brokenUntil = System.currentTimeMillis() + 60000;
+    }
+
+    private String[] newest(boolean dr) {
+        if (main.pictures.pretends()) return dr ? new String[] { "Chapter 2, slot 1", "Kris", "LV 2", "125:05", "Cyber City", "" } : new String[] { "Save", "Chara", "LV 3", "65:05", "Waterfall", "No kills" };
+        return store.saves(dr).newest(null);
+    }
+
+    /** Where the player left off, for the list of games. */
+    String there(boolean dr, String otherwise) {
+        String[] save = newest(dr);
+        if (save == null) return otherwise;
+        String where = Saves.whereabouts(save);
+        return where + (where.isEmpty() ? "" : ", ") + save[2];
+    }
+
+    private String mood(String page, boolean dr) {
+        int today = Surprises.dayNumber(), have = 0, all = 0;
+        String game = dr ? "deltarune" : "undertale";
+        Map<String, Integer> state = new HashMap<>();
+        state.put("fight", fight);
+        state.put("tries", tries);
+        state.put("fell", fell);
+        state.put("sat", main.playedNow / 60);
+        state.put("restored", restored ? 1 : 0);
+        state.put("imported", imported ? 1 : 0);
+        state.put("hour", Calendar.getInstance().get(Calendar.HOUR_OF_DAY));
+        state.put("visits", store.number("visits", 0));
+        state.put("newAwards", store.newAwards(dr));
+        state.put("newClothes", store.newClothes());
+        state.put("met", store.json("garden.met").length());
+        state.put("backups", store.saves(dr).backups().size());
+        String[] save = store.saves(dr).newest(null);
+        state.put("save", save == null ? 0 : 1);
+        if (save != null) {
+            state.put("minutes", Integer.parseInt(save[3].split(":")[0]));
+            if (save[5].equals("No kills")) state.put("kills", 0);
+            if (!save[4].isEmpty()) state.put("in." + save[4], 1);
+        }
+        int played = store.number("stats.day." + game, 0);
+        if (played > 0) state.put("away", Math.max(0, today - played));
+        if (played >= today - 1) state.put("row", store.number("stats.row." + game, 0));
+        for (int i = 0; i < store.awards.length(); i++) if (Store.isOf(store.awards.optJSONObject(i), dr)) { all++; if (store.earned(store.awards.optJSONObject(i).optString("id")) != 0) have++; }
+        state.put("awards", have);
+        state.put("percent", have * 100 / Math.max(1, all));
+        JSONObject log = store.challenges(dr);
+        state.put("daily", log.optInt("last") == Challenge.day(Calendar.getInstance()) ? 1 : 0);
+        state.put("dailyRow", log.optInt("streak"));
+        int watered = store.number("garden.watered", 0), row = store.number("garden.row", 0);
+        state.put("water", watered >= today ? row : 0);
+        state.put("dry", watered > 0 && watered < today - 1 ? 1 : 0);
+        state.put("thirsty", dr && row > 1 && watered == today - 1 ? 1 : 0);
+        state.put("assist", store.number("assist.damage", 100) < 100 || store.on("assist.mercy") ? 1 : 0);
+        JSONObject said = store.json("moods.said");
+        String line = Moods.say(store.moods, page, state, said, today);
+        if (line != null) store.set("moods.said", said.toString());
+        return line;
+    }
 
     /** The line of a conversation in duets.json with this text, and the one after it: null = it is no such line, or was the last. */
     private JSONObject[] duet(String text) {
@@ -81,8 +186,12 @@ final class Menus {
         if (main.pictures.face(faces.optString(0)).length == 0) return page;
         org.json.JSONArray lines = host.optJSONArray("lines"), first = react && host.has("react") ? host.optJSONArray("react") : lines;
         Random random = new Random();
+        String kept = react ? null : kept(page, name);
+        String mood = kept != null ? null : mood(name, name.endsWith(".deltarune") || garden != null || (name.equals("wardrobe") || name.equals("settings")) && main.deltarune);
+        String begin = kept != null ? kept : mood != null ? mood : first.optString(random.nextInt(first.length()));
         return page.box(null).typed(line -> {
             int at = 0;
+            keptLine = line;
             JSONObject said = garden == null ? null : duet(line)[0];
             if (garden != null) garden.speaker = said == null ? name.substring(7) : said.optString("who");
             if (said != null) return main.pictures.face(said.optString("face"));
@@ -94,9 +203,9 @@ final class Menus {
             for (String[] kind : new String[][] { { "lines", "clips" }, { "react", "reactClips" } }) if (host.has(kind[1]))
                 for (int i = 0; i < host.optJSONArray(kind[0]).length(); i++) if (host.optJSONArray(kind[0]).optString(i).equals(line)) return host.optJSONArray(kind[1]).optString(i);
             return "";
-        }, first.optString(random.nextInt(first.length())), line -> {
+        }, begin, line -> {
             JSONObject said = garden == null ? null : duet(line)[0];
-            return said == null ? host.optString("voice") : store.hosts.optJSONObject("garden." + said.optString("who")).optString("voice");
+            return said == null ? host : store.hosts.optJSONObject("garden." + said.optString("who"));
         }, line -> {
             if (garden != null) {
                 JSONObject[] now = duet(line);
@@ -131,8 +240,9 @@ final class Menus {
         host(page, "garden." + flower, false, garden).note(met.length() + " of " + Garden.FLOWERS.length + " visited");
         int today = Surprises.dayNumber(), last = store.number("garden.watered", 0), row = store.number("garden.row", 0);
         garden.happy = watered;
+        garden.days = last >= today - 1 ? Math.min(7, row) : 0;
         watered = false;
-        if (last == today) page.note(row == 1 ? "Watered today." : "Watered " + row + " days in a row.");
+        if (last == today || last == today + 1) page.note(row == 1 ? "Watered today." : "Watered " + row + " days in a row.");
         else page.box(null).button("Water the flowers", null, () -> {
             int now = Surprises.watered(last, row, today);
             store.set("garden.watered", today);
@@ -154,7 +264,7 @@ final class Menus {
             boolean three = false, jarona = key.equals("Call") && number.equals("5276");
             if (key.equals("C")) number = "";
             else if (!key.equals("Call")) { if (number.length() < 4) number += key; }
-            else if (number.length() < 4) heard = "* (It wants four digits.)";
+            else if (number.length() < 4) heard = "* (A phone number here has four digits.)";
             else {
                 boolean[] enough = new boolean[1];
                 JSONObject call = store.call(number, () -> enough[0] = true);
@@ -172,14 +282,15 @@ final class Menus {
 
     Page pause() {
         boolean battle = main.game.run != null && main.game.run.battles != null;
-        Page page = page("PAUSED", "cave").box(null);
-        page.button("Resume", null, main::resume);
+        Page page = page("PAUSED", "cave").box(null).twoColumns();
+        int minutes = main.playedNow / 60;
+        page.button("Resume", minutes > 0 ? minutes + (minutes == 1 ? " minute this time" : " minutes this time") : null, main::resume);
         if (!main.deltarune) page.button("Mods and extras", null, () -> main.open(this::extras));
         page.button("Settings", null, () -> main.open(this::settings));
-        page.button("Take a photo", null, main::photo);
+        if (!main.tv) page.button("Take a photo", null, main::photo); // a television shows no gallery
         if (battle) {
             page.button("Restart battle", null, main::restartBattle);
-            page.button("Quit to Dojo", null, () -> { main.brokenUntil = System.currentTimeMillis() + 60000; main.quit(); });
+            page.button("Quit to Dojo", null, () -> { fought(4, 0); main.quit(); });
         } else page.button("Quit to home", null, () -> main.ask("Quit to home? Progress since your last save will be lost.", "Quit", main::quit));
         return page;
     }
@@ -223,7 +334,7 @@ final class Menus {
     }
 
     private String key(boolean dr, String name, boolean rush) {
-        return (dr ? "deltarune|" : "undertale|") + name + (dr ? "" : "|LV " + store.number("dojo.level", 1)) + (rush ? store.on("dojo.heal", true) ? "|heal" : "|no heal" : "");
+        return (dr ? "deltarune|" : "undertale|") + name + (dr ? "" : "|LV " + store.number("dojo.level", 1)) + (rush ? store.on(own("heal", dr), true) ? "|heal" : "|no heal" : "");
     }
 
     private static int[] only(List<Battle> all, String group, Integer... kinds) {
@@ -285,33 +396,50 @@ final class Menus {
                 for (int id : rush.getValue()) order.add(id);
                 break;
             }
-            if (store.on("dojo.shuffle")) Collections.shuffle(order);
+            run.shuffled = store.on(own("shuffle", dr));
+            if (run.shuffled) Collections.shuffle(order);
             run.deltarune = dr;
             run.battles = order.stream().mapToInt(i -> i).toArray();
             run.mewMew = picked.contains(MEW);
             run.level = store.number("dojo.level", 1);
-            run.practice = store.number("dojo.practice", 0);
-            run.heal = store.on("dojo.heal", true);
-            run.slow = store.on("dojo.slow");
-            run.hits = store.number("dojo.hits", 0);
-            run.noItems = store.on("dojo.noItems");
-            run.fast = store.on("dojo.fast");
+            rules(run, dr);
             if (picked.size() == 1) { for (Battle b : all) if (picked.contains(b.id)) run.title = key(dr, b.group + ": " + b.name, false); }
             else for (Map.Entry<String, int[]> rush : rushes.entrySet())
                 if (!rush.getKey().equals("Lucky five") && run.title == null && set(rush.getValue()).equals(picked)) run.title = key(dr, rush.getKey(), true);
             main.begin(run);
         });
-        if (!dr) {
-            int[] levels = new int[20];
-            String[] names = new String[20];
-            for (int i = 0; i < 20; i++) { levels[i] = i + 1; names[i] = "LV " + (i + 1); }
-            page.pick("Your LV", "dojo.level", 1, levels, names);
+        page.line("Rules", rules(dr), open ? "[-]" : "[+]", false, () -> { open = !open; main.refresh(); });
+        if (open) {
+            if (!dr) {
+                int[] levels = new int[20];
+                String[] names = new String[20];
+                for (int i = 0; i < 20; i++) { levels[i] = i + 1; names[i] = "LV " + (i + 1); }
+                page.pick("Your LV", "dojo.level", 1, levels, names);
+            }
+            page.toggle("Heal between fights", null, own("heal", dr), true, main::refresh).toggle("Random order", null, own("shuffle", dr), false, main::refresh)
+                .toggle("Show times in a rush", "After each fight, beside your best run.", "dojo.splits", true, null)
+                .pick("Practice", "dojo.practice", 0, new int[] { 0, 1, 2 }, new String[] { "Off", "No damage", "Endless HP" })
+                .toggle("Slow motion", null, "dojo.slow", false, main::refresh)
+                .pick("Hits until it is over", "dojo.hits", 0, new int[] { 0, 3, 1 }, new String[] { "As many as you can take", "Three", "One" })
+                .toggle("No items", null, "dojo.noItems", false, main::refresh).toggle("1.5x speed", null, "dojo.fast", false, main::refresh);
         }
-        page.toggle("Heal between fights", null, "dojo.heal", true, main::refresh).toggle("Random order", null, "dojo.shuffle", false, null)
-            .pick("Practice", "dojo.practice", 0, new int[] { 0, 1, 2 }, new String[] { "Off", "No damage", "Endless HP" })
-            .toggle("Slow motion", null, "dojo.slow", false, null).note("Practice and slow motion are not recorded.");
-        page.box("Harder rules").pick("Hits until it is over", "dojo.hits", 0, new int[] { 0, 3, 1 }, new String[] { "As many as you can take", "Three", "One" })
-            .toggle("No items", null, "dojo.noItems", false, null).toggle("1.5x speed", null, "dojo.fast", false, null);
+        if (store.number("dojo.practice", 0) != 0 || store.on("dojo.slow")) page.note("Practice is not recorded.");
+        if (bosses.size() > 1) {
+            String key = "dojo.endless." + key(dr, "bosses", true);
+            int best = store.number(key, 0);
+            page.box("Endless").button("Until you fall", "Random bosses, one after the other" + (best > 0 ? "\nBest: " + best + " won" : ""), () -> {
+                Game.Run run = new Game.Run();
+                run.deltarune = dr;
+                List<Integer> ids = new ArrayList<>();
+                for (Battle b : bosses) ids.add(b.id);
+                run.battles = Store.endlessOrder(ids, new Random());
+                run.shuffled = true;
+                run.endless = key;
+                run.level = store.number("dojo.level", 1);
+                rules(run, dr);
+                main.begin(run);
+            });
+        }
         page.box("Rushes");
         for (Map.Entry<String, int[]> rush : rushes.entrySet()) {
             boolean lucky = rush.getKey().equals("Lucky five");
@@ -324,7 +452,7 @@ final class Menus {
                 main.refresh();
             });
         }
-        if (!picked.isEmpty()) page.button("Clear", null, () -> { picked.clear(); main.refresh(); });
+        if (main.tv || !picked.isEmpty()) page.button("Clear", null, () -> { picked.clear(); main.refresh(); });
         String group = "";
         for (Battle b : all) {
             if (!b.group.equals(group)) page.box(group = b.group);
@@ -339,6 +467,33 @@ final class Menus {
             });
         }
         return page.end("Home");
+    }
+
+    private boolean open;
+
+    /** What was chosen under "Rules". */
+    private void rules(Game.Run run, boolean dr) {
+        run.practice = store.number("dojo.practice", 0);
+        run.heal = store.on(own("heal", dr), true);
+        run.slow = store.on("dojo.slow");
+        run.hits = store.number("dojo.hits", 0);
+        run.noItems = store.on("dojo.noItems");
+        run.fast = store.on("dojo.fast");
+    }
+
+    /** The rules in short, for the page with the list closed. The same words as in DojoView.swift. */
+    private String rules(boolean dr) {
+        int practice = store.number("dojo.practice", 0), hits = store.number("dojo.hits", 0);
+        List<String> all = new ArrayList<>();
+        if (!dr) all.add("LV " + store.number("dojo.level", 1));
+        all.add(store.on(own("heal", dr), true) ? "healing between fights" : "no healing");
+        if (store.on(own("shuffle", dr))) all.add("random order");
+        if (practice != 0) all.add(practice == 1 ? "no damage" : "endless HP");
+        if (store.on("dojo.slow")) all.add("slow motion");
+        if (hits != 0) all.add(hits == 1 ? "one hit" : "three hits");
+        if (store.on("dojo.noItems")) all.add("no items");
+        if (store.on("dojo.fast")) all.add("1.5x speed");
+        return String.join(", ", all);
     }
 
     private static TreeSet<Integer> set(int[] list) {
@@ -359,19 +514,33 @@ final class Menus {
             list.add(award);
             if (store.earned(award.optString("id")) != 0) have++;
         }
-        Page page = host(page("ACHIEVEMENTS", dr ? "forge" : "ruins"), dr ? "awards.deltarune" : "awards", false).box(null).text(have + " of " + list.size(), Art.YELLOW)
+        Page page = host(page("ACHIEVEMENTS", dr ? "forge" : "ruins"), dr ? "awards.deltarune" : "awards", false).box(null).text(have + " of " + list.size(), Art.YELLOW).bar(have, list.size())
             .toggle("Tell me while I play", null, "awards.popUps", true, null);
+        List<JSONObject> mine = new ArrayList<>(), rest = new ArrayList<>();
+        for (JSONObject award : list) (store.earned(award.optString("id")) != 0 ? mine : rest).add(award);
+        mine.sort((a, b) -> Long.compare(store.earned(b.optString("id")), store.earned(a.optString("id"))));
+        if (!main.again) all = false;
+        int shown = all ? rest.size() : Math.min(5, rest.size());
+        if (!rest.isEmpty()) page.box("Next");
+        for (JSONObject award : rest.subList(0, shown)) award(page, award);
+        if (shown < rest.size()) page.button("Show the other " + (rest.size() - shown), null, () -> { all = true; main.refresh(); });
         String game = dr ? "deltarune" : "undertale";
-        page.box("Your numbers");
-        for (String[] one : Surprises.stats(game, store.number("stats.time." + game, 0), store.number("stats.days." + game, 0), store.json("dojo.records"))) page.line(null, null, one[0], null, one[1], false, () -> {});
-        page.note("They count in the story and in the dojo. Assist and practice do not count for fights without a hit. Loading an old save also counts what it has done.").box(null);
-        for (JSONObject award : list) {
-            long when = store.earned(award.optString("id"));
-            boolean secret = when == 0 && award.optBoolean("hidden");
-            page.line(secret ? null : main.pictures.get(award.optString("id")), secret ? "icon_lock" : "icon_awards", secret ? "???" : award.optString("title"), secret ? "A secret." : award.optString("text"),
-                when == 0 ? null : android.text.format.DateFormat.getDateFormat(main).format(new Date(when)), when != 0, () -> {});
-        }
+        page.box("Your numbers").card(Surprises.stats(game, store.number("stats.time." + game, 0), store.number("stats.days." + game, 0), store.json("dojo.records")));
+        if (!mine.isEmpty()) page.box("Yours");
+        for (JSONObject award : mine) award(page, award);
+        page.note("They count in the story and in the dojo. Assist and practice do not count for fights without a hit. Loading an old save also counts what it has done.");
+        page.left = () -> store.looked("awards");
         return page.end("Back");
+    }
+
+    private boolean all;
+
+    private void award(Page page, JSONObject award) {
+        String id = award.optString("id");
+        long when = store.earned(id);
+        boolean secret = when == 0 && award.optBoolean("hidden");
+        page.line(secret ? null : main.pictures.get(id), secret ? "icon_lock" : "icon_awards", secret ? "???" : award.optString("title"), secret ? "A secret." : award.optString("text"),
+            when == 0 ? null : store.isNew(id, "awards") ? "NEW" : android.text.format.DateFormat.getDateFormat(main).format(new Date(when)), when != 0, () -> {});
     }
 
     private boolean chose;
@@ -383,19 +552,23 @@ final class Menus {
             JSONObject item = store.wardrobe.optJSONObject(i);
             if (item.isNull("award") || store.earned(item.optString("award")) != 0) have++;
         }
-        Page page = host(page("WARDROBE", "marsh"), main.deltarune && main.pictures.get("talk_spr_face_flowery_0") != null ? "wardrobe.deltarune" : "wardrobe", chose).box(null).text(have + " of " + store.wardrobe.length(), Art.YELLOW);
+        Page page = host(page("WARDROBE", "marsh"), main.deltarune && main.pictures.get("talk_spr_face_flowery_0") != null ? "wardrobe.deltarune" : "wardrobe", chose).box(null).text(have + " of " + store.wardrobe.length(), Art.YELLOW).bar(have, store.wardrobe.length());
+        page.left = () -> store.looked("wardrobe");
         chose = false;
         page.note("Achievements unlock more. The soul's colour shows in the menus and in the Battle Dojo. In a fight, souls that change the rules keep their own colours.");
         for (String[] kind : kinds) {
             boolean icons = kind[0].equals("icon");
-            if (icons && (!main.pictures.canPin() || !store.has(false))) continue;
+            if (icons && (main.tv || !main.pictures.canPin() || !store.has(false))) continue;
             page.box(kind[1]);
             if (icons) page.button("Put it on the home screen", null, main.pictures::putIcon);
             String worn = store.worn(kind[0]).optString("id");
-            for (JSONObject item : store.cosmetics(kind[0])) {
+            List<JSONObject> items = new ArrayList<>(), locked = new ArrayList<>();
+            for (JSONObject item : store.cosmetics(kind[0])) (item.isNull("award") || store.earned(item.optString("award")) != 0 ? items : locked).add(item);
+            items.addAll(locked.subList(0, Math.min(2, locked.size()))); // the rest is a surprise
+            for (JSONObject item : items) {
                 String award = item.isNull("award") ? null : item.optString("award");
                 boolean open = award == null || store.earned(award) != 0, chosen = worn.equals(item.optString("id"));
-                page.line(open ? picture(kind[0], item, award) : null, !open ? "icon_lock" : kind[0].endsWith("ong") ? "icon_note" : kind[0].equals("sounds") ? "icon_sound" : "icon_extras", open ? item.optString("name") : "???", open ? null : hint(award), chosen ? "*" : null, chosen, () -> {
+                page.line(open ? picture(kind[0], item, award) : null, !open ? "icon_lock" : kind[0].endsWith("ong") ? "icon_note" : kind[0].equals("sounds") ? "icon_sound" : "icon_extras", open ? item.optString("name") : "???", open ? null : hint(award), chosen ? "*" : open && store.isNew(award, "wardrobe") ? "NEW" : null, chosen, () -> {
                     if (!open) return;
                     store.set("wardrobe." + kind[0], item.optString("id"));
                     chose = true;
@@ -404,6 +577,7 @@ final class Menus {
                     if (icons) main.pictures.putIcon();
                 });
             }
+            if (locked.size() > 2) page.text("and " + (locked.size() - 2) + " more to earn", Art.GREY);
             if (icons) page.note("Android fixes the app's own icon when it is installed, and an update brings a plain heart. So yours is a second icon that opens the game: it changes when you choose here, and updates leave it alone. You can take the other one off the home screen.");
         }
         return page.end("Back");
@@ -435,7 +609,7 @@ final class Menus {
         String[] titles = { "Original", "Ruins", "Snowdin", "Waterfall", "Hotland", "Core", "New Home", "True Lab", "Shuffle" };
         String[] hints = { "", "Save in the Ruins", "Save in Snowdin", "Save in Waterfall", "Save in Hotland", "Save in the Core", "Reach New Home", "Visit the True Lab" };
         int border = store.number("extras.border", 0), fun = store.number("extras.funValue", 0);
-        Page page = page("EXTRAS", "marsh").box("Mods")
+        Page page = host(page("EXTRAS", "marsh"), "extras", false).box("Mods")
             .toggle("Colored sprites", "Uses your colour mod when present.", "extras.coloredSprites", false, null)
             .toggle("Borders", "Shown in landscape only.", () -> store.number("extras.border", 0) != 0, on -> {
                 if (!on) store.set("extras.lastBorder", border);
@@ -467,7 +641,7 @@ final class Menus {
         if (fun != 0) {
             page.slider("Fun value", "extras.funValue", 66, 1, 100, value -> value + ": " + event(value));
             if (fun == 66) page.line("* (A grey door.)", null, null, false, () -> main.open(() -> {
-                Page door = page("", "black").box(null).text("* (It is very quiet here.)\n\n* (The quiet notices you, and is polite about it.)", Art.GREY);
+                Page door = page("", "black").box(null).text("* (It's very quiet in here.)\n\n* (You feel like somebody was here a moment ago.)", Art.GREY);
                 door.end("Leave").post(() -> main.found("ut_door"));
                 return door;
             }));
@@ -531,18 +705,40 @@ final class Menus {
             page.button("Edit layout", null, main::editControls);
             page.button("Reset layout", null, () -> main.ask("Reset all control positions and sizes?", "Reset", () -> { store.prefs.edit().remove("controls.layouts").apply(); main.pad.layoutGame(); }));
         }
-        page.box("Fast-forward").toggle("Show the button", null, "controls.fast", true, null)
+        page.box("Fast-forward");
+        if (!main.tv) page.toggle("Show the button", null, "controls.fast", true, null);
+        page.toggle("Tap instead of hold", "One press starts it, the next ends it.", "controls.fastTap", false, null)
             .pick("Speed", "controls.fastSpeed", 3, new int[] { 2, 3, 4 }, new String[] { "2x", "3x", "4x" })
             .toggle("Speed up music too", "Keeps scenes that follow the music in step.", "controls.fastMusic", true, null)
-            .note("Hold the >> button, R1 or R2 on a controller, fast-forward on a remote, or Tab on a keyboard.");
-        page.box("Controller");
+            .note(main.tv ? "Fast-forward on the remote, or R1 or R2 on a controller." : "The >> button, R1 or R2 on a controller, fast-forward on a remote, or Tab on a keyboard.");
+        if (main.tv) remoteKeys(page.box("Remote and controller")); else page.box("Controller");
         if (main.touch) page.toggle("Hide touch controls when one is used", null, "controls.hide", true, main::showControls);
-        else page.text("On a remote: OK is Z, play/pause is X, the menu button is C, back pauses.", Art.WHITE);
-        return page.note("The right stick moves the red half in Mad Mew Mew's fight. Select pauses.").end("Back");
+        else if (!main.tv) page.text("On a remote: OK is Z, play/pause is X, the menu button is C, back pauses.", Art.WHITE);
+        for (int i = 0; i < MainActivity.BUTTONS.length; i++)
+            page.pick("Button " + new String[] { "A", "B", "X", "Y", "L1" }[i], "controls.button" + i, MainActivity.ACTIONS[i], new int[] { 0, 1, 2, 3, 4 }, new String[] { "Z: confirm", "X: cancel, run", "C: menu", "Fast-forward", "Nothing" });
+        return page.note("In the menus A always chooses and B goes back. The right stick moves the red half in Mad Mew Mew's fight. Select pauses.").end("Back");
+    }
+
+    private Page remoteKeys(Page page) {
+        for (String[] key : new String[][] { { "OK", "confirm (Z)" }, { "Play/Pause or Rewind", "cancel, run, skip text (X)" }, { "Menu (\u2261)", "the game's menu (C)" },
+            { "Fast-forward", "hold to speed up" }, { "Back", "pause" }, { "Controller", "A confirm, B cancel, X, Y or Start menu, Select pause, R1 or R2 fast" } })
+            page.text(key[0] + ": " + key[1], Art.WHITE);
+        return page;
+    }
+
+    /** Shown on a television before the first game. */
+    Page remote(Game.Run run) {
+        Page page = remoteKeys(page("THE REMOTE", "cave").box(null)).box(null);
+        page.button("Play", null, () -> {
+            store.set("tv.keys.seen", true);
+            main.back();
+            main.begin(run);
+        });
+        return page.note("You find this again under Settings, Controls.");
     }
 
     private Page mods() {
-        String[][] kinds = { { "Colour mod", "A data.win with coloured sprites." }, { "Mad Mew Mew", "mewmew.pck, made by the project's tool." },
+        String[][] kinds = { { "Colour mod", "A data.win with coloured sprites." }, { "Mad Mew Mew", "MMMP.exe, or a .pck made from it." },
             { "Border mod", "Without it, borders are our own designs." }, { "Her picture", "A PNG for Mad Mew Mew's Detailed look." } };
         Page page = page("MOD FILES", "marsh");
         for (int i = 0; i < kinds.length; i++) {
@@ -566,27 +762,32 @@ final class Menus {
         return page.end("Back");
     }
 
+    private static String inside(String[] save) {
+        if (save == null) return null;
+        String where = Saves.whereabouts(save);
+        return where + (where.isEmpty() ? "" : ", ") + save[2] + ", " + save[3];
+    }
+
     Page saves() {
         Saves saves = store.saves(main.deltarune);
         List<java.io.File> files = saves.list();
         Page page = host(page("SAVES", "ruins"), main.deltarune ? "saves.deltarune" : "saves", false).box(null);
         page.button("Import PC saves", null, main::pickImport);
         if (!files.isEmpty()) page.button("Export saves", "All as one zip", main::pickExport);
-        page.note("Pick the save files, or a zip of them (on Windows: %LOCALAPPDATA%\\" + (main.deltarune ? "DELTARUNE" : "UNDERTALE")
+        page.note((main.tv ? "Send from your computer" : "Pick") + " the save files, or a zip of them (on Windows: %LOCALAPPDATA%\\" + (main.deltarune ? "DELTARUNE" : "UNDERTALE")
             + "). Files with the same name are replaced, after your current saves are backed up.");
         for (String[] save : saves.summaries()) page.save(save);
-        if (main.deltarune) page.box("Steam Cloud").button("Get saves from Steam", null, () -> main.web("https://store.steampowered.com/account/remotestorage"));
-        if (main.deltarune) page.note("Opens Steam's own page in your browser. Sign in there, find DELTARUNE, download the files called filech\u2026 and dr.ini, then import them above. Steam does not let this app send saves back.");
-        page.box("Save files");
-        StringBuilder names = new StringBuilder();
-        for (java.io.File file : files) names.append(names.length() > 0 ? "\n" : "").append(file.getName());
-        page.text(files.isEmpty() ? "None yet" : names.toString(), files.isEmpty() ? Art.GREY : Art.WHITE);
+        if (main.deltarune && main.tv) page.box("Steam Cloud").text("On a computer, sign in at store.steampowered.com/account/remotestorage, download the DELTARUNE files called filech\u2026 and dr.ini, then send them with Import PC saves.", Art.GREY);
+        if (main.deltarune && !main.tv) page.box("Steam Cloud").button("Get saves from Steam", null, () -> main.web("https://store.steampowered.com/account/remotestorage"));
+        if (main.deltarune && !main.tv) page.note("Opens Steam's own page in your browser. Sign in there, find DELTARUNE, download the files called filech\u2026 and dr.ini, then import them above. Steam does not let this app send saves back.");
+        if (saves.summaries().isEmpty()) page.box(null).text(files.isEmpty() ? "No saves yet. The game makes the first one at a save point." : files.size() + " files, and no save the app can read yet.", Art.GREY);
         page.box("Backups (choose to restore)");
         List<java.io.File> backups = saves.backups();
         if (backups.isEmpty()) page.text("None yet", Art.GREY);
-        for (java.io.File backup : backups) page.line(backup.getName().replace(".zip", ""), null, null, false, () ->
+        int read = 0;
+        for (java.io.File backup : backups) page.line(Saves.title(backup), read++ < 20 ? inside(saves.newest(backup)) : null, null, false, () ->
             main.ask("Replace current saves with this backup? Current saves are backed up first.", "Restore", () -> {
-                try { saves.putBack(backup); main.refresh(); } catch (java.io.IOException | RuntimeException e) { main.say("That did not work: " + e.getMessage()); }
+                try { saves.putBack(backup); restored = true; keptName = null; main.refresh(); } catch (java.io.IOException | RuntimeException e) { main.say("That did not work: " + e.getMessage()); }
             }));
         return page.end("Done");
     }

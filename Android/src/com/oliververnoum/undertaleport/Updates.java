@@ -53,14 +53,28 @@ final class Updates {
                 String hash = found.getString("sha256"), notes = found.optString("notes");
                 main.runOnUiThread(() -> {
                     if (version <= version()) { if (!quietly) main.say("You have the newest version, 0." + version() + "."); return; }
-                    if (main.inGame || main.isBusy()) return;
-                    main.ask("Version 0." + version + " is ready (" + Math.max(1, size / 1_000_000) + " MB).\n\n" + notes + "\n\nGames and saves stay.", "Update", () ->
-                        main.work("Getting version 0." + version + ". Android will ask you next.", size, more -> { install(size, hash, more); return null; }));
+                    if (main.inGame || main.isBusy()) { if (!quietly) main.say("Version 0." + version + " is ready. Quit the game to get it."); return; }
+                    if (quietly && main.store.number("updates.later", 0) == version) return;
+                    main.store.set("updates.later", version); // asked once by itself; "Look for an update" asks again
+                    main.ask("Version 0." + version + " is ready (" + Math.max(1, size / 1_000_000) + " MB).\n\n" + notes + "\n\nGames and saves stay." + allowFirst(), "Update", () ->
+                        main.work("Getting version 0." + version + ". Android will ask you next.", size, more -> {
+                            try { install(size, hash, more); return null; }
+                            catch (IOException e) {
+                                main.store.set("updates.later", 0); // it was not declined
+                                return "The update did not arrive: " + e.getMessage() + "\n\nYour version stays as it is. Settings, Look for an update tries again.";
+                            }
+                        }));
                 });
             } catch (IOException | JSONException e) {
                 if (!quietly) main.runOnUiThread(() -> main.say("Could not look for updates: " + e.getMessage()));
             }
         }, "updates").start();
+    }
+
+    /** A Fire TV does not lead there by itself when the installer refuses. */
+    private String allowFirst() {
+        if (!main.tv || Build.VERSION.SDK_INT < 26 || main.getPackageManager().canRequestPackageInstalls()) return "";
+        return "\n\nThe TV has to allow it once: Settings, My Fire TV, Developer options, Install unknown apps, Undertale.";
     }
 
     private void install(long size, String hash, GameZip.Progress more) throws IOException {
@@ -86,11 +100,21 @@ final class Updates {
         }
     }
 
+    private Intent waiting;
+
+    /** Android's own question, which it shows only over an app that is in front. */
+    void ask() {
+        if (waiting == null) return;
+        main.startActivity(waiting);
+        waiting = null;
+    }
+
     private void answer(Intent intent) {
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent question = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-            if (question != null) main.startActivity(question);
+            waiting = question;
+            if (main.front) ask();
         } else if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED)
             main.say("The update was not installed: " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
     }
