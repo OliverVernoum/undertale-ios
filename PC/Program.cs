@@ -35,6 +35,8 @@ namespace PC
         private List<Dictionary<string, object>> wantedArt;
         private bool ready, extracting;
         private int made;
+        private Process dojo; // while a fight runs
+        private static readonly string DojoProgram = Path.Combine(Here, "dojo.exe");
 
         [STAThread]
         private static int Main(string[] arguments)
@@ -96,7 +98,7 @@ namespace PC
             FanFight.Load(Path.Combine(Here, "ui", "data", "fights.json"), id => Setting("fan." + id));
             discord = new Discord(now => { try { BeginInvoke((Action) (() => { discordStatus = now; Post(new Dictionary<string, object> { ["discord"] = now }); })); } catch (InvalidOperationException) { } });
             watch.Tick += (sender, e) => Watch();
-            FormClosed += (sender, e) => discord.Dispose();
+            FormClosed += (sender, e) => discord.Dispose(); // a fight goes on without the menus
             Load += async (sender, e) => { if (await Begin() && photograph) await Photograph(); };
             Activated += (sender, e) => { if (ready) view.Focus(); }; // or a controller does nothing until the page is clicked
         }
@@ -164,7 +166,7 @@ namespace PC
                         ready = true;
                         lastGames = lastSaves = lastFans = null;
                         Post(new Dictionary<string, object> { ["version"] = Assembly.GetExecutingAssembly().GetName().Version.ToString(2), ["settings"] = settings, ["have"] = Have(), ["discord"] = discordStatus, ["builtInId"] = DiscordId != "",
-                            ["can"] = new[] { "restore", "fans" }, ["fans"] = Fans(), ["times"] = Times(),
+                            ["can"] = File.Exists(DojoProgram) ? new[] { "restore", "fans", "dojo" } : new[] { "restore", "fans" }, ["dojo"] = new Dictionary<string, object> { ["running"] = dojo != null }, ["fans"] = Fans(), ["times"] = Times(),
                             ["look"] = Directory.Exists(Look) ? Directory.GetFiles(Look, "game_*").Select(Path.GetFileName).ToArray() : new string[0], ["games"] = Games(), ["saves"] = Saves() });
                         watch.Start();
                         break;
@@ -173,6 +175,7 @@ namespace PC
                         Keep();
                         break;
                     case "play": game?.Play(); break;
+                    case "dojo": Fight(message); break;
                     case "playFan": FanFight.With(Word("id"))?.Play(); break;
                     case "chooseFan": if (FanFight.With(Word("id")) is FanFight fight) BeginInvoke((Action) (() => Carefully(() => Choose(fight)))); break;
                     // A dialog waits until the page's message has been dealt with: WebView2 does not like one inside
@@ -270,6 +273,34 @@ namespace PC
             }
         }
 
+        /// <summary>Our own engine fights in its own window. It reads the game's folder; what the game saves goes to one that is thrown away.</summary>
+        private void Fight(Dictionary<string, object> job)
+        {
+            var game = Installed.Both.FirstOrDefault(one => one.Id == job["game"] as string);
+            if (dojo != null || game?.Folder == null) return;
+            string folder = Path.Combine(Own, "dojo"), jobFile = Path.Combine(folder, "job.txt"), result = Path.Combine(folder, "result.json"), scratch = Path.Combine(folder, "scratch");
+            Directory.CreateDirectory(scratch);
+            File.Delete(result);
+            var font = Path.Combine(Look, "game_main.ttf");
+            string Number(string key) => job.TryGetValue(key, out var value) ? value is bool yes ? yes ? "1" : "0" : Convert.ToInt32(value).ToString() : "0";
+            string List(string key) => job.TryGetValue(key, out var value) && value is IEnumerable all && !(value is string) ? string.Join(",", all.Cast<object>().Select(one => Convert.ToString(one, System.Globalization.CultureInfo.InvariantCulture))) : "";
+            File.WriteAllLines(jobFile, new[] {
+                "data=" + Path.Combine(game.Folder, "data.win").Replace('\\', '/'), "scratch=" + scratch.Replace('\\', '/'), "title=Battle Dojo", "deltarune=" + (game == Installed.Deltarune ? 1 : 0),
+                "font=" + (File.Exists(font) ? font : Path.Combine(Here, "ui", "data", "PixelType.ttf")), "fontName=" + (File.Exists(font) ? "GameMain" : "Pixel Type"), "battles=" + List("battles"), "best=" + List("best")
+            }.Concat(new[] { "level", "heal", "practice", "slow", "fast", "hits", "noItems", "soul", "calm", "splits", "music", "effects" }.Select(key => key + "=" + Number(key))), new System.Text.UTF8Encoding(false));
+            dojo = new Process { StartInfo = new ProcessStartInfo(DojoProgram, "run \"" + jobFile + "\" \"" + result + "\"") { UseShellExecute = false, CreateNoWindow = true }, EnableRaisingEvents = true, SynchronizingObject = this };
+            dojo.Exited += (sender, e) =>
+            {
+                dojo?.Dispose();
+                dojo = null;
+                Post(new Dictionary<string, object> { ["dojo"] = new Dictionary<string, object> { ["running"] = false } });
+                Carefully(() => Post(new Dictionary<string, object> { ["dojoResult"] = File.Exists(result) ? json.Deserialize<Dictionary<string, object>>(File.ReadAllText(result)) : new Dictionary<string, object> { ["error"] = "The fight stopped unexpectedly." } }));
+                Activate();
+            };
+            try { dojo.Start(); } catch { dojo = null; throw; }
+            Post(new Dictionary<string, object> { ["dojo"] = new Dictionary<string, object> { ["running"] = true } });
+        }
+
         private void Choose(FanFight fight)
         {
             using (var dialog = new FolderBrowserDialog { Description = "The folder of " + fight.Name + ", with data.win in it", ShowNewFolderButton = false, SelectedPath = fight.Folder ?? "" })
@@ -348,7 +379,7 @@ namespace PC
         private async Task Photograph()
         {
             await Task.Delay(9000);
-            foreach (var page in new[] { "chooser", "home", "awards", "garden", "saves", "settings", "fans" })
+            foreach (var page in new[] { "chooser", "home", "awards", "garden", "saves", "settings", "fans", "dojo" })
             {
                 await view.CoreWebView2.ExecuteScriptAsync((page == "home" ? "game = 'undertale'; " : "") + "open('" + page + "')");
                 await Task.Delay(2500);

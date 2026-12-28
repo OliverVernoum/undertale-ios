@@ -12,8 +12,13 @@ Steam asks.
 
 Fan Fights starts your own copies of boss fights made by fans. Unpack them first and choose their folders once.
 
+The Battle Dojo runs single fights and boss rushes in a window of its own, out of your own copy of the game, without
+starting the game and without touching its saves. Arrows, Z, X and C or a controller; Esc pauses, Tab is fast-forward,
+F4 fills the screen.
+
 Time played counts while a game runs and the launcher is open.
 
 Discord shows what you play once there is an application ID (Settings, Discord). It can be switched off there.
 
 Fan-made and free, not by Toby Fox or 8-4. The source is at https://github.com/OliverVernoum/undertale-ios (PC folder).
+The dojo's engine is Butterscotch (AGPL, see LICENSE.txt), drawn through ANGLE (ANGLE-LICENSE.txt).

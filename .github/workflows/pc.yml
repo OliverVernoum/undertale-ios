@@ -10,7 +10,7 @@ concurrency:
 jobs:
   pc:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -21,6 +21,13 @@ jobs:
           python Android/tools/shared.py . PC/ui/data
           dotnet build PC/Launcher.csproj -c Release -o pcout 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -40
           bash PC/art.sh "$PWD/pcout/art.exe"
+          # Direct3D for the engine, which speaks OpenGL ES: ANGLE, as Electron ships it (BSD licence)
+          curl -sfL --retry 5 --retry-all-errors -o electron.zip https://github.com/electron/electron/releases/download/v33.2.0/electron-v33.2.0-win32-x64.zip
+          echo "9f2cb12d87761a5e0bbd69960507172223132cbbfc32737dc4ed9803ae971288  electron.zip" | sha256sum -c
+          7z e -bso0 electron.zip -oangle libEGL.dll libGLESv2.dll LICENSES.chromium.html
+          bash PC/dojo/build.sh "$PWD/pcout/dojo.exe" angle 2>&1 | grep -E 'error|undefined|main.c.*warning' | head -30
+          python PC/dojo/licence.py angle/LICENSES.chromium.html pcout/ANGLE-LICENSE.txt && cp angle/*.dll pcout/
+          ./pcout/dojo.exe list PC/ui/data/battles.json; head -c 200 PC/ui/data/battles.json; echo
           cp -r PC/ui pcout/ && cp LICENSE pcout/LICENSE.txt && cp Bundled/licences.txt pcout/licences.txt && cp PC/README.txt pcout/
           ls -la pcout
       - name: Test
@@ -29,6 +36,11 @@ jobs:
           python PC/sample.py sample && ./pcout/art.exe sounds sample/list.txt sample/data.win sample | tee out/art.log; cmp sample/one.snd sample/expected
           ./pcout/Launcher.exe --selftest & wait $! || { cat pcout/selftest.txt; exit 1; }
           cat pcout/selftest.txt; rm pcout/selftest.txt
+          python -c "import json; b = json.load(open('pcout/ui/data/battles.json', encoding='utf8')); print({g: len(b[g]) for g in b}); assert len(b['undertale']) > 60 and len(b['deltarune']) > 100"
+          # a game that is not there: an answer, not a crash
+          mkdir "tést" && printf 'data=nowhere/data.win\nscratch=tést/scratch\nbattles=1\n' > "tést/job.txt"
+          timeout 60 ./pcout/dojo.exe run "tést/job.txt" "tést/result.json" || true
+          cat "tést/result.json"; python -c "import json; r = json.load(open('tést/result.json', encoding='utf8')); assert r['error'] and not r['ended']"
       - name: Photograph it
         run: |
           export LAUNCHER_FOLDER="$(cygpath -w "$PWD/photo")"
