@@ -19,28 +19,34 @@ jobs:
       - name: Build
         run: |
           python Android/tools/shared.py . PC/ui/data
-          dotnet build PC/Launcher.csproj -c Release -o pcout 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -40
-          bash PC/art.sh "$PWD/pcout/art.exe"
+          dotnet build PC/Launcher.csproj -c Release -o first 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -40
           # Direct3D for the engine, which speaks OpenGL ES: ANGLE, as Electron ships it (BSD licence)
           curl -sfL --retry 5 --retry-all-errors -o electron.zip https://github.com/electron/electron/releases/download/v33.2.0/electron-v33.2.0-win32-x64.zip
           echo "9f2cb12d87761a5e0bbd69960507172223132cbbfc32737dc4ed9803ae971288  electron.zip" | sha256sum -c
-          7z e -bso0 electron.zip -oangle libEGL.dll libGLESv2.dll LICENSES.chromium.html
-          bash PC/dojo/build.sh "$PWD/pcout/dojo.exe" angle > dojo.log 2>&1 || { grep -E 'error|undefined' dojo.log | head -30; tail -5 dojo.log; exit 1; }
-          python PC/dojo/licence.py angle/LICENSES.chromium.html pcout/ANGLE-LICENSE.txt && cp angle/*.dll pcout/
-          ./pcout/dojo.exe list PC/ui/data/battles.json; head -c 200 PC/ui/data/battles.json; echo
-          cp -r PC/ui pcout/ && cp LICENSE pcout/LICENSE.txt && cp Bundled/licences.txt pcout/licences.txt && cp PC/README.txt pcout/
-          ls -la pcout
+          mkdir -p parts/licences pcout
+          7z e -bso0 electron.zip -oparts libEGL.dll libGLESv2.dll
+          7z e -bso0 electron.zip -oangle LICENSES.chromium.html
+          bash PC/dojo/build.sh "$PWD/parts/engine.dll" parts > dojo.log 2>&1 || { grep -E 'error|undefined' dojo.log | head -30; tail -5 dojo.log; exit 1; }
+          python PC/engine.py parts dojo list PC/ui/data/battles.json; head -c 200 PC/ui/data/battles.json; echo
+          cp first/Microsoft.Web.WebView2.{Core,WinForms}.dll first/runtimes/win-x64/native/WebView2Loader.dll parts/ && cp -r PC/ui parts/
+          python PC/dojo/licence.py angle/LICENSES.chromium.html parts/licences/ANGLE.txt
+          cp LICENSE parts/licences/LICENSE.txt && cp Bundled/licences.txt PC/README.txt parts/licences/
+          # Launcher.exe with all of that inside, and nothing beside it
+          python PC/pack.py parts parts.zip parts
+          dotnet build PC/Launcher.csproj -c Release -o second "-p:Parts=$(cygpath -w "$PWD/parts.zip")" 2>&1 | grep -E "error|Elapsed" | sort -u | head
+          cp second/Launcher.exe pcout/; ls -la parts pcout
       - name: Test
         run: |
           mkdir out
-          python PC/sample.py sample && ./pcout/art.exe sounds sample/list.txt sample/data.win sample | tee out/art.log; cmp sample/one.snd sample/expected
-          ./pcout/Launcher.exe --selftest & wait $! || { cat pcout/selftest.txt; exit 1; }
+          python PC/sample.py sample && python PC/engine.py parts sounds sample/list.txt sample/data.win sample; cmp sample/one.snd sample/expected
+          mkdir "tést"
+          LAUNCHER_FOLDER="$(cygpath -w "$PWD/tést/own")" ./pcout/Launcher.exe --selftest & wait $! || { cat pcout/selftest.txt; exit 1; }
           cat pcout/selftest.txt; rm pcout/selftest.txt
-          python -c "import json; b = json.load(open('pcout/ui/data/battles.json', encoding='utf8')); print({g: len(b[g]) for g in b}); assert len(b['undertale']) > 60 and len(b['deltarune']) > 100"
+          python -c "import json; b = json.load(open('PC/ui/data/battles.json', encoding='utf8')); print({g: len(b[g]) for g in b}); assert len(b['undertale']) > 60 and len(b['deltarune']) > 100"
           # a game that is not there: an answer, not a crash
-          mkdir "tést" && printf 'data=nowhere/data.win\nscratch=tést/scratch\nbattles=1\n' > "tést/job.txt"
-          timeout 60 ./pcout/dojo.exe run "tést/job.txt" "tést/result.json" || true
-          cat "tést/result.json"; python -c "import json; r = json.load(open('tést/result.json', encoding='utf8')); assert r['error'] and not r['ended']"
+          printf 'data=nowhere/data.win\nscratch=tést/scratch\nbattles=1\n' > "tést/job.txt"
+          timeout 60 ./pcout/Launcher.exe --engine dojo run "tést/job.txt" "tést/result.json" & wait $! || true
+          cat "tést/result.json"; python -c "import json; r = json.load(open('tést/result.json', encoding='utf8')); assert 'data.win' in r['error'] and not r['ended']"
       - name: Photograph it
         run: |
           export LAUNCHER_FOLDER="$(cygpath -w "$PWD/photo")"
@@ -52,7 +58,7 @@ jobs:
       - name: Save it to the pc-build branch
         if: always()
         run: |
-          (cd pcout && 7z a -bso0 ../out/Launcher.zip .)
+          cp pcout/Launcher.exe out/
           cd out && git init -q -b pc-build && git add -A
           git -c user.name="Oliver Vernoum" -c user.email="oliververnoum@outlook.com" commit -qm "PC launcher without a game, $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" pc-build

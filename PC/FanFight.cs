@@ -23,7 +23,7 @@ namespace PC
             {
                 var fight = new FanFight { Id = one["id"], Name = one["name"], InternalName = one["internalName"] };
                 All.Add(fight);
-                fight.Find(chosen(fight.Id));
+                if (!fight.Find(chosen(fight.Id))) fight.Find(Path.Combine(Extras.Fights, fight.Id));
             }
         }
 
@@ -33,13 +33,20 @@ namespace PC
             try
             {
                 if (string.IsNullOrEmpty(folder) || NameIn(Path.Combine(folder, "data.win")) != InternalName) return false;
-                var programs = Directory.GetFiles(folder, "*.exe").Where(file => !Path.GetFileName(file).StartsWith("unins", StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (programs.Length != 1) return false;
+                var found = ProgramIn(folder);
+                if (found == null) return false;
                 Folder = folder;
-                program = programs[0];
+                program = found;
                 return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException) { return false; }
+        }
+
+        /// <summary>The one program in a folder, or null.</summary>
+        public static string ProgramIn(string folder)
+        {
+            var programs = Directory.GetFiles(folder, "*.exe").Where(file => !Path.GetFileName(file).StartsWith("unins", StringComparison.OrdinalIgnoreCase)).ToArray();
+            return programs.Length == 1 ? programs[0] : null;
         }
 
         /// <summary>The internal name that GameMaker writes at the start of a data.win, or null.</summary>

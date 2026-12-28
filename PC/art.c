@@ -8,6 +8,7 @@
 #include <stdarg.h>
 #include "bs_bridge.h"
 #include "log.h"
+#ifndef ENGINE // which has these itself
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 
@@ -23,6 +24,7 @@ int32_t bs_probe(const char* path, char* name, int32_t size) {
     fclose(file);
     return got == 4 && memcmp(head, "FORM", 4) == 0;
 }
+#endif
 
 static char* whole(const char* path, size_t* size) {
     FILE* file = fopen(path, "rb");
@@ -82,6 +84,9 @@ static bool saveSound(const Data* d, const char* folder, const char* name, const
     return false;
 }
 
+#ifdef ENGINE
+#define main art
+#endif
 int main(int argc, char** argv) {
     if (argc != 5) return 2;
     char* list = whole(argv[2], NULL);

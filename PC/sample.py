@@ -1,4 +1,4 @@
-"""A made-up data.win with one sound, for the test of art.exe: sample.py folder"""
+"""A made-up data.win with one sound, for the test of art.c: sample.py folder"""
 import pathlib, struct, sys
 out = pathlib.Path(sys.argv[1]); out.mkdir(exist_ok=True)
 sound, name = b'RIFF' + bytes(range(200)), b'snd_one\0'

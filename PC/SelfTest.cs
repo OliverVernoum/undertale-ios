@@ -18,7 +18,7 @@ namespace PC
         public static int Run()
         {
             var said = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "selftest.txt");
-            try { Steam(); Fans(); Restoring(); DiscordFrames(); File.WriteAllText(said, "fine"); return 0; }
+            try { Steam(); Fans(); Zips(); Restoring(); DiscordFrames(); File.WriteAllText(said, "fine"); return 0; }
             catch (Exception e) { File.WriteAllText(said, e.ToString()); return 1; }
         }
 
@@ -55,7 +55,7 @@ namespace PC
                     file.Write(new byte[40]); file.Write(80); file.Write(new byte[16]); file.Write(name.Length); file.Write(Encoding.ASCII.GetBytes(name)); file.Write((byte) 0);
                 }
             }
-            FanFight.Load(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ui", "data", "fights.json"), id => null);
+            FanFight.Load(Path.Combine(Start.Parts, "ui", "data", "fights.json"), id => null);
             var fight = FanFight.With("disbelief");
             Same(fight.Find(folder), false); // empty
             Data(fight.InternalName);
@@ -68,6 +68,63 @@ namespace PC
             File.WriteAllText(folder + "\\other.exe", "");
             Same(fight.Find(folder), false); // which one?
             Directory.Delete(folder, true);
+        }
+
+        /// <summary>LAUNCHER_FOLDER must be an empty folder for the test.</summary>
+        private static void Zips()
+        {
+            string own = Start.Own, zip = Path.Combine(own, "in.zip"), outside = Path.Combine(own, "evil.txt");
+            byte[] Data(string name)
+            {
+                var made = new MemoryStream();
+                using (var file = new BinaryWriter(made)) { file.Write(Encoding.ASCII.GetBytes("FORM")); file.Write(0); file.Write(Encoding.ASCII.GetBytes("GEN8")); file.Write(0); file.Write(new byte[40]); file.Write(80); file.Write(new byte[16]); file.Write(name.Length); file.Write(Encoding.ASCII.GetBytes(name)); file.Write((byte) 0); }
+                return made.ToArray();
+            }
+            Extras.Result Add(byte[] data, params string[] names)
+            {
+                File.Delete(zip);
+                using (var to = ZipFile.Open(zip, ZipArchiveMode.Create))
+                    foreach (var name in names) using (var entry = to.CreateEntry(name).Open()) { var bytes = name.EndsWith("data.win") ? data : Encoding.ASCII.GetBytes("new"); entry.Write(bytes, 0, bytes.Length); }
+                return Extras.Add(zip, path => File.ReadAllText(path) == "new");
+            }
+            void Refused(byte[] data, params string[] names)
+            {
+                try { Add(data, names); } catch (IOException) { Same(Directory.Exists(Path.Combine(own, "unpacking")), false); return; }
+                throw new Exception("taken: " + string.Join(" ", names));
+            }
+            var fight = FanFight.With("disbelief");
+            var songs = Enumerable.Range(0, 25).Select(n => "UT/mus_" + n + ".ogg").ToArray();
+            Refused(Data(fight.InternalName), "a/data.win"); // the phones' one, without a program
+            Refused(Data("SOMETHING"), "a/data.win", "a/x.exe");
+            Refused(Data("UNDERTALE"), "a/data.win", "a/x.exe"); // a mod
+            Refused(Data(fight.InternalName), "a/data.win", "a/x.exe", "a/../../evil.txt");
+            Refused(Data(fight.InternalName), "a/data.win", "a/x.exe", "a//evil.txt");
+            Same(File.Exists(outside), false);
+            fight.Folder = null;
+            Same(string.Join(",", Add(Data(fight.InternalName), "a/b/data.win", "a/b/x.exe", "a/b/sub/song.ogg", "a/b/unins000.exe", "a/readme.txt").Added), fight.Name);
+            Same(fight.Folder, Path.Combine(Extras.Fights, "disbelief"));
+            Same(File.Exists(Path.Combine(fight.Folder, "sub", "song.ogg")), true);
+            Add(Data(fight.InternalName), "data.win", "y.exe"); // again: only the new one stays
+            Same(Directory.GetFiles(fight.Folder, "*", SearchOption.AllDirectories).Length, 2);
+            foreach (var game in Installed.Both) game.Folder = null;
+            Same(string.Join(",", Add(Data("UNDERTALE"), songs.Concat(new[] { "UT/data.win", "UT/UNDERTALE.exe" }).ToArray()).Added), "UNDERTALE");
+            Same(Installed.Undertale.Folder, Path.Combine(Extras.Games, "undertale"));
+            Same(Add(Data("UNDERTALE"), songs.Concat(new[] { "UT/data.win" }).ToArray()).Notes.Count, 1); // here already
+            Same(string.Join(",", Add(Data("DELTARUNE"), "D/chapter1_windows/data.win", "D/data.win", "D/DELTARUNE.exe").Added), "DELTARUNE");
+            Same(File.Exists(Path.Combine(Extras.Games, "deltarune", "chapter1_windows", "data.win")), true);
+            Same(string.Join(",", Add(null, "x/MMMP.exe", "x/mewmew_skin.png", "look/game_main.ttf", "look/other.png").Added), "Mad Mew Mew,the art of the menus");
+            Same(File.ReadAllText(Path.Combine(Extras.Mods, "mewmew.pck")), "new");
+            Same(Directory.GetFiles(Extras.Look).Length, 1);
+            Same(Add(null, "undertale.ini", "file0").Saves, Installed.Undertale);
+            Refused(null, "holiday.jpg");
+            File.WriteAllText(zip, "no zip");
+            try { Extras.Add(zip, path => true); throw new Exception("taken: no zip"); } catch (IOException) { }
+            // From beside the program, never over newer ones
+            var beside = Path.Combine(own, "beside");
+            foreach (var name in new[] { "look/game_main.ttf", "look/game_title.ttf", "look/other.png", "mods/mewmew.pck" }) { var file = Path.Combine(beside, name); Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllText(file, "old"); }
+            Extras.TakeOver(beside);
+            Same(File.ReadAllText(Path.Combine(Extras.Look, "game_main.ttf")) + File.ReadAllText(Path.Combine(Extras.Look, "game_title.ttf")) + File.ReadAllText(Path.Combine(Extras.Mods, "mewmew.pck")), "newoldnew");
+            Same(Directory.GetFiles(Extras.Look).Length, 2);
         }
 
         private static void Restoring()

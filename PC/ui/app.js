@@ -7,17 +7,19 @@
 //   ready                                  once; answered with everything below
 //   set {key, value}                       keep a setting
 //   play {game}  choose {game}             start a game; ask for its folder            (game: 'undertale' | 'deltarune')
-//   backup {game}  show {what}             zip the saves; open a folder ('backups' or a game)
+//   backup {game}  show {what}             zip the saves; open a folder ('backups', a game, or 'licences' if `can` has 'add')
 //   restore {game}                         only if `can` has it: the host asks for a zip, asks again, backs up, then replaces the saves
 //   extract {jobs: [{chapter, icons, sounds}]}   make the pictures and sounds, then post have and made
 //   presence {details, state, start}       for Discord
 //   icon {id}                              the window's icon, '' = the launcher's own
 //   dojo {game, battles, level, ...}       only if `can` has 'dojo': our own engine fights them in a window; answered with dojo and dojoResult
+//   add {}                                 only if `can` has 'add': ask for a zip of anything the launcher knows. With files (postMessageWithAdditionalObjects): those
 //   chooseFan {id}  playFan {id}           only if `can` has 'fans': ask for the folder of a fan fight; start it
 // Host to page, any of these fields in one object:
 //   version, settings, have [ids], made (a number), look [file names], games {id: {folder, running, chapters}}, saves {id: {name: text}},
 //   discord ('off' | 'none' | 'waiting' | 'on'), builtInId, can ['restore', 'fans'],
 //   times {id: {name: ms}} when each save was written, fans {id: {folder, running}}, restored (true once, after a restore),
+//   busy (text while something is unpacked, '' = done),
 //   dojo {running}, dojoResult {ended, won, of, seconds, hits, splits, error}; or {toast: text} alone
 const $ = id => document.getElementById(id);
 const tell = (command, more = {}) => window.chrome?.webview?.postMessage({ command, ...more });
@@ -116,6 +118,7 @@ const deltaruneProof = {
     dr_castletown: been(1, 'Castle Town'), dr_cyber: been(2, 'Cyber Field'), dr_city: been(2, 'Cyber City'), dr_green: been(3, 'Green Room', false), dr_church: been(4, 'Dark Sanctuary'), dr_garden: been(5, 'Garden'), dr_fcastle: been(5, 'Flower Castle'),
     dr_rich: s => s.gold >= 5000,
 };
+const takesZips = () => state.can?.includes('add'), addHint = 'Drop its zip here, or click to choose it.';
 const hasDojo = () => state.can?.includes('dojo');
 const secrets = ['ut_tapper', 'ut_dog', 'ut_phone', 'dr_jarona', 'dr_bouquet', 'dr_water'];
 const isHere = award => award.id in undertaleProof || award.id in deltaruneProof || secrets.includes(award.id) || hasDojo() && ('dojo' in award || 'wins' in award || 'daily' in award);
@@ -350,7 +353,7 @@ const bossesOf = list => list.filter(b => b.kind);
 const recordKey = (name, rush) => `${game}|${name}${game === 'undertale' ? '|LV ' + setting('dojo.level', 1) : ''}${rush ? setting(own('heal'), true) ? '|heal' : '|no heal' : ''}`;
 const shuffle = list => { for (let i = list.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [list[i], list[k]] = [list[k], list[i]]; } return list; };
 // Mad Mew Mew, out of the mods folder: always alone, and in no rush, challenge or endless run
-const mew = { id: -1, name: 'Mad Mew Mew', group: 'Mod', kind: 3 }, hasMew = () => game === 'undertale' && state.can?.includes('mewmew');
+const mew = { id: -1, name: 'Mad Mew Mew', group: 'Mod', kind: 3 }, hasMewFile = () => state.can?.includes('mewmew'), hasMew = () => game === 'undertale' && hasMewFile();
 const minutes = seconds => { const tenths = Math.round(seconds * 10); return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`; };
 
 function rushesOf(all) {
@@ -512,7 +515,8 @@ const pages = {
     chooser: () => [title('GAMES'),
         ...['undertale', 'deltarune'].map(which => state.games[which].folder
             ? item(names[which], () => { game = which; set('last', which); open('home'); }, { big: true, detail: running() === which ? 'Running' : setting('last') === which ? 'Last played' : null, chosen: setting('last') === which })
-            : item(names[which], () => tell('choose', { game: which }), { big: true, detail: 'Not found in Steam. Click to choose its folder.' }))],
+            : item(names[which], () => tell('choose', { game: which }), { big: true, detail: 'Not found in Steam. ' + (takesZips() ? addHint : 'Click to choose its folder.') })),
+        takesZips() && item('Add a zip', () => tell('add'), { detail: 'Fan fights, Mad Mew Mew, saves. You can also drop it anywhere.' })],
 
     home: () => {
         const other = running(), save = newest(), fresh = many => many ? `${many} new` : null, begins = homeLine();
@@ -535,9 +539,9 @@ const pages = {
         box(...data.fights.map(fight => {
             const mine = state.fans[fight.id] || {}, other = running();
             return mine.folder ? item(mine.running ? `${fight.name} is running` : fight.name, () => { tune(true); tell('playFan', { id: fight.id }); setTimeout(() => { if (!running()) tune(); }, 4000); }, { icon: 'icon_dojo', roomy: true, disabled: !!other, detail: fight.detail })
-                : item(`Add ${fight.name}`, () => tell('chooseFan', { id: fight.id }), { roomy: true, detail: fight.detail + '\nClick to choose its folder.' });
+                : item(`Add ${fight.name}`, () => tell('chooseFan', { id: fight.id }), { roomy: true, detail: fight.detail + '\n' + (takesZips() ? addHint : 'Click to choose its folder.') });
         })),
-        note('These are your own copies. If you have a zip, unpack it first, then choose the folder with data.win in it. To choose another folder later, use Settings.')],
+        note(takesZips() ? 'These are your own copies.' : 'These are your own copies. If you have a zip, unpack it first, then choose the folder with data.win in it. To choose another folder later, use Settings.')],
 
     awards: () => {
         const earned = setting('awards', {}), all = data.awards.filter(a => a.game === game), here = all.filter(isHere), phone = all.filter(a => !isHere(a));
@@ -597,9 +601,10 @@ const pages = {
             h('h2', {}, 'Discord'), box(toggle('Show what I play', 'discord', true, { off: 'Off', none: 'It needs an application ID first, see below.', waiting: 'Discord is not running.', on: 'Connected' }[state.discord] || '', presence),
                 !state.builtInId && h('label', { className: 'item', tabIndex: 0 }, h('span', {}, 'Application ID'), h('input', { type: 'text', value: setting('discordId', ''), placeholder: '17 to 20 digits', maxLength: 20, onchange: event => { set('discordId', event.target.value.replace(/\D/g, '')); presence(); } }))),
             note('Friends see the game, the area and your LV, or the page of the menus. Never the name in your save.'),
-            h('h2', {}, 'Games'), box(...['undertale', 'deltarune'].map(which => item(names[which], () => tell('choose', { game: which }), { boxed: false, detail: state.games[which].folder || 'Not found. Click to choose its folder.', mark: '>' })),
-                ...state.can?.includes('fans') ? data.fights.map(fight => item(fight.name, () => tell('chooseFan', { id: fight.id }), { boxed: false, detail: state.fans[fight.id]?.folder || 'Not added. Click to choose its folder.', mark: '>' })) : []),
-            note(`Version ${state.version}. A fan-made launcher, not by the makers of the games. It needs your own copies and never changes them.`)];
+            h('h2', {}, takesZips() ? 'Games and extras' : 'Games'), box(...['undertale', 'deltarune'].map(which => item(names[which], () => tell('choose', { game: which }), { boxed: false, detail: state.games[which].folder || 'Not found. ' + (takesZips() ? addHint : 'Click to choose its folder.'), mark: '>' })),
+                ...state.can?.includes('fans') ? data.fights.map(fight => item(fight.name, () => tell('chooseFan', { id: fight.id }), { boxed: false, detail: state.fans[fight.id]?.folder || 'Not added. ' + (takesZips() ? addHint : 'Click to choose its folder.'), mark: '>' })) : [],
+                takesZips() && item('Add a zip', () => tell('add'), { boxed: false, detail: hasMewFile() ? 'A game, a fan fight or saves.' : 'A game, a fan fight, Mad Mew Mew or saves.', mark: '>' })),
+            note(`Version ${state.version}. A fan-made launcher, not by the makers of the games. It needs your own copies and never changes them.`), takesZips() && item('Licences', () => tell('show', { what: 'licences' }))];
     },
 
     phone: () => {
@@ -846,6 +851,18 @@ addEventListener('mousemove', event => { const now = event.target.closest?.('.it
 addEventListener('focusin', event => { if (event.target.classList.contains('item') && event.relatedTarget?.isConnected) blip(0); });
 document.addEventListener('contextmenu', event => event.preventDefault());
 
+// A file dropped anywhere: the host looks what it is
+const dropping = on => { if (takesZips() && !state.busy) { $('drop').textContent = 'Drop it here'; $('drop').hidden = !on; } };
+for (const kind of ['dragenter', 'dragover']) addEventListener(kind, event => { event.preventDefault(); event.dataTransfer.dropEffect = takesZips() ? 'copy' : 'none'; dropping(true); });
+addEventListener('dragleave', event => { if (!event.relatedTarget) dropping(false); });
+addEventListener('drop', event => {
+    event.preventDefault();
+    dropping(false);
+    const files = [...event.dataTransfer.files], view = window.chrome?.webview;
+    if (!takesZips() || !files.length) return;
+    if (view?.postMessageWithAdditionalObjects) view.postMessageWithAdditionalObjects({ command: 'add' }, files); else tell('add'); // an old WebView2: ask for it
+});
+
 const held = {};
 function pad() {
     const pads = [...navigator.getGamepads?.() || []].filter(Boolean);
@@ -860,6 +877,7 @@ function pad() {
 function news(change) {
     const wasRunning = running(), folders = JSON.stringify([state.games.undertale.folder, state.games.deltarune.folder, state.games.deltarune.chapters]);
     if (change.toast) { toast(change.toast); return; }
+    if ('busy' in change) { state.busy = change.busy; $('drop').textContent = change.busy; $('drop').hidden = !change.busy; return; }
     Object.assign(state, change);
     if (change.restored) restored = true;
     if (change.dojoResult) fought(change.dojoResult);
@@ -867,7 +885,7 @@ function news(change) {
     if (folders !== JSON.stringify([state.games.undertale.folder, state.games.deltarune.folder, state.games.deltarune.chapters])) extract();
     if (!page) set('visits', setting('visits.day', 0) === dayNumber() ? setting('visits', 0) + 1 : 1), set('visits.day', dayNumber());
     if (!page) { game = setting('last', 'undertale'); if (!state.games[game].folder) game = state.games.undertale.folder ? 'undertale' : 'deltarune'; open('chooser'); }
-    else if (document.activeElement?.type !== 'text' && (change.games || change.have || change.saves && page === 'saves' || change.discord && page === 'settings' || change.fans || change.dojo)) { if (!(page === 'garden' && !change.have)) render(); }
+    else if (document.activeElement?.type !== 'text' && (change.games || change.have || change.saves && page === 'saves' || change.discord && page === 'settings' || change.fans || change.can || change.dojo)) { if (!(page === 'garden' && !change.have)) render(); }
     if (change.games) count();
     if (change.saves) check();
     if (wasRunning !== running()) { if (!running()) $('start').hidden = true; tune(); }

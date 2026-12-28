@@ -1,7 +1,10 @@
 // The Battle Dojo of the phone apps as a window of its own: their engine with a keyboard, a controller and a pause menu. The launcher starts it.
-//   dojo.exe run job.txt result.json   job.txt: lines "key=value", see readJob. The result is written when it closes
-//   dojo.exe list battles.json         the fights of both games, for the launcher's page
-//   dojo.exe test job.txt folder       for the build server: no waiting, a picture every now and then
+// It is engine.dll, which Launcher.exe starts as "Launcher.exe --engine ...", so that there is one program only.
+//   dojo run job.txt result.json   job.txt: lines "key=value", see readJob. The result is written when it closes
+//   dojo list battles.json         the fights of both games, for the launcher's page
+//   icons | sounds list.txt data.win folder   see ../art.c
+//   mewmew file                    0 = a usable Mad Mew Mew file; it is only read
+//   dojo test job.txt folder       for the build server: no waiting, a picture every now and then
 // It only reads the game's folder. What the game wants to save goes to an empty folder that is thrown away.
 #include <math.h>
 #include <stdbool.h>
@@ -21,7 +24,7 @@ static struct {
     int battles[BS_DOJO_MAX], count, level, practice, hits, soul, mewSkin; // battle -1, alone: Mad Mew Mew, out of `mods`
     float music, effects;
     double best[BS_DOJO_MAX];
-    int bestCount;
+    int bestCount, place[5], parent; // place: of the launcher's window, x y w h and 1 if it fills the screen
 } job = { .level = 1, .music = 1, .effects = 1 };
 
 static bool readJob(const char* path) {
@@ -37,7 +40,8 @@ static bool readJob(const char* path) {
         #define NUMBER_OF(name) if (!strcmp(line, #name)) job.name = atoi(value)
         TEXT_OF(data); TEXT_OF(scratch); TEXT_OF(mods); TEXT_OF(font); TEXT_OF(fontName); TEXT_OF(title);
         NUMBER_OF(deltarune); NUMBER_OF(heal); NUMBER_OF(slow); NUMBER_OF(fast); NUMBER_OF(noItems); NUMBER_OF(calm); NUMBER_OF(splits);
-        NUMBER_OF(level); NUMBER_OF(practice); NUMBER_OF(hits); NUMBER_OF(soul); NUMBER_OF(mewSkin);
+        NUMBER_OF(level); NUMBER_OF(practice); NUMBER_OF(hits); NUMBER_OF(soul); NUMBER_OF(mewSkin); NUMBER_OF(parent);
+        if (!strcmp(line, "place")) sscanf(value, "%d,%d,%d,%d,%d", &job.place[0], &job.place[1], &job.place[2], &job.place[3], &job.place[4]);
         if (!strcmp(line, "music")) job.music = atoi(value) / 100.0f;
         if (!strcmp(line, "effects")) job.effects = atoi(value) / 100.0f;
         if (!strcmp(line, "battles")) for (char* part = strtok(value, ","); part && job.count < BS_DOJO_MAX; part = strtok(NULL, ",")) job.battles[job.count++] = atoi(part);
@@ -141,7 +145,7 @@ static LRESULT CALLBACK heard(HWND of, UINT message, WPARAM what, LPARAM more) {
 }
 
 static bool openWindow(HINSTANCE instance) {
-    WNDCLASSA kind = { .lpfnWndProc = heard, .hInstance = instance, .hIcon = LoadIconA(instance, MAKEINTRESOURCEA(1)), .lpszClassName = "Dojo", .hbrBackground = GetStockObject(BLACK_BRUSH) };
+    WNDCLASSA kind = { .lpfnWndProc = heard, .hInstance = instance, .hIcon = LoadIconA(instance, MAKEINTRESOURCEA(32512)), .lpszClassName = "Dojo", .hbrBackground = GetStockObject(BLACK_BRUSH) };
     RegisterClassA(&kind);
     RECT room;
     SystemParametersInfoA(SPI_GETWORKAREA, 0, &room, 0);
@@ -153,6 +157,7 @@ static bool openWindow(HINSTANCE instance) {
     int w = size.right - size.left, h = size.bottom - size.top;
     window = CreateWindowA("Dojo", job.title[0] ? job.title : "Battle Dojo", WS_OVERLAPPEDWINDOW, (room.left + room.right - w) / 2, (room.top + room.bottom - h) / 2, w, h, NULL, NULL, instance, NULL);
     if (!window) return false;
+    if (job.place[2] > 0) SetWindowPos(window, NULL, job.place[0], job.place[1], job.place[2], job.place[3], SWP_NOZORDER | SWP_NOACTIVATE);
     const char* backend = getenv("DOJO_GL"); // for the test: 1 = through OpenGL instead of Direct3D
     EGLDisplay (*with)(EGLenum, void*, const EGLint*) = (void*) eglGetProcAddress("eglGetPlatformDisplayEXT");
     display = backend && with ? with(0x3202 /* EGL_PLATFORM_ANGLE_ANGLE */, GetDC(window), (EGLint[]) { 0x3203 /* its type */, 0x320D /* OpenGL */, EGL_NONE }) : eglGetDisplay(GetDC(window));
@@ -164,7 +169,7 @@ static bool openWindow(HINSTANCE instance) {
     if (!surface || !context || !eglMakeCurrent(display, surface, surface, context)) return false;
     eglSwapInterval(display, 1);
     fprintf(stderr, "%s, %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
-    ShowWindow(window, SW_SHOW);
+    ShowWindow(window, job.place[4] ? SW_SHOWMAXIMIZED : SW_SHOW);
     SetForegroundWindow(window);
     return true;
 }
@@ -506,12 +511,18 @@ static int run(HINSTANCE instance, const char* result, bool test) {
     else writeResult(result, ended, error);
     if (bs_is_running()) bs_stop();
     clearFolder(job.scratch);
+    if (job.parent) AllowSetForegroundWindow((DWORD) job.parent);
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(display);
     return error[0] ? 1 : 0;
 }
 
-int main(int count, char** words) {
+int art(int count, char** words); // ../art.c
+
+__declspec(dllexport) int engine(int count, char** words) {
+    if (count == 2 && !strcmp(words[0], "mewmew")) return bs_probe_mewmew(words[1]) ? 0 : 1;
+    if (count == 4 && (!strcmp(words[0], "icons") || !strcmp(words[0], "sounds"))) return art(count + 1, words - 1); // it does not look at the first
+    if (count < 3 || strcmp(words[0], "dojo")) return 2;
     if (count == 3 && !strcmp(words[1], "list")) return list(words[2]);
     bool test = count == 4 && !strcmp(words[1], "test");
     if (count != 4 || (!test && strcmp(words[1], "run"))) return 2;

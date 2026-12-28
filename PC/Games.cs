@@ -47,10 +47,12 @@ namespace PC
         public static bool LooksRight(string folder, Installed game) =>
             !string.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder, "data.win")) && (game == Undertale) == !Directory.Exists(Path.Combine(folder, "chapter1_windows"));
 
-        /// <summary>`chosen` by the player, or else where Steam says it is.</summary>
+        private string Unpacked => Path.Combine(Extras.Games, Id);
+
+        /// <summary>`chosen` by the player, or else where Steam says it is, or else out of a zip.</summary>
         public void Find(string chosen)
         {
-            Folder = LooksRight(chosen, this) ? chosen : Libraries(SteamFolder()).Select(library => InLibrary(library, SteamId)).FirstOrDefault(folder => LooksRight(folder, this));
+            Folder = LooksRight(chosen, this) ? chosen : Libraries(SteamFolder()).Select(library => InLibrary(library, SteamId)).FirstOrDefault(folder => LooksRight(folder, this)) ?? (LooksRight(Unpacked, this) ? Unpacked : null);
         }
 
         private static string SteamFolder()
@@ -187,9 +189,16 @@ namespace PC
             foreach (var folder in from.GetDirectories()) Copy(folder, Path.Combine(to, folder.Name), name => true);
         }
 
-        /// <summary>Through Steam, so that its overlay, cloud and hours work as always.</summary>
+        /// <summary>Through Steam, so that its overlay, cloud and hours work as always. A copy out of a zip is started itself.</summary>
         public void Play()
         {
+            if (string.Equals(Folder, Unpacked, StringComparison.OrdinalIgnoreCase))
+            {
+                var program = Path.Combine(Folder, Process + ".exe");
+                if (!File.Exists(program)) throw new IOException("There is no " + Process + ".exe in that copy, so only the Battle Dojo can use it.");
+                using (System.Diagnostics.Process.Start(new ProcessStartInfo(program) { WorkingDirectory = Folder, UseShellExecute = true })) { }
+                return;
+            }
             if (SteamFolder() == null) throw new IOException("Steam was not found on this PC, and the games are started through it.");
             System.Diagnostics.Process.Start(new ProcessStartInfo("steam://rungameid/" + SteamId) { UseShellExecute = true });
         }

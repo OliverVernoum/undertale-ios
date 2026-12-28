@@ -75,3 +75,4 @@ input[type=text] { font: inherit; background: #000; color: #fff; border: 3px sol
 #start { background: #000; pointer-events: auto; } #start .heart { position: absolute; margin: -8px; }
 [hidden] { display: none !important; }
 .calm .stage .item > img, .calm .heart, .calm .star { animation: none !important; }
+#drop { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; text-align: center; padding: 40px; background: #000c; color: var(--yellow); font-size: 32px; } #drop[hidden] { display: none; }
