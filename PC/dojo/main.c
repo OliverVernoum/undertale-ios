@@ -20,6 +20,7 @@ __declspec(dllimport) UINT WINAPI timeBeginPeriod(UINT); // of mmsystem.h, which
 
 static struct {
     char data[1024], scratch[1024], mods[1024], font[1024], fontName[64];
+    bool fan; // a whole game made by fans: `scratch` has its saves then, and they stay
     bool deltarune, heal, slow, fast, noItems, calm, splits;
     int battles[BS_DOJO_MAX], count, level, practice, hits, soul, mewSkin; // battle -1, alone: Mad Mew Mew, out of `mods`
     float music, effects;
@@ -40,7 +41,7 @@ static bool readJob(const char* path) {
         #define TEXT_OF(name) if (!strcmp(line, #name)) snprintf(job.name, sizeof(job.name), "%s", value)
         #define NUMBER_OF(name) if (!strcmp(line, #name)) job.name = atoi(value)
         TEXT_OF(data); TEXT_OF(scratch); TEXT_OF(mods); TEXT_OF(font); TEXT_OF(fontName);
-        NUMBER_OF(deltarune); NUMBER_OF(heal); NUMBER_OF(slow); NUMBER_OF(fast); NUMBER_OF(noItems); NUMBER_OF(calm); NUMBER_OF(splits);
+        NUMBER_OF(fan); NUMBER_OF(deltarune); NUMBER_OF(heal); NUMBER_OF(slow); NUMBER_OF(fast); NUMBER_OF(noItems); NUMBER_OF(calm); NUMBER_OF(splits);
         NUMBER_OF(level); NUMBER_OF(practice); NUMBER_OF(hits); NUMBER_OF(soul); NUMBER_OF(mewSkin);
         if (!strcmp(line, "window")) job.window = atoll(value);
         if (!strcmp(line, "music")) job.music = atoi(value) / 100.0f;
@@ -49,7 +50,7 @@ static bool readJob(const char* path) {
         if (!strcmp(line, "best")) for (char* part = strtok(value, ","); part && job.bestCount < BS_DOJO_MAX; part = strtok(NULL, ",")) job.best[job.bestCount++] = atof(part);
     }
     fclose(file);
-    return job.data[0] && job.scratch[0] && job.count > 0;
+    return job.data[0] && job.scratch[0] && (job.fan || job.count > 0);
 }
 
 static int list(const char* path) {
@@ -412,7 +413,7 @@ static void clearFolder(const char* folder) { // only files: the game makes no f
 static bool start(GLuint framebuffer) {
     seconds = 0;
     hits = splitCount = 0;
-    clearFolder(job.scratch);
+    if (!job.fan) clearFolder(job.scratch);
     bs_set_extras((BSExtras) { 0 });
     bs_set_calm(job.calm);
     bs_set_soul_colour(job.soul);
@@ -423,7 +424,7 @@ static bool start(GLuint framebuffer) {
     bs_set_mewmew_skin(job.mewSkin);
     bs_set_mapped_loading(job.deltarune);
     bs_set_texture_budget(job.deltarune ? 1000000000 : 0);
-    if (!(job.battles[0] == -1 ? bs_mewmew_start(job.data, job.scratch, framebuffer, job.level) : job.deltarune ? bs_dr_dojo_start(job.data, job.scratch, framebuffer, job.battles, job.count, job.heal) : bs_dojo_start(job.data, job.scratch, framebuffer, job.battles, job.count, job.level, job.heal))) return false;
+    if (!(job.fan ? bs_start(job.data, job.scratch, framebuffer) : job.battles[0] == -1 ? bs_mewmew_start(job.data, job.scratch, framebuffer, job.level) : job.deltarune ? bs_dr_dojo_start(job.data, job.scratch, framebuffer, job.battles, job.count, job.heal) : bs_dojo_start(job.data, job.scratch, framebuffer, job.battles, job.count, job.level, job.heal))) return false;
     bs_set_master_volume(1); // these only reach a sound device that is there
     bs_set_music_volume(job.music);
     bs_set_effects_volume(job.effects);
@@ -541,7 +542,7 @@ static int run(HINSTANCE instance, const char* result, bool test) {
     if (test) { char path[2048]; snprintf(path, sizeof(path), "%s/result.json", result); writeResult(path, ended, error); }
     else writeResult(result, ended, error);
     if (bs_is_running()) bs_stop();
-    clearFolder(job.scratch);
+    if (!job.fan) clearFolder(job.scratch);
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(display);
     return error[0] ? 1 : 0;

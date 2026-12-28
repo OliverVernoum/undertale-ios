@@ -60,13 +60,8 @@ namespace PC
             Same(fight.Find(folder), false); // empty
             Data(fight.InternalName);
             Same(FanFight.NameIn(folder + "\\data.win"), fight.InternalName);
-            Same(fight.Find(folder), false); // no program
-            foreach (var name in new[] { "GAME.exe", "Uninstall.exe" }) File.WriteAllText(folder + "\\" + name, "");
             Same(FanFight.With("scampton").Find(folder), false);
             Same(fight.Find(folder), true);
-            Same(fight.IsRunning, false);
-            File.WriteAllText(folder + "\\other.exe", "");
-            Same(fight.Find(folder), false); // which one?
             Directory.Delete(folder, true);
         }
 
@@ -94,7 +89,6 @@ namespace PC
             }
             var fight = FanFight.With("disbelief");
             var songs = Enumerable.Range(0, 25).Select(n => "UT/mus_" + n + ".ogg").ToArray();
-            Refused(Data(fight.InternalName), "a/data.win"); // the phones' one, without a program
             Refused(Data("SOMETHING"), "a/data.win", "a/x.exe");
             Refused(Data("UNDERTALE"), "a/data.win", "a/x.exe"); // a mod
             Refused(Data(fight.InternalName), "a/data.win", "a/x.exe", "a/../../evil.txt");
@@ -104,7 +98,8 @@ namespace PC
             Same(string.Join(",", Add(Data(fight.InternalName), "a/b/data.win", "a/b/x.exe", "a/b/sub/song.ogg", "a/b/unins000.exe", "a/readme.txt").Added), fight.Name);
             Same(fight.Folder, Path.Combine(Extras.Fights, "disbelief"));
             Same(File.Exists(Path.Combine(fight.Folder, "sub", "song.ogg")), true);
-            Add(Data(fight.InternalName), "data.win", "y.exe"); // again: only the new one stays
+            Same(File.Exists(Path.Combine(fight.Folder, "x.exe")), false); // no program is taken
+            Add(Data(fight.InternalName), "data.win", "y.ogg"); // again: only the new one stays
             Same(Directory.GetFiles(fight.Folder, "*", SearchOption.AllDirectories).Length, 2);
             foreach (var game in Installed.Both) game.Folder = null;
             Same(string.Join(",", Add(Data("UNDERTALE"), songs.Concat(new[] { "UT/data.win", "UT/UNDERTALE.exe" }).ToArray()).Added), "UNDERTALE");

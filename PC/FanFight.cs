@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -8,11 +7,11 @@ using System.Web.Script.Serialization;
 
 namespace PC
 {
-    /// <summary>A battle game made by fans, added with its creator's permission: the player's own Windows copy, only started. The list is that of the phone apps (fights.json).</summary>
+    /// <summary>A battle game made by fans, added with its creator's permission: the player's own copy, run by our engine. The list is that of the phone apps (fights.json).</summary>
     internal sealed class FanFight
     {
         public string Id, Name, InternalName, Folder; // Folder null = not added
-        private string program;
+        public bool IsRunning;
 
         public static readonly List<FanFight> All = new List<FanFight>();
         public static FanFight With(string id) => All.FirstOrDefault(fight => fight.Id == id);
@@ -27,26 +26,16 @@ namespace PC
             }
         }
 
-        /// <summary>Takes the folder if its data.win is of this fight and there is one program beside it. Nothing changes otherwise.</summary>
+        /// <summary>Takes the folder if its data.win is of this fight. Nothing changes otherwise.</summary>
         public bool Find(string folder)
         {
             try
             {
                 if (string.IsNullOrEmpty(folder) || NameIn(Path.Combine(folder, "data.win")) != InternalName) return false;
-                var found = ProgramIn(folder);
-                if (found == null) return false;
                 Folder = folder;
-                program = found;
                 return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException) { return false; }
-        }
-
-        /// <summary>The one program in a folder, or null.</summary>
-        public static string ProgramIn(string folder)
-        {
-            var programs = Directory.GetFiles(folder, "*.exe").Where(file => !Path.GetFileName(file).StartsWith("unins", StringComparison.OrdinalIgnoreCase)).ToArray();
-            return programs.Length == 1 ? programs[0] : null;
         }
 
         /// <summary>The internal name that GameMaker writes at the start of a data.win, or null.</summary>
@@ -67,22 +56,17 @@ namespace PC
             }
         }
 
-        public bool IsRunning
+        /// <summary>Where the engine keeps its saves. The first time they are a copy of those of the fight's own program, which stay as they are.</summary>
+        public string Saves()
         {
-            get
-            {
-                if (program == null) return false;
-                var found = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(program));
-                foreach (var one in found) one.Dispose();
-                return found.Length > 0;
-            }
-        }
-
-        public void Play()
-        {
-            if (IsRunning) return;
-            if (!Find(Folder)) throw new IOException(Name + " is not in its folder any more. Choose it again in Settings.");
-            using (Process.Start(new ProcessStartInfo(program) { WorkingDirectory = Folder, UseShellExecute = true })) { }
+            var saves = Path.Combine(Start.Own, "fight-saves", Id);
+            if (Directory.Exists(saves)) return saves;
+            var fresh = saves + ".new";
+            Directory.CreateDirectory(fresh);
+            var before = new DirectoryInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), InternalName));
+            if (before.Exists) foreach (var file in before.GetFiles().Where(file => file.Length < 1000000)) file.CopyTo(Path.Combine(fresh, file.Name), true);
+            Directory.Move(fresh, saves);
+            return saves;
         }
     }
 }

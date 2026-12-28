@@ -189,7 +189,7 @@ namespace PC
                         break;
                     case "play": game?.Play(); break;
                     case "dojo": Fight(message); break;
-                    case "playFan": FanFight.With(Word("id"))?.Play(); break;
+                    case "playFan": PlayFan(FanFight.With(Word("id"))); break;
                     case "chooseFan": if (FanFight.With(Word("id")) is FanFight fight) BeginInvoke((Action) (() => Pick(fight.Name, chosen => { if (!fight.Find(chosen)) return false; settings["fan." + fight.Id] = chosen; return true; }))); break;
                     // A dialog waits until the page's message has been dealt with: WebView2 does not like one inside
                     case "choose": if (game != null) BeginInvoke((Action) (() => Pick(game.Process, chosen => { if (!Installed.LooksRight(chosen, game)) return false; game.Find(chosen); settings["folder." + game.Id] = chosen; return true; }))); break;
@@ -363,23 +363,60 @@ namespace PC
                 "font=" + (File.Exists(font) ? font : Path.Combine(Ui, "data", "PixelType.ttf")), "fontName=" + (File.Exists(font) ? "GameMain" : "Pixel Type"), "battles=" + List("battles"), "best=" + List("best"),
                 "window=" + stage.Handle.ToInt64() // it draws in here
             }.Concat(new[] { "level", "heal", "practice", "slow", "fast", "hits", "noItems", "soul", "mewSkin", "calm", "splits", "music", "effects" }.Select(key => key + "=" + Number(key))), new System.Text.UTF8Encoding(false));
+            Host(jobFile, result, new Dictionary<string, object> { ["dojo"] = new Dictionary<string, object> { ["running"] = true } }, how =>
+            {
+                Post(new Dictionary<string, object> { ["dojo"] = new Dictionary<string, object> { ["running"] = false } });
+                Post(new Dictionary<string, object> { ["dojoResult"] = how });
+            });
+        }
+
+        /// <summary>The same engine runs the whole game of a fan fight, with saves of its own that stay.</summary>
+        private void PlayFan(FanFight fight)
+        {
+            if (dojo != null || fight == null) return;
+            if (!fight.Find(fight.Folder)) throw new IOException(fight.Name + " is not in its folder any more. Choose it again in Settings.");
+            string folder = Path.Combine(Own, "dojo"), jobFile = Path.Combine(folder, "job.txt"), result = Path.Combine(folder, "result.json"), font = Path.Combine(Extras.Look, "game_main.ttf");
+            Directory.CreateDirectory(folder);
+            File.Delete(result);
+            int Percent(string key, int otherwise) => settings.TryGetValue(key, out var value) && value != null ? Convert.ToInt32(value) : otherwise;
+            File.WriteAllLines(jobFile, new[] {
+                "fan=1", "data=" + Path.Combine(fight.Folder, "data.win").Replace('\\', '/'), "scratch=" + fight.Saves().Replace('\\', '/'), "window=" + stage.Handle.ToInt64(), "music=" + Percent("musicVolume", 60), "effects=" + Percent("effectsVolume", 80),
+                "font=" + (File.Exists(font) ? font : Path.Combine(Ui, "data", "PixelType.ttf")), "fontName=" + (File.Exists(font) ? "GameMain" : "Pixel Type")
+            }, new System.Text.UTF8Encoding(false));
+            fight.IsRunning = true;
+            try
+            {
+                Host(jobFile, result, new Dictionary<string, object> { ["fans"] = Fans() }, how =>
+                {
+                    fight.IsRunning = false;
+                    Post(new Dictionary<string, object> { ["fans"] = Fans() });
+                    if (how.TryGetValue("error", out var error) && error as string is string text && text != "") Toast(text);
+                });
+            }
+            catch { fight.IsRunning = false; throw; }
+        }
+
+        /// <summary>Runs the engine in this window, and brings the menus back after it.</summary>
+        private void Host(string jobFile, string result, Dictionary<string, object> begins, Action<Dictionary<string, object>> ended)
+        {
             dojo = new Process { StartInfo = Start.AsEngine("dojo", "run", jobFile, result), EnableRaisingEvents = true, SynchronizingObject = this };
             dojo.Exited += (sender, e) =>
             {
                 dojo?.Dispose();
                 dojo = null;
                 if (IsDisposed) return;
-                Post(new Dictionary<string, object> { ["dojo"] = new Dictionary<string, object> { ["running"] = false } });
-                Carefully(() => Post(new Dictionary<string, object> { ["dojoResult"] = File.Exists(result) ? json.Deserialize<Dictionary<string, object>>(File.ReadAllText(result)) : new Dictionary<string, object> { ["error"] = "The fight stopped unexpectedly." } }));
                 FillScreen(false);
                 view.Visible = true;
                 stage.Visible = false;
                 view.Focus();
+                var how = new Dictionary<string, object> { ["error"] = "The fight stopped unexpectedly." };
+                Carefully(() => { if (File.Exists(result)) how = json.Deserialize<Dictionary<string, object>>(File.ReadAllText(result)); });
+                ended(how);
             };
             try { dojo.Start(); } catch { dojo = null; throw; }
             stage.Visible = true;
             view.Visible = false;
-            Post(new Dictionary<string, object> { ["dojo"] = new Dictionary<string, object> { ["running"] = true } });
+            Post(begins);
         }
 
         /// <summary>F4 in a fight.</summary>

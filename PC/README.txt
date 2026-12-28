@@ -5,7 +5,8 @@ Windows may say that it does not know the app, because it is not signed: "More i
 To add something, drop its zip anywhere on the window, or click "Add a zip" under Games or Settings. The launcher finds
 out what it is:
 - a game that you do not have in Steam
-- a fan fight (Fan Fights), with its Windows program
+- a fan fight (Fan Fights). It runs in the launcher itself, from its data.win; programs in the zip are left out. The first
+  time, saves of the fight's own program are copied over
 - Mad Mew Mew for the Battle Dojo: MMMP.exe of the "Mad Mew Mew Port" by DeadDuck, zipped or as it is. It is only read,
   never started
 - a backup of saves. It asks first, and backs up the saves you have before it replaces them. Steam Cloud may bring its own

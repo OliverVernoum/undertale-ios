@@ -113,10 +113,8 @@ namespace PC
                     : name == "UNDERTALE" && files.Keys.Count(key => Regex.IsMatch(key, @"^mus_[^/]*\.ogg\z")) >= 20 ? Installed.Undertale : null;
                 if (fight == null && game == null) return false;
                 if (game?.Folder != null) { result.Notes.Add(game.Process + " is here already, so that copy was left out."); return true; }
-                if (fight != null && fight.IsRunning) throw new IOException(fight.Name + " is running. Close it first.");
                 Room(files.Values.Sum(entry => entry.Length));
-                foreach (var file in files.Where(file => file.Value != data)) Unpack(file.Value, Inside(staged, file.Key));
-                if (fight != null && FanFight.ProgramIn(staged) == null) throw new IOException("There is no Windows program in that copy of " + fight.Name + ". It may be the one for phones.");
+                foreach (var file in files.Where(file => file.Value != data && (fight == null || !Regex.IsMatch(file.Key, @"\.(exe|dll)\z", RegexOptions.IgnoreCase)))) Unpack(file.Value, Inside(staged, file.Key));
                 var home = fight != null ? Path.Combine(Fights, fight.Id) : Path.Combine(Games, game.Id);
                 Replace(staged, home);
                 if (fight != null) { fight.Find(home); result.Fights.Add(fight); result.Added.Add(fight.Name); }
