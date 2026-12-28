@@ -16,9 +16,9 @@ __declspec(dllimport) UINT WINAPI timeBeginPeriod(UINT); // of mmsystem.h, which
 // ===[ What to fight ]===
 
 static struct {
-    char data[1024], scratch[1024], font[1024], fontName[64], title[128];
+    char data[1024], scratch[1024], mods[1024], font[1024], fontName[64], title[128];
     bool deltarune, heal, slow, fast, noItems, calm, splits;
-    int battles[BS_DOJO_MAX], count, level, practice, hits, soul;
+    int battles[BS_DOJO_MAX], count, level, practice, hits, soul, mewSkin; // battle -1, alone: Mad Mew Mew, out of `mods`
     float music, effects;
     double best[BS_DOJO_MAX];
     int bestCount;
@@ -35,9 +35,9 @@ static bool readJob(const char* path) {
         *value++ = 0;
         #define TEXT_OF(name) if (!strcmp(line, #name)) snprintf(job.name, sizeof(job.name), "%s", value)
         #define NUMBER_OF(name) if (!strcmp(line, #name)) job.name = atoi(value)
-        TEXT_OF(data); TEXT_OF(scratch); TEXT_OF(font); TEXT_OF(fontName); TEXT_OF(title);
+        TEXT_OF(data); TEXT_OF(scratch); TEXT_OF(mods); TEXT_OF(font); TEXT_OF(fontName); TEXT_OF(title);
         NUMBER_OF(deltarune); NUMBER_OF(heal); NUMBER_OF(slow); NUMBER_OF(fast); NUMBER_OF(noItems); NUMBER_OF(calm); NUMBER_OF(splits);
-        NUMBER_OF(level); NUMBER_OF(practice); NUMBER_OF(hits); NUMBER_OF(soul);
+        NUMBER_OF(level); NUMBER_OF(practice); NUMBER_OF(hits); NUMBER_OF(soul); NUMBER_OF(mewSkin);
         if (!strcmp(line, "music")) job.music = atoi(value) / 100.0f;
         if (!strcmp(line, "effects")) job.effects = atoi(value) / 100.0f;
         if (!strcmp(line, "battles")) for (char* part = strtok(value, ","); part && job.count < BS_DOJO_MAX; part = strtok(NULL, ",")) job.battles[job.count++] = atoi(part);
@@ -328,23 +328,28 @@ static void readPad(void) {
     static DWORD asleep;
     if (!padState || GetTickCount() < asleep) return;
     WORD now = 0;
+    int stick = 0;
     bool any = false;
     for (DWORD i = 0; i < 4; i++) {
         XINPUT_STATE state;
         if (padState(i, &state) != ERROR_SUCCESS) continue;
         any = true;
         now |= state.Gamepad.wButtons;
+        stick |= (state.Gamepad.sThumbRX < -14000) | (state.Gamepad.sThumbRY > 14000) << 1 | (state.Gamepad.sThumbRX > 14000) << 2 | (state.Gamepad.sThumbRY < -14000) << 3;
         if (state.Gamepad.sThumbLX < -14000) now |= XINPUT_GAMEPAD_DPAD_LEFT;
         if (state.Gamepad.sThumbLX > 14000) now |= XINPUT_GAMEPAD_DPAD_RIGHT;
         if (state.Gamepad.sThumbLY < -14000) now |= XINPUT_GAMEPAD_DPAD_DOWN;
         if (state.Gamepad.sThumbLY > 14000) now |= XINPUT_GAMEPAD_DPAD_UP;
     }
+    if (!active) stick = 0;
     if (!any) asleep = GetTickCount() + 2000; // asking for one that is not there takes long
     if (!active) now = 0;
     static const struct { WORD button; int key; } map[] = { { XINPUT_GAMEPAD_DPAD_UP, VK_UP }, { XINPUT_GAMEPAD_DPAD_DOWN, VK_DOWN }, { XINPUT_GAMEPAD_DPAD_LEFT, VK_LEFT }, { XINPUT_GAMEPAD_DPAD_RIGHT, VK_RIGHT },
         { XINPUT_GAMEPAD_A, 'Z' }, { XINPUT_GAMEPAD_B, 'X' }, { XINPUT_GAMEPAD_Y, 'C' }, { XINPUT_GAMEPAD_X, 'X' }, { XINPUT_GAMEPAD_START, VK_ESCAPE } };
     WORD changed = now ^ last;
     last = now;
+    static bool red[4]; // the right stick: Mad Mew Mew's red half
+    for (int i = 0; i < 4; i++) if (red[i] != (stick >> i & 1)) press("JILK"[i], red[i] = stick >> i & 1);
     for (size_t i = 0; i < sizeof(map) / sizeof(*map); i++) if (changed & map[i].button) press(map[i].key, now & map[i].button);
     fastPad = now & XINPUT_GAMEPAD_RIGHT_SHOULDER;
 }
@@ -381,9 +386,11 @@ static bool start(GLuint framebuffer) {
     bs_set_practice(job.practice);
     bs_set_dojo_rules(job.noItems ? BS_RULE_NO_ITEMS : 0);
     bs_set_awards(NULL);
+    if (job.mods[0]) bs_set_pack_folder(job.mods);
+    bs_set_mewmew_skin(job.mewSkin);
     bs_set_mapped_loading(job.deltarune);
     bs_set_texture_budget(job.deltarune ? 1000000000 : 0);
-    if (!(job.deltarune ? bs_dr_dojo_start(job.data, job.scratch, framebuffer, job.battles, job.count, job.heal) : bs_dojo_start(job.data, job.scratch, framebuffer, job.battles, job.count, job.level, job.heal))) return false;
+    if (!(job.battles[0] == -1 ? bs_mewmew_start(job.data, job.scratch, framebuffer, job.level) : job.deltarune ? bs_dr_dojo_start(job.data, job.scratch, framebuffer, job.battles, job.count, job.heal) : bs_dojo_start(job.data, job.scratch, framebuffer, job.battles, job.count, job.level, job.heal))) return false;
     bs_set_master_volume(1); // these only reach a sound device that is there
     bs_set_music_volume(job.music);
     bs_set_effects_volume(job.effects);

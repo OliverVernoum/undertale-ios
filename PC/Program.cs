@@ -36,7 +36,7 @@ namespace PC
         private bool ready, extracting;
         private int made;
         private Process dojo; // while a fight runs
-        private static readonly string DojoProgram = Path.Combine(Here, "dojo.exe");
+        private static readonly string DojoProgram = Path.Combine(Here, "dojo.exe"), Mods = Path.Combine(Here, "mods");
 
         [STAThread]
         private static int Main(string[] arguments)
@@ -166,7 +166,7 @@ namespace PC
                         ready = true;
                         lastGames = lastSaves = lastFans = null;
                         Post(new Dictionary<string, object> { ["version"] = Assembly.GetExecutingAssembly().GetName().Version.ToString(2), ["settings"] = settings, ["have"] = Have(), ["discord"] = discordStatus, ["builtInId"] = DiscordId != "",
-                            ["can"] = File.Exists(DojoProgram) ? new[] { "restore", "fans", "dojo" } : new[] { "restore", "fans" }, ["dojo"] = new Dictionary<string, object> { ["running"] = dojo != null }, ["fans"] = Fans(), ["times"] = Times(),
+                            ["can"] = new[] { "restore", "fans", File.Exists(DojoProgram) ? "dojo" : "", File.Exists(Path.Combine(Mods, "mewmew.pck")) ? "mewmew" : "", File.Exists(Path.Combine(Mods, "mewmew_skin.png")) ? "mewPicture" : "" }, ["dojo"] = new Dictionary<string, object> { ["running"] = dojo != null }, ["fans"] = Fans(), ["times"] = Times(),
                             ["look"] = Directory.Exists(Look) ? Directory.GetFiles(Look, "game_*").Select(Path.GetFileName).ToArray() : new string[0], ["games"] = Games(), ["saves"] = Saves() });
                         watch.Start();
                         break;
@@ -285,9 +285,9 @@ namespace PC
             string Number(string key) => job.TryGetValue(key, out var value) ? value is bool yes ? yes ? "1" : "0" : Convert.ToInt32(value).ToString() : "0";
             string List(string key) => job.TryGetValue(key, out var value) && value is IEnumerable all && !(value is string) ? string.Join(",", all.Cast<object>().Select(one => Convert.ToString(one, System.Globalization.CultureInfo.InvariantCulture))) : "";
             File.WriteAllLines(jobFile, new[] {
-                "data=" + Path.Combine(game.Folder, "data.win").Replace('\\', '/'), "scratch=" + scratch.Replace('\\', '/'), "title=Battle Dojo", "deltarune=" + (game == Installed.Deltarune ? 1 : 0),
+                "data=" + Path.Combine(game.Folder, "data.win").Replace('\\', '/'), "scratch=" + scratch.Replace('\\', '/'), "mods=" + Mods.Replace('\\', '/'), "title=Battle Dojo", "deltarune=" + (game == Installed.Deltarune ? 1 : 0),
                 "font=" + (File.Exists(font) ? font : Path.Combine(Here, "ui", "data", "PixelType.ttf")), "fontName=" + (File.Exists(font) ? "GameMain" : "Pixel Type"), "battles=" + List("battles"), "best=" + List("best")
-            }.Concat(new[] { "level", "heal", "practice", "slow", "fast", "hits", "noItems", "soul", "calm", "splits", "music", "effects" }.Select(key => key + "=" + Number(key))), new System.Text.UTF8Encoding(false));
+            }.Concat(new[] { "level", "heal", "practice", "slow", "fast", "hits", "noItems", "soul", "mewSkin", "calm", "splits", "music", "effects" }.Select(key => key + "=" + Number(key))), new System.Text.UTF8Encoding(false));
             dojo = new Process { StartInfo = new ProcessStartInfo(DojoProgram, "run \"" + jobFile + "\" \"" + result + "\"") { UseShellExecute = false, CreateNoWindow = true }, EnableRaisingEvents = true, SynchronizingObject = this };
             dojo.Exited += (sender, e) =>
             {

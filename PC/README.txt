@@ -16,6 +16,10 @@ The Battle Dojo runs single fights and boss rushes in a window of its own, out o
 starting the game and without touching its saves. Arrows, Z, X and C or a controller; Esc pauses, Tab is fast-forward,
 F4 fills the screen.
 
+Mad Mew Mew is in the dojo too if you have the "Mad Mew Mew Port" by DeadDuck: copy its MMMP.exe into a folder "mods"
+beside Launcher.exe and rename the copy to mewmew.pck. It is only read, never started. W A S D moves the blue half of
+the soul, I J K L or the right stick the red half, the arrows both.
+
 Time played counts while a game runs and the launcher is open.
 
 Discord shows what you play once there is an application ID (Settings, Discord). It can be switched off there.

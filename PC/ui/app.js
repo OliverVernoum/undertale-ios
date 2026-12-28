@@ -349,6 +349,8 @@ const allFights = () => data.battles[game].filter(b => game === 'undertale' || s
 const bossesOf = list => list.filter(b => b.kind);
 const recordKey = (name, rush) => `${game}|${name}${game === 'undertale' ? '|LV ' + setting('dojo.level', 1) : ''}${rush ? setting(own('heal'), true) ? '|heal' : '|no heal' : ''}`;
 const shuffle = list => { for (let i = list.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [list[i], list[k]] = [list[k], list[i]]; } return list; };
+// Mad Mew Mew, out of the mods folder: always alone, and in no rush, challenge or endless run
+const mew = { id: -1, name: 'Mad Mew Mew', group: 'Mod', kind: 3 }, hasMew = () => game === 'undertale' && state.can?.includes('mewmew');
 const minutes = seconds => { const tenths = Math.round(seconds * 10); return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`; };
 
 function rushesOf(all) {
@@ -389,7 +391,7 @@ function toBattle(run) {
     fight = { game, level: setting('dojo.level', 1), heal: setting(own('heal'), true), practice: setting('dojo.practice', 0), slow: setting('dojo.slow', false), hits: setting('dojo.hits', 0), noItems: setting('dojo.noItems', false), fast: setting('dojo.fast', false), ...run };
     const known = setting('dojo.records', {})[fight.title];
     tune(true);
-    tell('dojo', { ...fight, soul, calm: setting('calm', false), music: setting('musicVolume', 60), effects: setting('effectsVolume', 80), splits: setting('dojo.splits', true),
+    tell('dojo', { ...fight, soul, mewSkin: setting('extras.mewSkin', state.can.includes('mewPicture') ? 3 : 0), calm: setting('calm', false), music: setting('musicVolume', 60), effects: setting('effectsVolume', 80), splits: setting('dojo.splits', true),
         best: !fight.practice && !fight.slow && !fight.shuffled && known?.splits || [] });
 }
 
@@ -448,11 +450,11 @@ function fought(result) {
 let said = null; // of the last fight, on top of the page until it is left
 
 function dojoPage() {
-    const all = allFights(), rushes = rushesOf(all), bosses = bossesOf(all), picked = picks[game], today = dayNumber(), log = setting('challenge.' + game, {}), row = log.last >= today - 1 ? log.streak : 0, dark = game === 'deltarune';
+    const all = allFights(), listed = hasMew() ? [mew, ...all] : all, rushes = rushesOf(all), bosses = bossesOf(all), picked = picks[game], today = dayNumber(), log = setting('challenge.' + game, {}), row = log.last >= today - 1 ? log.streak : 0, dark = game === 'deltarune';
     const again = () => render(), same = ids => ids.length === picked.size && ids.every(id => picked.has(id)), rushName = Object.keys(rushes).find(name => name !== 'Lucky five' && same(rushes[name]));
     const begin = () => {
         if (!picked.size) return;
-        const order = rushName ? [...rushes[rushName]] : [...picked].sort((a, b) => a - b), shuffled = setting(own('shuffle'), false), only = picked.size === 1 && all.find(b => picked.has(b.id));
+        const order = rushName ? [...rushes[rushName]] : [...picked].sort((a, b) => a - b), shuffled = setting(own('shuffle'), false), only = picked.size === 1 && listed.find(b => picked.has(b.id));
         toBattle({ battles: shuffled ? shuffle(order) : order, shuffled, title: only ? recordKey(`${only.group}: ${only.name}`) : rushName && recordKey(rushName, true) });
     };
     const choice = (name, key, otherwise, options) => { const now = options.findIndex(([value]) => value === setting(key, otherwise)); return item(name, () => { set(key, options[(now + 1) % options.length][0]); again(); }, { boxed: false, mark: options[Math.max(0, now)][1] }); };
@@ -467,9 +469,10 @@ function dojoPage() {
     }
     parts.push(box(item(picked.size ? 'Start' : 'Pick a rush or a fight', begin, { roomy: !!picked.size, icon: picked.size ? 'icon_play' : null, disabled: !picked.size, detail: picked.size ? `${rushName ? rushName + ', ' : ''}${picked.size} ${picked.size === 1 ? 'fight' : 'fights'}` : null }),
         !!picked.size && item('Clear', () => { picked.clear(); again(); }), item('Rules', () => { showRules = !showRules; again(); }, { boxed: false, detail: rules, mark: showRules ? '[-]' : '[+]' }),
+        picked.has(mew.id) && choice('Her look', 'extras.mewSkin', state.can.includes('mewPicture') ? 3 : 0, [[0, 'Random'], [1, 'Original (white)'], [2, 'Coloured'], ...state.can.includes('mewPicture') ? [[3, 'Detailed']] : []]),
         ...showRules ? [!dark && choice('Your LV', 'dojo.level', 1, Array.from({ length: 20 }, (_, i) => [i + 1, 'LV ' + (i + 1)])), toggle('Heal between fights', own('heal'), true), toggle('Random order', own('shuffle'), false), toggle('Show times in a rush', 'dojo.splits', true, 'After each fight, beside your best run.'),
             choice('Practice', 'dojo.practice', 0, [[0, 'Off'], [1, 'No damage'], [2, 'Endless HP']]), toggle('Slow motion', 'dojo.slow', false), choice('Hits until it is over', 'dojo.hits', 0, [[0, 'As many as you can take'], [3, 'Three'], [1, 'One']]), toggle('No items', 'dojo.noItems', false), toggle('1.5x speed', 'dojo.fast', false)] : []),
-        note((setting('dojo.practice', 0) || setting('dojo.slow', false) ? 'Practice is not recorded. ' : '') + 'In a fight: arrows, Z, X and C, or a controller. Esc pauses, Tab is fast-forward, F4 fills the screen.'));
+        note((setting('dojo.practice', 0) || setting('dojo.slow', false) ? 'Practice is not recorded. ' : '') + (picked.has(mew.id) ? 'Mad Mew Mew: W A S D moves the blue half, I J K L or the right stick the red half, the arrows both. ' : '') + 'In a fight: arrows, Z, X and C, or a controller. Esc pauses, Tab is fast-forward, F4 fills the screen.'));
     if (bosses.length > 1) {
         const key = 'dojo.endless.' + recordKey('bosses', true), best = setting(key, 0);
         parts.push(h('h2', {}, 'Endless'), box(item('Until you fall', () => {
@@ -480,8 +483,8 @@ function dojoPage() {
     }
     parts.push(h('h2', {}, 'Rushes'), box(...Object.entries(rushes).map(([name, ids]) => { const lucky = name === 'Lucky five', best = !lucky && record(recordKey(name, true));
         return item(name, () => { picked.clear(); (lucky ? shuffle([...ids]).slice(0, 5) : ids).forEach(id => picked.add(id)); again(); toStart(); }, { boxed: false, chosen: rushName === name, detail: lucky ? 'Five random fights' : `${ids.length} fights${best ? ': ' + best : ''}` }); })));
-    for (const group of new Set(all.map(b => b.group))) parts.push(h('h2', {}, group), box(...all.filter(b => b.group === group).map(b => item((picked.has(b.id) ? '* ' : '') + b.name,
-        () => { if (!picked.delete(b.id)) picked.add(b.id); again(); }, { boxed: false, chosen: picked.has(b.id), detail: record(recordKey(`${b.group}: ${b.name}`)), mark: marks[b.kind] }))));
+    for (const group of new Set(listed.map(b => b.group))) parts.push(h('h2', {}, group), box(...listed.filter(b => b.group === group).map(b => item((picked.has(b.id) ? '* ' : '') + b.name,
+        () => { if (!picked.delete(b.id)) { b === mew ? picked.clear() : picked.delete(mew.id); picked.add(b.id); } again(); }, { boxed: false, chosen: picked.has(b.id), detail: record(recordKey(`${b.group}: ${b.name}`)), mark: marks[b.kind] }))));
     return parts;
 }
 /** After a rush was picked, up to its Start. */
