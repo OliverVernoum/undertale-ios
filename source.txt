@@ -1,0 +1,12 @@
+5267ccc8a11548577637088d1191a6054c6014cb Calvin-Zikakis Provision anisette identities with the client info used at sign-in
+96adc5d8eac21b862b3f4d773e56e58f0a7e86e6 Riley Testut Merge pull request #1875 from spacehopperX/fix-gsa-503-macos-client-info
+AltSign eb591ecc515646c426a45109bde78b37d4883bea huntertinycloud Send Xcode client app name in GrandSlam requests to fix -20970
+ AltStore.xcodeproj/project.pbxproj | 32 ++++++++++++++++----------------
+ Dependencies/AltSign               |  2 +-
+ 2 files changed, 17 insertions(+), 17 deletions(-)
+2.3.4 None https://cdn.altstore.io/file/altstore/apps/altstore/2_3_4.ipa 40617151
+2.3.3 None https://cdn.altstore.io/file/altstore/apps/altstore/2_3_3.ipa 40615381
+2.3.2 None https://cdn.altstore.io/file/altstore/apps/altstore/2_3_2.ipa 40614848
+  "NSManagedObjectModel_CurrentVersionName" => "AltStore 19"
+Xcode 26.6
+Build version 17F113
