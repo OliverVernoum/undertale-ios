@@ -16,6 +16,8 @@ jobs:
           git submodule update --init --recursive -q
           (cd Dependencies/AltSign && git fetch -q origin pull/68/head && git checkout -q $ALTSIGN && git submodule update --init --recursive -q && git log -1 --format='AltSign %H %an %s' | tee -a ../../../out/source.txt)
           sed -i '' 's/MARKETING_VERSION = 2.3.1;/MARKETING_VERSION = 2.3.4;/;s/CURRENT_PROJECT_VERSION = 69;/CURRENT_PROJECT_VERSION = 76;/;s/MARKETING_VERSION = 1.8.2;/MARKETING_VERSION = 1.8.7;/;s/CURRENT_PROJECT_VERSION = 99;/CURRENT_PROJECT_VERSION = 106;/' AltStore.xcodeproj/project.pbxproj
+          # altstoreio/AltStore#1926: the Mac programs have the static AltSign already
+          sed -i '' '/^\t\t\t\t\(BF088D352501A821008082D9\|D52DD35D2AAA89A600A7F2B6\) .* AltSign-Dynamic \*\/,$/d' AltStore.xcodeproj/project.pbxproj; plutil -lint AltStore.xcodeproj/project.pbxproj; grep -c 'AltSign-Dynamic \*/,$' AltStore.xcodeproj/project.pbxproj
           git diff --stat | tee -a ../out/source.txt
       - name: Official 2.3.4, to compare
         continue-on-error: true
