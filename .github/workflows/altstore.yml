@@ -3,6 +3,7 @@ on: { push: { branches: [altstore-build] } }
 permissions: { contents: write }
 jobs:
   build:
+    strategy: { fail-fast: false, matrix: { part: [server, store] } }
     runs-on: macos-26-intel
     timeout-minutes: 90
     env: { FIXED: 5267ccc, ALTSIGN: eb591ecc515646c426a45109bde78b37d4883bea }
@@ -17,7 +18,11 @@ jobs:
           (cd Dependencies/AltSign && git fetch -q origin pull/68/head && git checkout -q $ALTSIGN && git submodule update --init --recursive -q && git log -1 --format='AltSign %H %an %s' | tee -a ../../../out/source.txt)
           sed -i '' 's/MARKETING_VERSION = 2.3.1;/MARKETING_VERSION = 2.3.4;/;s/CURRENT_PROJECT_VERSION = 69;/CURRENT_PROJECT_VERSION = 76;/;s/MARKETING_VERSION = 1.8.2;/MARKETING_VERSION = 1.8.7;/;s/CURRENT_PROJECT_VERSION = 99;/CURRENT_PROJECT_VERSION = 106;/' AltStore.xcodeproj/project.pbxproj
           # altstoreio/AltStore#1926: the Mac programs have the static AltSign already
-          sed -i '' '/^\t\t\t\t\(BF088D352501A821008082D9\|D52DD35D2AAA89A600A7F2B6\) .* AltSign-Dynamic \*\/,$/d' AltStore.xcodeproj/project.pbxproj; plutil -lint AltStore.xcodeproj/project.pbxproj; grep -c 'AltSign-Dynamic \*/,$' AltStore.xcodeproj/project.pbxproj
+          python3 -c "
+          p='AltStore.xcodeproj/project.pbxproj'; s=open(p).read(); lines=s.split(chr(10))
+          kept=[l for l in lines if not (l.strip().endswith('/* AltSign-Dynamic */,') and l.strip()[:24] in ('BF088D352501A821008082D9','D52DD35D2AAA89A600A7F2B6'))]
+          assert len(lines)-len(kept)==2, len(lines)-len(kept); open(p,'w').write(chr(10).join(kept))"
+          plutil -lint AltStore.xcodeproj/project.pbxproj
           git diff --stat | tee -a ../out/source.txt
       - name: Official 2.3.4, to compare
         continue-on-error: true
@@ -36,8 +41,8 @@ jobs:
       - name: Build
         run: |
           X=$(ls -d /Applications/Xcode_2*.app | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version | tee -a out/source.txt; cd src
-          xcodebuild -workspace AltStore.xcworkspace -scheme AltServer -configuration Release -derivedDataPath build MACOSX_DEPLOYMENT_TARGET=13.0 CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO ONLY_ACTIVE_ARCH=NO -destination 'generic/platform=macOS' WARNINGS_AS_ERRORS= build > ../out/server.log 2>&1 || true
-          grep -E 'error:|BUILD ' ../out/server.log | sort -u | head -30
+          if [ ${{ matrix.part }} = server ]; then xcodebuild -workspace AltStore.xcworkspace -scheme AltServer -configuration Release -derivedDataPath build MACOSX_DEPLOYMENT_TARGET=13.0 CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO ONLY_ACTIVE_ARCH=NO -destination 'generic/platform=macOS' WARNINGS_AS_ERRORS= build > ../out/server.log 2>&1 || true
+          grep -E 'error:|BUILD ' ../out/server.log | sort -u | head -30; exit; fi
           xcodebuild -workspace AltStore.xcworkspace -scheme AltStore -configuration Release -derivedDataPath build-ios -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= WARNINGS_AS_ERRORS= build > ../out/store.log 2>&1 || true
           grep -E 'error:|BUILD ' ../out/store.log | sort -u | head -30
       - name: Pack
@@ -57,4 +62,4 @@ jobs:
       - name: Hand over
         if: always()
         run: |
-          gzip -f out/*.log || true; cd out && git init -q -b altstore-out && git add -A && git -c user.name=build -c user.email=build@localhost commit -qm "AltStore build" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" altstore-out
+          gzip -f out/*.log || true; cd out && git init -q -b altstore-out-${{ matrix.part }} && git add -A && git -c user.name=build -c user.email=build@localhost commit -qm "AltStore build" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" altstore-out-${{ matrix.part }}
