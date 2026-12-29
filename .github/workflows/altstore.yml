@@ -34,9 +34,9 @@ jobs:
       - name: Build
         run: |
           X=$(ls -d /Applications/Xcode_2*.app | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version | tee -a out/source.txt; cd src
-          xcodebuild -workspace AltStore.xcworkspace -scheme AltServer -configuration Release -derivedDataPath build MACOSX_DEPLOYMENT_TARGET=13.0 CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO ONLY_ACTIVE_ARCH=NO -destination 'generic/platform=macOS' build > ../out/server.log 2>&1 || true
+          xcodebuild -workspace AltStore.xcworkspace -scheme AltServer -configuration Release -derivedDataPath build MACOSX_DEPLOYMENT_TARGET=13.0 CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO ONLY_ACTIVE_ARCH=NO -destination 'generic/platform=macOS' WARNINGS_AS_ERRORS= build > ../out/server.log 2>&1 || true
           grep -E 'error:|BUILD ' ../out/server.log | sort -u | head -30
-          xcodebuild -workspace AltStore.xcworkspace -scheme AltStore -configuration Release -derivedDataPath build-ios -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= build > ../out/store.log 2>&1 || true
+          xcodebuild -workspace AltStore.xcworkspace -scheme AltStore -configuration Release -derivedDataPath build-ios -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= WARNINGS_AS_ERRORS= build > ../out/store.log 2>&1 || true
           grep -E 'error:|BUILD ' ../out/store.log | sort -u | head -30
       - name: Pack
         run: |
