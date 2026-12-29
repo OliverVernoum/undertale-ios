@@ -1,65 +1,15 @@
-name: AltStore with the sign-in fixes
+name: Sign and try AltServer
 on: { push: { branches: [altstore-build] } }
 permissions: { contents: write }
 jobs:
-  build:
-    strategy: { fail-fast: false, matrix: { part: [server, store] } }
-    runs-on: macos-26-intel
-    timeout-minutes: 90
-    env: { FIXED: 5267ccc, ALTSIGN: eb591ecc515646c426a45109bde78b37d4883bea }
+  sign:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
     steps:
-      - name: Source
-        run: |
-          mkdir out; ls -d /Applications/Xcode*.app; sw_vers
-          git clone -q --branch classic https://github.com/altstoreio/AltStore src; cd src
-          git fetch -q origin pull/1929/head && git checkout -q FETCH_HEAD && git log -2 --format='%H %an %s' | tee ../out/source.txt
-          grep -q "^$FIXED" ../out/source.txt
-          git submodule update --init --recursive -q
-          (cd Dependencies/AltSign && git fetch -q origin pull/68/head && git checkout -q $ALTSIGN && git submodule update --init --recursive -q && git log -1 --format='AltSign %H %an %s' | tee -a ../../../out/source.txt)
-          sed -i '' 's/MARKETING_VERSION = 2.3.1;/MARKETING_VERSION = 2.3.4;/;s/CURRENT_PROJECT_VERSION = 69;/CURRENT_PROJECT_VERSION = 76;/;s/MARKETING_VERSION = 1.8.2;/MARKETING_VERSION = 1.8.7;/;s/CURRENT_PROJECT_VERSION = 99;/CURRENT_PROJECT_VERSION = 106;/' AltStore.xcodeproj/project.pbxproj
-          # altstoreio/AltStore#1926: the Mac programs have the static AltSign already
-          python3 -c "
-          p='AltStore.xcodeproj/project.pbxproj'; s=open(p).read(); lines=s.split(chr(10))
-          kept=[l for l in lines if not (l.strip().endswith('/* AltSign-Dynamic */,') and l.strip()[:24] in ('BF088D352501A821008082D9','D52DD35D2AAA89A600A7F2B6'))]
-          assert len(lines)-len(kept)==2, len(lines)-len(kept); open(p,'w').write(chr(10).join(kept))"
-          plutil -lint AltStore.xcodeproj/project.pbxproj
-          git diff --stat | tee -a ../out/source.txt
-      - name: Official 2.3.4, to compare
-        continue-on-error: true
-        run: |
-          mkdir official; cd official
-          for u in https://apps.altstore.io https://cdn.altstore.io/file/altstore/apps.json; do curl -sfL -m 60 -o s.json "$u" && head -c 1 s.json | grep -q '{' && break; done
-          python3 -c "
-          import json; s=json.load(open('s.json'))
-          for a in s['apps']:
-              if a['bundleIdentifier']=='com.rileytestut.AltStore':
-                  for v in a['versions'][:3]: print(v['version'], v.get('buildVersion'), v['downloadURL'], v['size'])
-                  open('url','w').write([v for v in a['versions'] if v['version']=='2.3.4'][0]['downloadURL'])" | tee -a ../out/source.txt
-          curl -sfL -o a.ipa "$(cat url)" && unzip -q a.ipa && find Payload -name 'VersionInfo.plist' -exec plutil -p {} \; | grep -E 'CurrentVersion' | tee -a ../out/source.txt
-          codesign -d --entitlements - --xml Payload/AltStore.app 2>/dev/null | plutil -p - > ../out/official-entitlements.txt || true
-          plutil -p Payload/AltStore.app/Info.plist > ../out/official-info.txt; (cd Payload/AltStore.app && find . -type f | sort) > ../out/official-files.txt
-      - name: Build
-        run: |
-          X=$(ls -d /Applications/Xcode_2*.app | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version | tee -a out/source.txt; cd src
-          if [ ${{ matrix.part }} = server ]; then xcodebuild -workspace AltStore.xcworkspace -scheme AltServer -configuration Release -derivedDataPath build MACOSX_DEPLOYMENT_TARGET=13.0 CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO ONLY_ACTIVE_ARCH=NO -destination 'generic/platform=macOS' WARNINGS_AS_ERRORS= build > ../out/server.log 2>&1 || true
-          grep -E 'error:|BUILD ' ../out/server.log | sort -u | head -30; exit; fi
-          xcodebuild -workspace AltStore.xcworkspace -scheme AltStore -configuration Release -derivedDataPath build-ios -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= WARNINGS_AS_ERRORS= build > ../out/store.log 2>&1 || true
-          grep -E 'error:|BUILD ' ../out/store.log | sort -u | head -30
-      - name: Pack
-        run: |
-          S=src/build/Build/Products/Release/AltServer.app; A=src/build-ios/Build/Products/Release-iphoneos/AltStore.app
-          if [ -d "$S" ]; then codesign --verify --deep "$S" && echo server-signed; lipo -archs "$S/Contents/MacOS/AltServer"; plutil -p "$S/Contents/Info.plist" | grep -E 'Version|SUFeed'; grep -rlaq 'com.apple.dt.Xcode' "$S" && echo server-has-fix; ditto -c -k --keepParent "$S" out/AltServer.zip; fi
-          if [ -d "$A" ]; then
-            find "$A" -name VersionInfo.plist -exec plutil -p {} \; | grep CurrentVersion
-            for f in "$A"/Frameworks/*; do codesign -f -s - "$f"; done
-            [ -d "$A/PlugIns" ] && for f in "$A"/PlugIns/*.appex; do codesign -f -s - --entitlements src/AltWidget/AltWidgetExtension.entitlements "$f"; done
-            codesign -f -s - --entitlements src/AltStore/AltStore.entitlements "$A"; codesign -d --entitlements - --xml "$A" | plutil -p -
-            grep -rlaq 'com.apple.dt.Xcode' "$A" && echo store-has-fix
-            plutil -p "$A/Info.plist" > out/info.txt; (cd "$A" && find . -type f | sort) > out/files.txt
-            mkdir Payload && cp -R "$A" Payload/ && zip -qry out/AltStore.ipa Payload
-          fi
-          ls -la out
-      - name: Hand over
-        if: always()
-        run: |
-          gzip -f out/*.log || true; cd out && git init -q -b altstore-out-${{ matrix.part }} && git add -A && git -c user.name=build -c user.email=build@localhost commit -qm "AltStore build" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" altstore-out-${{ matrix.part }}
+      - run: |
+          git clone -q --depth 1 -b altstore-out-server "https://github.com/${{ github.repository }}" o; ditto -x -k o/AltServer.zip .
+          find AltServer.app/Contents -name '*.app' -o -name '*.xpc' -o -name '*.framework' -o -name '*.dylib' -o -name '*.appex' | awk '{print gsub("/","/"), $0}' | sort -rn | cut -d' ' -f2- | while read f; do codesign -f -s - "$f"; done
+          codesign -f -s - AltServer.app; codesign --verify --deep --strict --verbose=2 AltServer.app
+          open -g AltServer.app || true; sleep 15; pgrep -lf AltServer.app/Contents/MacOS && echo "it runs"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i altserver || echo "no crash"
+          screencapture -x o/screen.png || true; osascript -e 'tell application "System Events" to get name of every menu bar item of menu bar 2 of process "AltServer"' || true; pkill AltServer || true
+          rm o/AltServer.zip o/*.gz; ditto -c -k --keepParent AltServer.app o/AltServer.zip; rm -rf o/.git; cd o; ls -la; git init -q -b altstore-out-server; git add -A; git -c user.name=build -c user.email=build@localhost commit -qm "AltServer, signed"; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" altstore-out-server
