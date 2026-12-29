@@ -3,7 +3,7 @@ on: { push: { branches: [altstore-build] } }
 permissions: { contents: write }
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 90
     env: { FIXED: 5267ccc, ALTSIGN: eb591ecc515646c426a45109bde78b37d4883bea }
     steps:
