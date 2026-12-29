@@ -1,0 +1,163 @@
+./_CodeSignature/CodeResources
+./AboutPatreonHeaderView.nib
+./AltBackup.ipa
+./AltIcons.plist
+./AltStore
+./AppBannerView.nib
+./AppIDsCollectionHeaderView.nib
+./Assets.car
+./Authentication.storyboardc/aFi-fb-W0B-view-Otz-hn-WGS.nib
+./Authentication.storyboardc/aoK-yE-UVT-view-R83-kV-365.nib
+./Authentication.storyboardc/authenticationViewController.nib
+./Authentication.storyboardc/dUu-x1-rMJ-view-9fi-3z-uC9.nib
+./Authentication.storyboardc/importCertificateViewController.nib
+./Authentication.storyboardc/Info.plist
+./Authentication.storyboardc/instructionsViewController.nib
+./Authentication.storyboardc/navigationController.nib
+./Authentication.storyboardc/refreshAltStoreViewController.nib
+./Authentication.storyboardc/yO1-iT-7NP-view-mjy-4S-hyH.nib
+./Base.lproj/LaunchScreen.storyboardc/01J-lp-oVM-view-Ze5-6b-2t3.nib
+./Base.lproj/LaunchScreen.storyboardc/Info.plist
+./Base.lproj/LaunchScreen.storyboardc/UITabBarController-6NO-wl-tj1.nib
+./Base.lproj/Main.storyboardc/0V6-N4-hTO-view-0cR-li-tCB.nib
+./Base.lproj/Main.storyboardc/3sa-FZ-PTg-view-736-lq-Aef.nib
+./Base.lproj/Main.storyboardc/appScreenshotsViewController.nib
+./Base.lproj/Main.storyboardc/appViewController.nib
+./Base.lproj/Main.storyboardc/browseViewController.nib
+./Base.lproj/Main.storyboardc/e3L-BF-iXp-view-CaT-1q-qnx.nib
+./Base.lproj/Main.storyboardc/featuredViewController.nib
+./Base.lproj/Main.storyboardc/hv7-Ar-voT-view-Jrp-gi-4Df.nib
+./Base.lproj/Main.storyboardc/Info.plist
+./Base.lproj/Main.storyboardc/kBq-V8-3XC-view-w5c-Q3-FcU.nib
+./Base.lproj/Main.storyboardc/KKu-kI-2kg-view-2HL-eH-weG.nib
+./Base.lproj/Main.storyboardc/nX2-hQ-qjX-view-zXl-if-KtH.nib
+./Base.lproj/Main.storyboardc/OYP-I1-A3i-view-y1V-56-IqS.nib
+./Base.lproj/Main.storyboardc/tabBarController.nib
+./Base.lproj/Main.storyboardc/UICollectionViewController-OYP-I1-A3i.nib
+./Base.lproj/Main.storyboardc/UINavigationController-IXk-qg-mFJ.nib
+./Base.lproj/Main.storyboardc/UITableViewController-kBq-V8-3XC.nib
+./Base.lproj/Main.storyboardc/UIViewController-177-gr-dJU.nib
+./Base.lproj/Main.storyboardc/UIViewController-bTL-bY-9Yq.nib
+./Base.lproj/Main.storyboardc/UIViewController-wKh-xq-NuP.nib
+./Base.lproj/Main.storyboardc/wKh-xq-NuP-view-G9E-Qs-gFM.nib
+./Base.lproj/Main.storyboardc/y1A-Nm-mw7-view-v1r-C8-h6h.nib
+./Base.lproj/nlu.appintents/f06c32f9bc7df66c80b2836da313f0f2.version
+./Base.lproj/nlu.appintents/nlu.lzfse
+./Frameworks/AltStoreCore.framework/_CodeSignature/CodeResources
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 10.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 11.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 12.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 13.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 14.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 15.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 16.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 17.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 18.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 19.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 19.omo
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 2.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 3.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 4.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 5.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 6.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 7.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 8.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore 9.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/AltStore.mom
+./Frameworks/AltStoreCore.framework/AltStore.momd/VersionInfo.plist
+./Frameworks/AltStoreCore.framework/AltStore10ToAltStore11.cdm
+./Frameworks/AltStoreCore.framework/AltStore11ToAltStore12.cdm
+./Frameworks/AltStoreCore.framework/AltStore12ToAltStore13.cdm
+./Frameworks/AltStoreCore.framework/AltStore13ToAltStore14.cdm
+./Frameworks/AltStoreCore.framework/AltStore14ToAltStore15.cdm
+./Frameworks/AltStoreCore.framework/AltStore15ToAltStore16.cdm
+./Frameworks/AltStoreCore.framework/AltStore16ToAltStore17.cdm
+./Frameworks/AltStoreCore.framework/AltStore17ToAltStore18.cdm
+./Frameworks/AltStoreCore.framework/AltStore18ToAltStore19.cdm
+./Frameworks/AltStoreCore.framework/AltStore2ToAltStore3.cdm
+./Frameworks/AltStoreCore.framework/AltStore3ToAltStore4.cdm
+./Frameworks/AltStoreCore.framework/AltStore4ToAltStore5.cdm
+./Frameworks/AltStoreCore.framework/AltStore5ToAltStore6.cdm
+./Frameworks/AltStoreCore.framework/AltStore6ToAltStore7.cdm
+./Frameworks/AltStoreCore.framework/AltStore8ToAltStore9.cdm
+./Frameworks/AltStoreCore.framework/AltStore9ToAltStore10.cdm
+./Frameworks/AltStoreCore.framework/AltStoreCore
+./Frameworks/AltStoreCore.framework/AltStoreToAltStore2.cdm
+./Frameworks/AltStoreCore.framework/Assets.car
+./Frameworks/AltStoreCore.framework/Info.plist
+./Frameworks/AltStoreCore.framework/PatreonAPI.plist
+./Frameworks/AltStoreCore.framework/Permissions.plist
+./Frameworks/AltStoreCore.framework/ViewApp.intentdefinition
+./Frameworks/Nuke.framework/_CodeSignature/CodeResources
+./Frameworks/Nuke.framework/Info.plist
+./Frameworks/Nuke.framework/Nuke
+./Frameworks/OpenSSL.framework/_CodeSignature/CodeResources
+./Frameworks/OpenSSL.framework/Info.plist
+./Frameworks/OpenSSL.framework/OpenSSL
+./Frameworks/OpenSSL.framework/PrivacyInfo.xcprivacy
+./Frameworks/Roxas.framework/_CodeSignature/CodeResources
+./Frameworks/Roxas.framework/Info.plist
+./Frameworks/Roxas.framework/Roxas
+./Frameworks/Roxas.framework/RSTCollectionViewCell.nib
+./Frameworks/Roxas.framework/RSTPlaceholderView.nib
+./Info.plist
+./InstalledAppsCollectionFooterView.nib
+./Intents.intentdefinition
+./JoinPatreonViewController.nib
+./Metadata.appintents/extract.actionsdata
+./Metadata.appintents/nlu/7aa62f793d7f4b8523d52fb6af23d13a.version
+./Metadata.appintents/nlu/nlu.lzfse
+./Metadata.appintents/root.ssu.yaml
+./Metadata.appintents/version.json
+./NewsCollectionViewCell.nib
+./Original60x60@2x.png
+./PatchApp.storyboardc/idH-XF-rK8-view-4bV-S5-z7S.nib
+./PatchApp.storyboardc/Info.plist
+./PatchApp.storyboardc/UINavigationController-WBb-E1-bN8.nib
+./PkgInfo
+./PlugIns/AltWidgetExtension.appex/_CodeSignature/CodeResources
+./PlugIns/AltWidgetExtension.appex/AltWidgetExtension
+./PlugIns/AltWidgetExtension.appex/Assets.car
+./PlugIns/AltWidgetExtension.appex/Info.plist
+./PlugIns/AltWidgetExtension.appex/Metadata.appintents/extract.actionsdata
+./PlugIns/AltWidgetExtension.appex/Metadata.appintents/version.json
+./PrivacyInfo.xcprivacy
+./Settings.storyboardc/1z3-Yk-n8E-view-zTl-Tz-PHw.nib
+./Settings.storyboardc/aMk-Xp-UL8-view-MuO-1I-cKW.nib
+./Settings.storyboardc/dp8-8j-vt9-view-OTF-Qv-Z5w.nib
+./Settings.storyboardc/g8a-Rf-zWa-view-BBn-tI-e0e.nib
+./Settings.storyboardc/GBh-rB-juy-view-sPX-D2-9uY.nib
+./Settings.storyboardc/Info.plist
+./Settings.storyboardc/m4j-ch-w9Y-view-5un-bm-kB5.nib
+./Settings.storyboardc/UICollectionViewController-1z3-Yk-n8E.nib
+./Settings.storyboardc/UICollectionViewController-dp8-8j-vt9.nib
+./Settings.storyboardc/UINavigationController-5Rz-4h-jJ8.nib
+./Settings.storyboardc/UINavigationController-7gm-d1-zWK.nib
+./Settings.storyboardc/UITableViewController-g8a-Rf-zWa.nib
+./Settings.storyboardc/UITableViewController-GBh-rB-juy.nib
+./Settings.storyboardc/UIViewController-gbN-yn-SCG.nib
+./Settings.storyboardc/UIViewController-m4j-ch-w9Y.nib
+./Settings.storyboardc/xB2-Se-VVg-view-eBQ-se-VIy.nib
+./SettingsHeaderFooterView.nib
+./Silence.m4a
+./SourceHeaderView.nib
+./Sources.storyboardc/7XE-Wv-lf9-view-eIv-0H-ZIq.nib
+./Sources.storyboardc/addSourceNavigationController.nib
+./Sources.storyboardc/bbz-wy-kaK-view-lXl-N1-6cT.nib
+./Sources.storyboardc/browseViewController.nib
+./Sources.storyboardc/Info.plist
+./Sources.storyboardc/MSh-hM-32I-view-fiF-YD-Ing.nib
+./Sources.storyboardc/MVH-oB-c8m-view-p9p-rr-fbF.nib
+./Sources.storyboardc/newsViewController.nib
+./Sources.storyboardc/Nhf-Gw-Ukx-view-oBI-6P-Lm3.nib
+./Sources.storyboardc/sourceDetailContentViewController.nib
+./Sources.storyboardc/sourceDetailViewController.nib
+./Sources.storyboardc/sourcesViewController.nib
+./Sources.storyboardc/UINavigationController-7We-99-yEv.nib
+./Sources.storyboardc/Wm7-1O-FkD-view-VJr-nx-7Vh.nib
+./TelemetryDeck_TelemetryClient.bundle/Info.plist
+./TelemetryDeck_TelemetryClient.bundle/PrivacyInfo.xcprivacy
+./TelemetryDeck_TelemetryDeck.bundle/Info.plist
+./TelemetryDeck_TelemetryDeck.bundle/PrivacyInfo.xcprivacy
+./UpdateCollectionViewCell.nib
+./ViewApp.intentdefinition

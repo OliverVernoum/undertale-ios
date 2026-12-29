@@ -1,0 +1,10 @@
+{
+  "application-identifier" => "6XVY5G3U44.com.rileytestut.AltStore"
+  "aps-environment" => "production"
+  "com.apple.developer.siri" => true
+  "com.apple.developer.team-identifier" => "6XVY5G3U44"
+  "com.apple.security.application-groups" => [
+    0 => "group.com.rileytestut.AltStore"
+  ]
+  "get-task-allow" => false
+}

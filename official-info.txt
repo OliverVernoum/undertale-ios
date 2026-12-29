@@ -1,0 +1,310 @@
+{
+  "ALTAppGroups" => [
+    0 => "group.com.rileytestut.AltStore"
+  ]
+  "ALTDeviceID" => "00008120-001270DA119B401E"
+  "ALTServerID" => "1F7D5B55-79CE-4546-A029-D4DDC4AF3B6D"
+  "ALTVersion" => "2.3.4"
+  "BGTaskSchedulerPermittedIdentifiers" => [
+    0 => "com.rileytestut.AltStore.Refresh"
+    1 => "com.rileytestut.AltStore.*"
+  ]
+  "BuildMachineOSBuild" => "26A434"
+  "CFBundleDevelopmentRegion" => "en"
+  "CFBundleDocumentTypes" => [
+    0 => {
+      "CFBundleTypeIconFiles" => [
+      ]
+      "CFBundleTypeName" => "iOS App"
+      "CFBundleTypeRole" => "Viewer"
+      "LSHandlerRank" => "Alternate"
+      "LSItemContentTypes" => [
+        0 => "com.apple.itunes.ipa"
+      ]
+    }
+  ]
+  "CFBundleExecutable" => "AltStore"
+  "CFBundleIcons" => {
+    "CFBundleAlternateIcons" => {
+      "AppIcon" => {
+        "CFBundleIconName" => "AppIcon"
+      }
+      "Beach" => {
+        "CFBundleIconName" => "Beach"
+      }
+      "Clip" => {
+        "CFBundleIconName" => "Clip"
+      }
+      "Cotton Candy" => {
+        "CFBundleIconName" => "Cotton Candy"
+      }
+      "Delta" => {
+        "CFBundleIconName" => "Delta"
+      }
+      "EU" => {
+        "CFBundleIconName" => "EU"
+      }
+      "Evil" => {
+        "CFBundleIconName" => "Evil"
+      }
+      "Flag" => {
+        "CFBundleIconName" => "Flag"
+      }
+      "Inverted" => {
+        "CFBundleIconName" => "Inverted"
+      }
+      "Inverted Prototype" => {
+        "CFBundleIconName" => "Inverted Prototype"
+      }
+      "Lava" => {
+        "CFBundleIconName" => "Lava"
+      }
+      "Ocean" => {
+        "CFBundleIconName" => "Ocean"
+      }
+      "Prototype" => {
+        "CFBundleIconName" => "Prototype"
+      }
+      "Sky" => {
+        "CFBundleIconName" => "Sky"
+      }
+      "Sun" => {
+        "CFBundleIconName" => "Sun"
+      }
+      "Sunset" => {
+        "CFBundleIconName" => "Sunset"
+      }
+      "Watermelon" => {
+        "CFBundleIconName" => "Watermelon"
+      }
+    }
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "Original60x60"
+      ]
+      "CFBundleIconName" => "Original"
+      "NSAppIconComplementingColorNames" => [
+        0 => "GradientTop"
+        1 => "GradientBottom"
+      ]
+    }
+  }
+  "CFBundleIcons~ipad" => {
+    "CFBundleAlternateIcons" => {
+      "AppIcon" => {
+        "CFBundleIconName" => "AppIcon"
+      }
+      "Beach" => {
+        "CFBundleIconName" => "Beach"
+      }
+      "Clip" => {
+        "CFBundleIconName" => "Clip"
+      }
+      "Cotton Candy" => {
+        "CFBundleIconName" => "Cotton Candy"
+      }
+      "Delta" => {
+        "CFBundleIconName" => "Delta"
+      }
+      "EU" => {
+        "CFBundleIconName" => "EU"
+      }
+      "Evil" => {
+        "CFBundleIconName" => "Evil"
+      }
+      "Flag" => {
+        "CFBundleIconName" => "Flag"
+      }
+      "Inverted" => {
+        "CFBundleIconName" => "Inverted"
+      }
+      "Inverted Prototype" => {
+        "CFBundleIconName" => "Inverted Prototype"
+      }
+      "Lava" => {
+        "CFBundleIconName" => "Lava"
+      }
+      "Ocean" => {
+        "CFBundleIconName" => "Ocean"
+      }
+      "Prototype" => {
+        "CFBundleIconName" => "Prototype"
+      }
+      "Sky" => {
+        "CFBundleIconName" => "Sky"
+      }
+      "Sun" => {
+        "CFBundleIconName" => "Sun"
+      }
+      "Sunset" => {
+        "CFBundleIconName" => "Sunset"
+      }
+      "Watermelon" => {
+        "CFBundleIconName" => "Watermelon"
+      }
+    }
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "Original60x60"
+        1 => "Original76x76"
+      ]
+      "CFBundleIconName" => "Original"
+      "NSAppIconComplementingColorNames" => [
+        0 => "GradientTop"
+        1 => "GradientBottom"
+      ]
+    }
+  }
+  "CFBundleIdentifier" => "com.rileytestut.AltStore"
+  "CFBundleInfoDictionaryVersion" => "6.0"
+  "CFBundleName" => "AltStore"
+  "CFBundlePackageType" => "APPL"
+  "CFBundleShortVersionString" => "2.3.4"
+  "CFBundleSupportedPlatforms" => [
+    0 => "iPhoneOS"
+  ]
+  "CFBundleURLTypes" => [
+    0 => {
+      "CFBundleTypeRole" => "Editor"
+      "CFBundleURLName" => "AltStore General"
+      "CFBundleURLSchemes" => [
+        0 => "altstore"
+      ]
+    }
+    1 => {
+      "CFBundleTypeRole" => "Editor"
+      "CFBundleURLName" => "AltStore Classic"
+      "CFBundleURLSchemes" => [
+        0 => "altstore-classic"
+      ]
+    }
+  ]
+  "CFBundleVersion" => "76"
+  "DTCompiler" => "com.apple.compilers.llvm.clang.1_0"
+  "DTPlatformBuild" => "23C53"
+  "DTPlatformName" => "iphoneos"
+  "DTPlatformVersion" => "26.2"
+  "DTSDKBuild" => "23C53"
+  "DTSDKName" => "iphoneos26.2"
+  "DTXcode" => "2620"
+  "DTXcodeBuild" => "17C52"
+  "INIntentsSupported" => [
+    0 => "RefreshAllIntent"
+    1 => "ViewAppIntent"
+  ]
+  "LSApplicationQueriesSchemes" => [
+    0 => "altstore-com.rileytestut.AltStore"
+    1 => "altstore-com.rileytestut.AltStore.Beta"
+    2 => "altstore-com.rileytestut.Delta"
+    3 => "altstore-com.rileytestut.Delta.Beta"
+    4 => "altstore-com.rileytestut.Delta.Lite"
+    5 => "altstore-com.rileytestut.Delta.Lite.Beta"
+    6 => "altstore-com.rileytestut.Clip"
+    7 => "altstore-com.rileytestut.Clip.Beta"
+    8 => "stikjit"
+  ]
+  "LSRequiresIPhoneOS" => true
+  "LSSupportsOpeningDocumentsInPlace" => false
+  "MinimumOSVersion" => "17.4"
+  "NSBonjourServices" => [
+    0 => "_altserver._tcp"
+    1 => "_remotepairing-pairable-host._tcp"
+  ]
+  "NSLocalNetworkUsageDescription" => "AltStore uses the local network to find and communicate with AltServer."
+  "NSUserActivityTypes" => [
+    0 => "RefreshAllIntent"
+    1 => "ViewAppIntent"
+  ]
+  "OSLogPreferences" => {
+    "com.rileytestut.AltStore" => {
+      "AltJIT" => {
+        "Level" => {
+          "Enable" => "Info"
+          "Persist" => "Info"
+        }
+      }
+      "Main" => {
+        "Level" => {
+          "Enable" => "Info"
+          "Persist" => "Info"
+        }
+      }
+      "Sideload" => {
+        "Level" => {
+          "Enable" => "Info"
+          "Persist" => "Info"
+        }
+      }
+    }
+  }
+  "UIApplicationSceneManifest" => {
+    "UIApplicationSupportsMultipleScenes" => true
+    "UISceneConfigurations" => {
+      "UIWindowSceneSessionRoleApplication" => [
+        0 => {
+          "UILaunchStoryboardName" => "LaunchScreen"
+          "UISceneConfigurationName" => "Default Configuration"
+          "UISceneDelegateClassName" => "AltStore.SceneDelegate"
+          "UISceneStoryboardFile" => "Main"
+        }
+      ]
+    }
+  }
+  "UIApplicationShortcutItems" => [
+    0 => {
+      "UIApplicationShortcutItemIconSymbolName" => ""
+      "UIApplicationShortcutItemSubtitle" => "Once deleted, you won’t be able to update apps."
+      "UIApplicationShortcutItemTitle" => "Before Deleting…"
+      "UIApplicationShortcutItemType" => "io.altstore.DeleteWarningAction"
+    }
+    1 => {
+      "UIApplicationShortcutItemIconSymbolName" => "questionmark.circle"
+      "UIApplicationShortcutItemSubtitle" => "Check out our FAQ."
+      "UIApplicationShortcutItemTitle" => "Need Help?"
+      "UIApplicationShortcutItemType" => "io.altstore.FAQAction"
+    }
+  ]
+  "UIBackgroundModes" => [
+    0 => "fetch"
+    1 => "processing"
+    2 => "remote-notification"
+  ]
+  "UIDeviceFamily" => [
+    0 => 1
+  ]
+  "UILaunchStoryboardName" => "LaunchScreen"
+  "UIMainStoryboardFile" => "Main"
+  "UIRequiredDeviceCapabilities" => [
+    0 => "arm64"
+  ]
+  "UIStatusBarTintParameters" => {
+    "UINavigationBar" => {
+      "Style" => "UIBarStyleDefault"
+      "Translucent" => false
+    }
+  }
+  "UISupportedInterfaceOrientations" => [
+    0 => "UIInterfaceOrientationPortrait"
+  ]
+  "UISupportedInterfaceOrientations~ipad" => [
+    0 => "UIInterfaceOrientationPortrait"
+    1 => "UIInterfaceOrientationPortraitUpsideDown"
+    2 => "UIInterfaceOrientationLandscapeLeft"
+    3 => "UIInterfaceOrientationLandscapeRight"
+  ]
+  "UTImportedTypeDeclarations" => [
+    0 => {
+      "UTTypeConformsTo" => [
+        0 => "public.data"
+      ]
+      "UTTypeDescription" => "iOS App"
+      "UTTypeIconFiles" => [
+      ]
+      "UTTypeIdentifier" => "com.apple.itunes.ipa"
+      "UTTypeTagSpecification" => {
+        "public.filename-extension" => "ipa"
+        "public.mime-type" => "application/x-ios-app"
+      }
+    }
+  ]
+}
