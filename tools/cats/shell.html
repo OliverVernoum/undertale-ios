@@ -26,7 +26,8 @@ window.key = (keyCode, down) => { const key = keys[keyCode]; if (key) canvas.dis
 if (window.webkit?.messageHandlers?.fight || window.fightHost) navigator.getGamepads = () => []; // the phone apps read controllers themselves
 // Sound may only start once somebody touched something; the app's buttons are outside of this page
 const contexts = [], Context = window.AudioContext || window.webkitAudioContext;
-window.AudioContext = class extends Context { constructor(...a) { super(...a); contexts.push(this); } };
+window.AudioContext = class extends Context { constructor(...a) { super(...a); contexts.push(this); }
+    resume() { return asleep === null ? super.resume() : Promise.resolve(); } }; // Godot resumes it by itself at any key
 window.wake = () => asleep === null && contexts.forEach(one => one.state !== 'running' && one.resume());
 // While the app's menu is up no picture is made and the game's clock stands still, or the fight would jump ahead of its song
 const clock = performance.now.bind(performance), frame = requestAnimationFrame.bind(window), waiting = [];
