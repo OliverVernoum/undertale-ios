@@ -118,6 +118,9 @@ final class GameViewController: UIViewController {
             }
             view.addSubview(web.view)
             self.web = web
+            #if DEBUG
+            web.rehearse { [weak self] in self?.showMenu() } resume: { [weak self] in self?.hideMenu() }
+            #endif
         }
         previewPicture.backgroundColor = .gray
         previewPicture.isHidden = preview == nil

@@ -192,6 +192,11 @@ static void pokes(const char* list, int frame) {
             if (slot) *slot = RValue_makeReal(atof(value));
             continue;
         }
+        if (strcmp(name, "hero") == 0) { // hero=x+y puts the player there
+            for (uint32_t o = 0; o < gGame->dataWin->objt.count; o++)
+                if (strcmp(gGame->dataWin->objt.objects[o].name, "obj_mainchara") == 0 && arrlen(gGame->instancesByObject[o])) sscanf(value, "%f+%f", &gGame->instancesByObject[o][0]->x, &gGame->instancesByObject[o][0]->y);
+            continue;
+        }
         if (strcmp(name, "hide") == 0) { // an object, for pictures of an empty room
             for (uint32_t o = 0; o < gGame->dataWin->objt.count; o++)
                 if (strcmp(gGame->dataWin->objt.objects[o].name, value) == 0) repeat(arrlen(gGame->instancesByObject[o]), i) gGame->instancesByObject[o][i]->visible = false;

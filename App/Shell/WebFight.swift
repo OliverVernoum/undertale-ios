@@ -44,6 +44,33 @@ final class WebFight: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNa
         view.removeFromSuperview()
     }
 
+    #if DEBUG
+    /// `-rehearse YES`: Z every three seconds as from the button, the pause menu for ten seconds after 100, and what the page says about itself in the log.
+    func rehearse(pause: @escaping () -> Void, resume: @escaping () -> Void) {
+        guard UserDefaults.standard.bool(forKey: "rehearse") else { return }
+        view.configuration.userContentController.addUserScript(WKUserScript(source: Self.watch, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        view.reload()
+        var second = 0
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self, self.view.superview != nil else { return timer.invalidate() }
+                second += 1
+                if second % 3 == 0 { InputHub.shared.press(.confirm, source: "rehearsal") } else if second % 3 == 1 { InputHub.shared.release(.confirm, source: "rehearsal") }
+                if second == 100 { pause() } else if second == 110 { resume() }
+                if second % 5 == 0 { self.view.evaluateJavaScript("watched()") { said, wrong in print("REHEARSAL", second, said ?? wrong ?? "nothing") } }
+            }
+        }
+    }
+
+    private static let watch = """
+        const Context_ = window.AudioContext, heard = [], wrong = [];
+        window.AudioContext = class extends Context_ { constructor(...a) { super(...a); heard.push(this); } };
+        let drawn = 0; const frame_ = window.requestAnimationFrame.bind(window); (function count() { drawn++; frame_(count); })();
+        addEventListener('error', e => wrong.push(e.message)); console.error = (...a) => wrong.push(a.join(' ').slice(0, 200));
+        window.watched = () => JSON.stringify({ said: window.said, secure: isSecureContext, clock: +(performance.now() / 1000).toFixed(1), sound: heard.map(c => [c.state, +c.currentTime.toFixed(1), c.sampleRate]), drawn, wrong: wrong.slice(-4) });
+        """
+    #endif
+
     private func run(_ script: String) { view.evaluateJavaScript(script + "; 0") }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
