@@ -46,6 +46,11 @@ namespace PC
                     if (taken.Any(root.StartsWith)) continue; // a chapter of a game that is dealt with
                     if (Folder(result, files.Where(file => file.Key.StartsWith(root, StringComparison.Ordinal)).ToDictionary(file => file.Key.Substring(root.Length), file => file.Value), data.Value)) taken.Add(root);
                 }
+                foreach (var about in files.Where(file => IsNamed(file.Key, "fight.txt") && file.Value.Length < 100))
+                {
+                    var root = about.Key.Substring(0, about.Key.Length - "fight.txt".Length);
+                    Page(result, files.Where(file => file.Key.StartsWith(root, StringComparison.Ordinal) && Regex.IsMatch(file.Key.Substring(root.Length), @"^(fight\.txt|index(\.[a-z.]+)?\.(html|js|wasm|pck))\z")).Select(file => file.Value).ToList());
+                }
                 var pack = files.FirstOrDefault(file => IsNamed(file.Key, "mewmew.pck") || IsNamed(file.Key, "mmmp.exe")).Value;
                 if (pack != null) Mod(result, to => Unpack(pack, to), isMewMew);
                 var picture = files.FirstOrDefault(file => IsNamed(file.Key, "mewmew_skin.png")).Value;
@@ -122,6 +127,28 @@ namespace PC
                 return true;
             }
             finally { if (Directory.Exists(staged)) try { Directory.Delete(staged, true); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } } // the next one tries again
+        }
+
+        /// <summary>A fan fight that is a page.</summary>
+        private static void Page(Result result, List<ZipArchiveEntry> files)
+        {
+            var staged = Path.Combine(Start.Own, "unpacking");
+            if (Directory.Exists(staged)) Directory.Delete(staged, true);
+            Directory.CreateDirectory(staged);
+            try
+            {
+                Room(files.Sum(entry => entry.Length));
+                foreach (var file in files) Unpack(file, Path.Combine(staged, file.Name));
+                var folder = "";
+                var fight = FanFight.All.FirstOrDefault(one => { if (!one.IsPage) return false; folder = one.Folder; var is_ = one.Find(staged); one.Folder = folder; return is_; });
+                if (fight == null) return;
+                var home = Path.Combine(Fights, fight.Id);
+                Replace(staged, home);
+                fight.Find(home);
+                result.Fights.Add(fight);
+                result.Added.Add(fight.Name);
+            }
+            finally { if (Directory.Exists(staged)) try { Directory.Delete(staged, true); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } }
         }
 
         private static void Mod(Result result, Action<string> bring, Func<string, bool> isMewMew)

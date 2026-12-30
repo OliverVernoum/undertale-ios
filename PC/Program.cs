@@ -134,6 +134,7 @@ namespace PC
             MapGames();
             // Nothing but its own page
             core.NavigationStarting += (sender, e) => e.Cancel = !e.Uri.StartsWith("https://app.local/", StringComparison.Ordinal);
+            core.ContainsFullScreenElementChanged += (sender, e) => FillScreen(core.ContainsFullScreenElement); // F4 in a fight that is a page
             core.NewWindowRequested += (sender, e) => e.Handled = true;
             core.PermissionRequested += (sender, e) => e.State = CoreWebView2PermissionState.Deny;
             core.WebMessageReceived += (sender, e) => { if (e.Source.StartsWith("https://app.local/", StringComparison.Ordinal))
@@ -174,6 +175,7 @@ namespace PC
                 {
                     case "ready":
                         ready = true;
+                        foreach (var page in FanFight.All.Where(one => one.IsPage)) page.IsRunning = false; // it went with the page
                         lastGames = lastSaves = lastFans = null;
                         Post(new Dictionary<string, object> { ["version"] = Assembly.GetExecutingAssembly().GetName().Version.ToString(2), ["settings"] = settings, ["have"] = Have(), ["discord"] = discordStatus, ["builtInId"] = DiscordId != "",
                             ["can"] = Can(), ["dojo"] = new Dictionary<string, object> { ["running"] = dojo != null }, ["fans"] = Fans(), ["times"] = Times(),
@@ -190,6 +192,12 @@ namespace PC
                     case "play": game?.Play(); break;
                     case "dojo": Fight(message); break;
                     case "playFan": PlayFan(FanFight.With(Word("id"))); break;
+                    case "fanEnded":
+                        foreach (var page in FanFight.All.Where(one => one.IsPage)) page.IsRunning = false;
+                        FillScreen(false);
+                        Post(new Dictionary<string, object> { ["fans"] = Fans() });
+                        if (Word("error") is string wrong && wrong != "") Toast(wrong);
+                        break;
                     case "chooseFan": if (FanFight.With(Word("id")) is FanFight fight) BeginInvoke((Action) (() => Pick(fight.Name, chosen => { if (!fight.Find(chosen)) return false; settings["fan." + fight.Id] = chosen; return true; }))); break;
                     // A dialog waits until the page's message has been dealt with: WebView2 does not like one inside
                     case "choose": if (game != null) BeginInvoke((Action) (() => Pick(game.Process, chosen => { if (!Installed.LooksRight(chosen, game)) return false; game.Find(chosen); settings["folder." + game.Id] = chosen; return true; }))); break;
@@ -375,6 +383,14 @@ namespace PC
         {
             if (dojo != null || fight == null) return;
             if (!fight.Find(fight.Folder)) throw new IOException(fight.Name + " is not in its folder any more. Choose it again in Settings.");
+            if (fight.IsPage) // in a frame over the menus; the page tells when it ends
+            {
+                if (FanFight.All.Any(one => one.IsRunning)) return;
+                view.CoreWebView2.SetVirtualHostNameToFolderMapping("fight.local", fight.Folder, CoreWebView2HostResourceAccessKind.Allow);
+                fight.IsRunning = true;
+                Post(new Dictionary<string, object> { ["fans"] = Fans(), ["fightPage"] = "https://fight.local/index.html" });
+                return;
+            }
             string folder = Path.Combine(Own, "dojo"), jobFile = Path.Combine(folder, "job.txt"), result = Path.Combine(folder, "result.json"), font = Path.Combine(Extras.Look, "game_main.ttf");
             Directory.CreateDirectory(folder);
             File.Delete(result);
@@ -516,6 +532,11 @@ namespace PC
                 await Task.Delay(2500);
                 using (var file = File.Create(Path.Combine(Own, page + ".png"))) await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
             }
+            await view.CoreWebView2.ExecuteScriptAsync("tell('playFan', { id: 'cats' })"); // the stand-in of tools/cats
+            await Task.Delay(9000);
+            using (var file = File.Create(Path.Combine(Own, "cats.png"))) await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
+            await view.CoreWebView2.ExecuteScriptAsync("endFight('')");
+            await Task.Delay(1000);
             // A fight in this window. The server has no game, so it ends with an error; the menus must be back after it
             await view.CoreWebView2.ExecuteScriptAsync("game = 'undertale'; toBattle({ battles: [1] })");
             var seen = "";

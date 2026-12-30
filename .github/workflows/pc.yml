@@ -55,7 +55,8 @@ jobs:
           open(r'$(cygpath -w "$LOCALAPPDATA")\UNDERTALE\file0', 'w').write('\n'.join(l))"
           mkdir -p photo nogame && echo nothing > nogame/data.win
           python -c "import json, os; json.dump({'folder.undertale': os.path.abspath('nogame')}, open('photo/settings.json', 'w'))"
-          timeout 90 ./pcout/Launcher.exe --photograph || echo "it did not close"
+          python tools/cats/stand_in.py photo/fights/cats
+          timeout 120 ./pcout/Launcher.exe --photograph || echo "it did not close"
           cat photo/fight.txt; grep -q inside photo/fight.txt && tail -1 photo/fight.txt | grep -q 'none hidden menus'
           ls -la photo; cp photo/*.png photo/settings.json out/ || true
       - name: Save it to the pc-build branch

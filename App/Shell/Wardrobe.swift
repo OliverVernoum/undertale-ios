@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // Foundation only: the unit tests compile this file without the app or the engine.
@@ -24,8 +25,9 @@ struct Cosmetic: Equatable {
     /// Saved in the settings: never change it.
     let id: String
     let name: String
-    /// The achievement that unlocks it; nil = from the beginning.
+    /// The achievement that unlocks it, or "a|b": either of them; nil = from the beginning.
     let award: String?
+    var awards: [String] { award?.components(separatedBy: "|") ?? [] }
     /// icon: where its picture is, as `Award.icon`. soul: RRGGBB or "rainbow". backdrop: a MenuScene, "wall5" or "black". Songs: a file. sounds: two sounds of UNDERTALE's. "" = as ever.
     let value: String
 
@@ -62,6 +64,7 @@ struct Cosmetic: Equatable {
         .init(.icon, "pink", "Pink", "5 spr_pink_front 0", "dr_pink"),
         .init(.icon, "queen", "Queen", "2 spr_face_queen 0", "dr_queen"),
         .init(.icon, "spamton", "Spamton", "2 spr_shop_spamton0 0", "dr_neo"),
+        .init(.icon, "friend", "FRIEND", "2 IMAGE_FRIEND 0", "dr_friend"),
 
         .init(.soul, "red", "Red", ""),
         .init(.soul, "orange", "Orange", "FF9A2E", "ut_hotland"),
@@ -102,6 +105,7 @@ struct Cosmetic: Equatable {
         .init(.song, "box", "Music box", "mus_musicbox.ogg", "ut_pacifist"),
         .init(.song, "spear", "The heroine", "mus_x_undyne.ogg", "ut_week"),
         .init(.song, "badtime", "Bad time", "mus_zz_megalovania.ogg", "ut_dojo_sans"),
+        .init(.song, "him", "Gaster's Theme", "mus_st_him.ogg", "ut_mystery|dr_friend"),
 
         .init(.darkSong, "none", "Quiet", ""),
         .init(.darkSong, "castletown", "Castle Town", "castletown.ogg", "dr_castletown"),
@@ -115,6 +119,7 @@ struct Cosmetic: Equatable {
         .init(.darkSong, "flowery", "Flowery", "flowery.ogg", "dr_bouquet"),
         .init(.darkSong, "legend", "The legend", "legend.ogg", "dr_week"),
         .init(.darkSong, "joker", "The prisoner", "joker.ogg", "dr_jevil"),
+        .init(.darkSong, "him", "Another him", "AUDIO_ANOTHERHIM.ogg", "ut_mystery|dr_friend"),
 
         .init(.sounds, "classic", "Classic", ""),
         .init(.sounds, "dog", "Dog", "snd_squeak snd_pombark", "ut_snowdin"),
@@ -127,7 +132,10 @@ struct Cosmetic: Equatable {
 
     static func of(_ kind: Kind) -> [Cosmetic] { all.filter { $0.kind == kind } }
 
-    func isUnlocked(by awards: [String: Date]) -> Bool { award.map { awards[$0] != nil } ?? true }
+    func isUnlocked(by awards: [String: Date]) -> Bool { award == nil || self.awards.contains { awards[$0] != nil } || Workshop.given.contains(code) }
+
+    /// What the phone gives it for in the workshop; tools/check_awards.py and shared.py count the same.
+    var code: String { String(8001 + (Kind.allCases.firstIndex(of: kind)! + 1) * 100 + Cosmetic.of(kind).firstIndex(of: self)!) }
 
     /// What the player wears.
     static func chosen(_ kind: Kind, in defaults: UserDefaults = .standard) -> Cosmetic {
@@ -137,6 +145,45 @@ struct Cosmetic: Equatable {
 
     /// For bs_set_soul_colour.
     static func soulColour(_ value: String) -> Int32 { value == "rainbow" ? -1 : Int32(value, radix: 16) ?? 0 }
+}
+
+/// For the one who makes this app: three calls in a row, twelve digits that are nowhere in here, make the phone give things of the wardrobe by their number.
+/// They are no achievements, and 8999 takes them back.
+enum Workshop {
+    static let secret = "a96ab74306ed63fd1121517e382adf0e1f8f5db7ea1ce82996c5cf1a762de331"
+    private static let openKey = "workshop", givenKey = "wardrobe.given"
+    private static var trail = ""
+    static var isOpen: Bool { UserDefaults.standard.bool(forKey: openKey) }
+    static var given: Set<String> { Set(UserDefaults.standard.stringArray(forKey: givenKey) ?? []) }
+
+    /// nil = a call like any other.
+    static func call(_ number: String, secret: String = secret, in defaults: UserDefaults = .standard) -> String? {
+        trail = String((trail + number).suffix(12))
+        guard defaults.bool(forKey: openKey) else {
+            guard trail.count == 12, scrambled(trail) == secret else { return nil }
+            defaults.set(true, forKey: openKey)
+            return "* (Click.)\n* The workshop is open. What is locked in the wardrobe shows its number there: call it.\n* 8000 gives everything. 8999 takes it all back and closes the workshop."
+        }
+        switch number {
+        case "8000":
+            defaults.set(Cosmetic.all.map(\.code), forKey: givenKey)
+            return "* (Click.)\n* Everything in the wardrobe is yours."
+        case "8999":
+            defaults.removeObject(forKey: givenKey)
+            defaults.removeObject(forKey: openKey)
+            return "* (Click.)\n* The workshop is closed."
+        default:
+            guard let item = Cosmetic.all.first(where: { $0.code == number }) else { return nil }
+            defaults.set(Set(defaults.stringArray(forKey: givenKey) ?? []).union([number]).sorted(), forKey: givenKey)
+            return "* (Click.)\n* \(item.kind.title): \(item.name) is yours."
+        }
+    }
+
+    static func scrambled(_ digits: String) -> String {
+        var data = Data(digits.utf8)
+        for _ in 0..<5000 { data = Data(SHA256.hash(data: data)) } // slow to guess
+        return data.map { String(format: "%02x", $0) }.joined()
+    }
 }
 
 /// Small surprises of the start screens.

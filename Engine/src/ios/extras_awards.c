@@ -15,17 +15,18 @@
 // A condition is terms joined by &, without spaces. Each is one of
 //   room=a|b*     the player is in one of these rooms; * at the end: whatever follows
 //   object=a|b    one of these is in the room
+//   fades=a|b     one of these is in the room and nearly invisible; looked at in every step
 //   file=a|b      one of these is in the saves folder
 //   beat=22|95    in the very step a battle ended and nobody died: its number (battlegroup in UNDERTALE, encounterno in DELTARUNE)
 //   hits=0        how often the player was hit in that battle; never true if Assist made it easier
 //   has=11        an item carried, UNDERTALE only
 //   name=1, name[45]>=4   any global variable of the game; also <=, > and <
-enum { ROOM, OBJECT, FILES, BEAT, HITS, HAS, VARIABLE };
+enum { ROOM, OBJECT, FILES, BEAT, HITS, HAS, FADES, VARIABLE };
 enum { EQUAL, AT_LEAST, AT_MOST, MORE, LESS };
 #define MOST_TERMS 4
 #define MOST_AWARDS 200
 typedef struct { int32_t kind, compare, index; double number; char name[40], text[160]; AssistName variable; } Term;
-typedef struct { char id[64]; Term terms[MOST_TERMS]; int32_t count; bool done, told; } Watched;
+typedef struct { char id[64]; Term terms[MOST_TERMS]; int32_t count; bool done, told, quick; } Watched;
 
 static Watched* gList;
 static int32_t gCount;
@@ -46,10 +47,10 @@ static bool parseTerm(const char* text, size_t length, Term* term) {
     if (*value == 0 || strlen(value) >= sizeof(term->text)) return false;
     copy[name] = 0;
     strcpy(term->text, value);
-    static const char* const kinds[] = { "room", "object", "file", "beat", "hits", "has" };
+    static const char* const kinds[] = { "room", "object", "file", "beat", "hits", "has", "fades" };
     term->kind = VARIABLE;
     repeat(sizeof(kinds) / sizeof(*kinds), i) if (strcmp(copy, kinds[i]) == 0) term->kind = (int32_t) i;
-    if (term->kind == ROOM || term->kind == OBJECT || term->kind == BEAT) return term->compare == EQUAL;
+    if (term->kind == ROOM || term->kind == OBJECT || term->kind == BEAT || term->kind == FADES) return term->compare == EQUAL;
     if (term->kind == FILES) return term->compare == EQUAL && strpbrk(value, "/\\") == nullptr && strstr(value, "..") == nullptr;
     char* end;
     term->number = strtod(value, &end);
@@ -68,10 +69,12 @@ static bool parseTerm(const char* text, size_t length, Term* term) {
 
 static bool parse(const char* text, size_t length, Watched* award) {
     award->count = 0;
+    award->quick = false;
     for (size_t at = 0; at <= length;) {
         const char* next = memchr(text + at, '&', length - at);
         size_t part = next != nullptr ? (size_t) (next - text) - at : length - at;
         if (award->count == MOST_TERMS || !parseTerm(text + at, part, &award->terms[award->count++])) return false;
+        if (award->terms[award->count - 1].kind == FADES) award->quick = true;
         at += part + 1;
     }
     return award->count > 0;
@@ -135,16 +138,16 @@ static bool isOne(const char* words, const char* value) {
     }
 }
 
-static bool anyThere(Runner* runner, const char* words, bool files) {
+static bool anyThere(Runner* runner, const char* words, int32_t kind) {
     char path[1200];
     struct stat known;
     for (;;) {
         int32_t length = (int32_t) strcspn(words, "|");
-        if (files) {
+        if (kind == FILES) {
             if ((size_t) snprintf(path, sizeof(path), "%s/%.*s", gFolder, length, words) < sizeof(path) && stat(path, &known) == 0) return true;
         } else {
             snprintf(path, sizeof(path), "%.*s", length, words);
-            if (Assist_isThere(runner, path)) return true;
+            if (kind == FADES ? Assist_isFaded(runner, path) : Assist_isThere(runner, path)) return true;
         }
         if (words[length] == 0) return false;
         words += length + 1;
@@ -156,8 +159,7 @@ static bool holds(Runner* runner, Term* term, int32_t beat) {
     char number[16];
     switch (term->kind) {
         case ROOM: return isOne(term->text, runner->currentRoom->name);
-        case OBJECT: return anyThere(runner, term->text, false);
-        case FILES: return anyThere(runner, term->text, true);
+        case OBJECT: case FILES: case FADES: return anyThere(runner, term->text, term->kind);
         case BEAT:
             snprintf(number, sizeof(number), "%d", beat);
             return beat >= 0 && isOne(term->text, number);
@@ -196,10 +198,10 @@ void Awards_afterStep(Runner* runner) {
         beat = g.battle;
     }
     g.fighting = fighting;
-    if (0 > beat && g.tick++ % 15 != 0) return;
+    bool every = 0 <= beat || g.tick++ % 15 == 0;
     repeat(gCount, i) {
         Watched* award = &gList[i];
-        bool all = !award->done;
+        bool all = !award->done && (every || award->quick);
         for (int32_t t = 0; all && t < award->count; t++) all = holds(runner, &award->terms[t], beat);
         if (all) award->done = true;
     }

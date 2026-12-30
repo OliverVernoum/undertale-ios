@@ -24,7 +24,7 @@ tests = ['App/Controls/Tests/KeyQueueTests.swift', 'App/Controls/KeyQueue.swift'
          'App/Shell/DojoRecords.swift', 'App/Shell/UpdateInfo.swift', 'App/Shell/UpdatePack.swift', 'App/Shell/Awards.swift', 'App/Shell/IpaIcon.swift', 'App/Shell/Wardrobe.swift', 'App/Shell/Challenge.swift', 'App/Shell/Moods.swift']
 other = ['App/Info.plist', 'App/Shell/Undertale-Bridging-Header.h', 'Engine/src/ios/bs_bridge.h']
 TYPES = {'.swift': 'sourcecode.swift', '.c': 'sourcecode.c.c', '.m': 'sourcecode.c.objc', '.h': 'sourcecode.c.h', '.plist': 'text.plist.xml', '.xcassets': 'folder.assetcatalog', '.ttf': 'file', '.json': 'text.json'}
-FRAMEWORKS = ['OpenGLES', 'AVFoundation', 'AudioToolbox', 'CoreAudio', 'Foundation', 'QuartzCore', 'GameController', 'CoreMedia', 'CoreVideo']
+FRAMEWORKS = ['OpenGLES', 'AVFoundation', 'AudioToolbox', 'CoreAudio', 'Foundation', 'QuartzCore', 'GameController', 'CoreMedia', 'CoreVideo', 'WebKit']
 
 objs = []
 def add(key, isa, **kw):

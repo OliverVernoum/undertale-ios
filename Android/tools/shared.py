@@ -5,9 +5,11 @@ out.mkdir(parents=True, exist_ok=True)
 for name in ('App/Assets/awards.json', 'App/Assets/phone.json', 'App/Assets/hosts.json', 'App/Assets/walkers.json', 'App/Assets/duets.json', 'App/Assets/moods.json', 'App/Assets/PixelType.ttf', 'Bundled/licences.txt'): shutil.copy(root / name, out)
 
 wardrobe = (root / 'App/Shell/Wardrobe.swift').read_text()
-found = re.findall(r'\.init\(\.(\w+), "(\w+)", "([^"]*)", "([^"]*)"(?:, "(\w+)")?\)', wardrobe)
+found = re.findall(r'\.init\(\.(\w+), "(\w+)", "([^"]*)", "([^"]*)"(?:, "([\w|]+)")?\)', wardrobe)
 assert len(found) == wardrobe.count('.init(.') > 40, 'one was not understood'
-(out / 'wardrobe.json').write_text(json.dumps([dict(kind=k, id=i, name=n, value=v, award=a or None) for k, i, n, v, a in found]))
+order = ['icon', 'soul', 'backdrop', 'song', 'darkSong', 'sounds']
+(out / 'wardrobe.json').write_text(json.dumps([dict(kind=k, id=i, name=n, value=v, award=a or None, code=str(8001 + (order.index(k) + 1) * 100 + [f for f in found if f[0] == k].index((k, i, n, v, a)))) for k, i, n, v, a in found]))
+(out / 'workshop.txt').write_text(re.search(r'static let secret = "(\w{64})"', wardrobe).group(1))
 lines = re.search(r'static let lines = \[(.*?)\n    \]', wardrobe, re.S).group(1)
 (out / 'lines.json').write_text(json.dumps(re.findall(r'"([^"]+)"', lines)))
 

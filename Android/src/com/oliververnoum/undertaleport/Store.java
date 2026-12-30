@@ -223,11 +223,55 @@ final class Store {
         try { return new JSONObject(prefs.getString(key, "{}")); } catch (JSONException e) { return new JSONObject(); }
     }
 
-    /** When it was earned, 0 = not yet. */
-    long earned(String award) { return json("awards.unlocked").optLong(award); }
+    /** When; 0 = not yet. "a|b": the first of them. */
+    long earned(String award) {
+        long first = 0;
+        for (String one : award.split("\\|")) { long time = json("awards.unlocked").optLong(one); if (time != 0 && (first == 0 || time < first)) first = time; }
+        return first;
+    }
+
+    boolean owns(JSONObject item) { return item.isNull("award") || earned(item.optString("award")) != 0 || json("wardrobe.given").has(item.optString("code")); }
+
+    private String trail = "";
+
+    /** Workshop in Wardrobe.swift. Null = a call like any other. */
+    String workshop(String number, String secret) {
+        trail = (trail + number).substring(Math.max(0, trail.length() + number.length() - 12));
+        if (!on("workshop")) {
+            if (trail.length() < 12 || !scrambled(trail).equals(secret)) return null;
+            set("workshop", true);
+            return "* (Click.)\n* The workshop is open. What is locked in the wardrobe shows its number there: call it.\n* 8000 gives everything. 8999 takes it all back and closes the workshop.";
+        }
+        if (number.equals("8999")) {
+            set("wardrobe.given", "{}");
+            set("workshop", false);
+            return "* (Click.)\n* The workshop is closed.";
+        }
+        String got = null;
+        JSONObject given = json("wardrobe.given");
+        for (int i = 0; i < wardrobe.length(); i++) {
+            JSONObject item = wardrobe.optJSONObject(i);
+            if (!number.equals("8000") && !number.equals(item.optString("code"))) continue;
+            try { given.put(item.optString("code"), true); } catch (JSONException e) { throw new IllegalStateException(e); }
+            got = "* (Click.)\n* " + (number.equals("8000") ? "Everything in the wardrobe" : item.optString("name")) + " is yours.";
+        }
+        if (got != null) set("wardrobe.given", given.toString());
+        return got;
+    }
+
+    static String scrambled(String digits) {
+        try {
+            java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] data = digits.getBytes(StandardCharsets.UTF_8);
+            for (int i = 0; i < 5000; i++) data = sha.digest(data);
+            StringBuilder text = new StringBuilder();
+            for (byte b : data) text.append(String.format("%02x", b));
+            return text.toString();
+        } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
 
     JSONObject award(String id) {
-        for (int i = 0; i < awards.length(); i++) if (awards.optJSONObject(i).optString("id").equals(id)) return awards.optJSONObject(i);
+        for (int i = 0; i < awards.length(); i++) if (("|" + id + "|").contains("|" + awards.optJSONObject(i).optString("id") + "|")) return awards.optJSONObject(i);
         return new JSONObject();
     }
 

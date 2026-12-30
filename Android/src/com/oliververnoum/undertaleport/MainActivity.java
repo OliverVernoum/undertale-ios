@@ -454,17 +454,32 @@ public final class MainActivity extends Activity {
         deltarune = run.deltarune;
         fan = run.fan != null;
         if (!fan) discord.playing(run.deltarune, run.battles != null);
+        if (fan && run.fan.isPage()) {
+            web = new WebFight(this, run.fan.folder(store.games()));
+            root.addView(web, 1, new FrameLayout.LayoutParams(1, 1)); // between the picture and the buttons
+            web.post(web.keys);
+            music.update(); // it stops
+        }
         pad.area = run.deltarune ? store.number("lastLook", 6) : store.number("lastArea", 1);
         loading(true);
         pad.layoutGame();
-        gl.queueEvent(() -> game.run = run);
+        if (web == null) gl.queueEvent(() -> game.run = run);
         resume();
     }
+
+    /** Instead of the engine, for a fan fight that is a page. */
+    WebFight web;
 
     void loading(boolean on) { loading.setVisibility(on ? View.VISIBLE : View.GONE); }
 
     void pictureChanged(android.graphics.Rect picture) {
         game.picture = new android.graphics.Rect(picture);
+        if (web != null) {
+            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(picture.width(), picture.height());
+            at.leftMargin = picture.left;
+            at.topMargin = picture.top;
+            web.setLayoutParams(at);
+        }
         gl.requestRender();
     }
 
@@ -485,7 +500,7 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         gl.queueEvent(() -> game.setActive(true));
         playingSince = android.os.SystemClock.elapsedRealtime();
-        gl.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        if (web != null) web.sleep(false); else gl.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         pad.requestFocus();
     }
 
@@ -515,6 +530,7 @@ public final class MainActivity extends Activity {
             store.set("stats.day." + of, Surprises.dayNumber());
             playingSince = 0;
         }
+        if (web != null) web.sleep(true);
         pad.letGo();
         keys.clear();
         fastKey = fastAxis = false;
@@ -530,7 +546,7 @@ public final class MainActivity extends Activity {
         resume();
     }
 
-    void quit() { gl.queueEvent(() -> game.leave(null, null)); }
+    void quit() { if (web != null) left(null, null); else gl.queueEvent(() -> game.leave(null, null)); }
 
     /** The game ended, by itself or not. */
     void left(String error, String result) {
@@ -538,6 +554,11 @@ public final class MainActivity extends Activity {
         inGame = false;
         loading(false);
         rest();
+        if (web != null) {
+            root.removeView(web);
+            web.destroy();
+            web = null;
+        }
         discord.playing(null, false);
         gl.queueEvent(() -> game.run = null);
         gl.requestRender();

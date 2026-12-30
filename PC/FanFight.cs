@@ -12,6 +12,8 @@ namespace PC
     {
         public string Id, Name, InternalName, Folder; // Folder null = not added
         public bool IsRunning;
+        /// <summary>A page with an engine of its own (tools/cats) instead of a data.win. Its fight.txt has the fight's id.</summary>
+        public bool IsPage => InternalName == "";
 
         public static readonly List<FanFight> All = new List<FanFight>();
         public static FanFight With(string id) => All.FirstOrDefault(fight => fight.Id == id);
@@ -26,12 +28,13 @@ namespace PC
             }
         }
 
-        /// <summary>Takes the folder if its data.win is of this fight. Nothing changes otherwise.</summary>
+        /// <summary>Takes the folder if it is of this fight. Nothing changes otherwise.</summary>
         public bool Find(string folder)
         {
             try
             {
-                if (string.IsNullOrEmpty(folder) || NameIn(Path.Combine(folder, "data.win")) != InternalName) return false;
+                if (string.IsNullOrEmpty(folder)) return false;
+                if (IsPage ? !File.Exists(Path.Combine(folder, "index.pck")) || File.ReadAllText(Path.Combine(folder, "fight.txt")).Trim() != Id : NameIn(Path.Combine(folder, "data.win")) != InternalName) return false;
                 Folder = folder;
                 return true;
             }

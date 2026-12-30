@@ -132,7 +132,7 @@ final class Game implements android.opengl.GLSurfaceView.Renderer {
             steps++;
             Engine.beginFrame();
             for (Integer c; (c = typed.poll()) != null;) Engine.text(c);
-            main.keys.flush();
+            main.keys.flush(Engine::key);
             int result = Engine.step(p.width(), p.height(), (float) step);
             feel(Engine.events());
             takeAwards();

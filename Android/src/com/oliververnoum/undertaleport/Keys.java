@@ -27,10 +27,12 @@ final class Keys {
         for (int i = 0; i < 4; i++) set(LEFT + i, (bits >> i & 1) != 0, source);
     }
 
-    synchronized void flush() {
+    interface Taker { void key(int key, boolean down); }
+
+    synchronized void flush(Taker taker) {
         HashSet<Integer> sent = new HashSet<>();
         ArrayList<int[]> later = new ArrayList<>();
-        for (int[] edge : pending) if (sent.add(edge[0])) Engine.key(edge[0], edge[1] == 1); else later.add(edge);
+        for (int[] edge : pending) if (sent.add(edge[0])) taker.key(edge[0], edge[1] == 1); else later.add(edge);
         pending = later;
     }
 

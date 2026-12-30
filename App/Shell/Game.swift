@@ -124,12 +124,15 @@ enum Game: String, CaseIterable, Decodable {
 /// Runs like DELTARUNE does: none of UNDERTALE's extras, a save folder of its own. The Android app has the same list (FanFight.java).
 struct FanFight: Identifiable, Equatable {
     let id, name, detail: String
-    /// The name inside its data.win.
+    /// The name inside its data.win. "" = a page instead of a game of GameMaker's, see WebFight.
     let internalName: String
+    var isPage: Bool { internalName.isEmpty }
+    static let warning = "This fight has flashing lights and disturbing pictures. Its loading takes a moment."
 
     static let all = [
         FanFight(id: "disbelief", name: "Disbelief Papyrus", detail: "UNDERTALE: Disbelief, by FlamesAtGames", internalName: "DISBELIEF"),
         FanFight(id: "scampton", name: "Scampton the Great", detail: "DELTARUNE: Chapter Rewritten, by The Winterer and team", internalName: "Scampton_The_Great"),
+        FanFight(id: "cats", name: "Here Come the Cats", detail: "DELTARUNE, by Paledoptera, with songs by Waitress", internalName: ""),
     ]
 
     var importedFolder: URL { URL.applicationSupportDirectory.appendingPathComponent("Fan/\(id)", isDirectory: true) }
@@ -137,24 +140,28 @@ struct FanFight: Identifiable, Equatable {
     var bundledFolder: URL { Bundle.main.bundleURL.appendingPathComponent("Bundled/fan/\(id)", isDirectory: true) }
     var savesFolder: URL { URL.documentsDirectory.appendingPathComponent("Saves \(name)", isDirectory: true) }
 
-    private static func hasData(_ folder: URL) -> Bool { FileManager.default.fileExists(atPath: folder.appendingPathComponent("data.win").path) }
-    var isImported: Bool { Self.hasData(importedFolder) }
-    var isHere: Bool { isImported || Self.hasData(bundledFolder) }
-    var dataWin: URL { (isImported ? importedFolder : bundledFolder).appendingPathComponent("data.win") }
+    private func hasData(_ folder: URL) -> Bool { FileManager.default.fileExists(atPath: folder.appendingPathComponent(isPage ? "index.pck" : "data.win").path) }
+    var isImported: Bool { hasData(importedFolder) }
+    var isHere: Bool { isImported || hasData(bundledFolder) }
+    var folder: URL { isImported ? importedFolder : bundledFolder }
+    var dataWin: URL { folder.appendingPathComponent("data.win") }
 
     /// What a fan game may bring; programs never.
     static func takes(_ name: String) -> Bool {
         let name = name.lowercased()
-        return ["data.win", "options.ini"].contains(name) || name.hasSuffix(".ogg") || name.hasPrefix("audiogroup") && name.hasSuffix(".dat")
+        return isOfPage(name) || ["data.win", "options.ini"].contains(name) || name.hasSuffix(".ogg") || name.hasPrefix("audiogroup") && name.hasSuffix(".dat")
     }
 
-    /// The names in a zip that belong to the game in it: those beside the first data.win.
+    /// Of a fight that is a page; its fight.txt has the fight's id.
+    static func isOfPage(_ name: String) -> Bool { name == "fight.txt" || name.range(of: #"^index(\.[a-z.]+)?\.(html|js|wasm|pck)$"#, options: .regularExpression) != nil }
+
+    /// The names in a zip that belong to the game in it: those beside the first data.win, or beside a page's fight.txt.
     static func members(of names: [String]) -> [String] {
         let split = names.map { name -> (name: String, folder: String, file: String) in
             let path = name.replacingOccurrences(of: "\\", with: "/") as NSString
             return (name, path.deletingLastPathComponent, path.lastPathComponent)
         }
-        guard let folder = split.first(where: { $0.file.lowercased() == "data.win" })?.folder else { return [] }
+        guard let folder = split.first(where: { ["data.win", "fight.txt"].contains($0.file.lowercased()) })?.folder else { return [] }
         return split.filter { $0.folder == folder && takes($0.file) }.map(\.name)
     }
 }

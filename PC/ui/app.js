@@ -143,7 +143,7 @@ function unlock(ids) {
 /** Earned, but its page was not opened since. */
 const unseen = (id, kind) => setting('awards', {})[id] && !setting('seen.' + kind, {})[id];
 const newAwards = (which = game) => data.awards.filter(a => a.game === which && unseen(a.id, 'awards')).length;
-const newClothes = () => data.wardrobe.filter(entry => entry.award && unseen(entry.award, 'clothes')).length;
+const newClothes = () => data.wardrobe.filter(entry => entry.award?.split('|').some(id => unseen(id, 'clothes'))).length;
 const see = kind => set('seen.' + kind, Object.fromEntries(Object.keys(setting('awards', {})).map(id => [id, true])));
 
 const toasts = [];
@@ -538,7 +538,7 @@ const pages = {
     fans: () => [title('FAN FIGHTS'), item('Back', back), note("Boss fights made by fans, here with their creators' permission. Each is a game of its own, with its own saves."),
         box(...data.fights.map(fight => {
             const mine = state.fans[fight.id] || {}, other = running();
-            return mine.folder ? item(mine.running ? `${fight.name} is running` : fight.name, () => { tune(true); tell('playFan', { id: fight.id }); setTimeout(() => { if (!running()) tune(); }, 4000); }, { icon: 'icon_dojo', roomy: true, disabled: !!other, detail: fight.detail })
+            return mine.folder ? item(mine.running ? `${fight.name} is running` : fight.name, () => { if (!fight.internalName && !confirm('This fight has flashing lights and disturbing pictures. Its loading takes a moment.\n\nStart it?')) return; tune(true); tell('playFan', { id: fight.id }); setTimeout(() => { if (!running()) tune(); }, 4000); }, { icon: 'icon_dojo', roomy: true, disabled: !!other, detail: fight.detail })
                 : item(`Add ${fight.name}`, () => tell('chooseFan', { id: fight.id }), { roomy: true, detail: fight.detail + '\n' + (takesZips() ? addHint : 'Click to choose its folder.') });
         })),
         note(takesZips() ? 'These are your own copies.' : 'These are your own copies. If you have a zip, unpack it first, then choose the folder with data.win in it. To choose another folder later, use Settings.')],
@@ -556,7 +556,7 @@ const pages = {
 
     wardrobe: () => {
         const earned = setting('awards', {}), kinds = [['icon', "Window's icon"], ['soul', "Soul's colour"], ['backdrop', 'Backdrop'], ['song', "Song of UNDERTALE's menus"], ['darkSong', "Song of DELTARUNE's menus"], ['sounds', 'Sounds of the menus']];
-        const free = entry => { const award = data.awards.find(a => a.id === entry.award); return !award || earned[award.id] || !isHere(award) ? null : award; };
+        const free = entry => { if (setting('wardrobe.given', {})[entry.code]) return null; const awards = data.awards.filter(a => entry.award?.split('|').includes(a.id)); return awards.some(a => earned[a.id] || !isHere(a)) ? null : awards[0]; };
         const possible = entry => entry.kind !== 'backdrop' || !entry.value || entry.value === 'black' || lookFor(entry.value);
         const reacts = reacted;
         reacted = false;
@@ -564,7 +564,7 @@ const pages = {
             ...kinds.flatMap(([kind, name]) => [h('h2', {}, name), box(...data.wardrobe.filter(entry => entry.kind === kind && possible(entry)).map(entry => {
                 const award = free(entry), mine = worn(kind) === entry;
                 return item(award ? '???' : entry.name, () => { if (award) return; reacted = true; set('wear.' + kind, entry.id); dress(); tune(); render(); if (kind === 'sounds') blip(1); },
-                    { boxed: false, chosen: mine, mark: mine ? '*' : null, detail: award ? `For "${award.title}": ${award.text}` : null, picture: kind === 'icon' && !award && 'icon_' + entry.id, icon: award ? 'icon_lock' : null });
+                    { boxed: false, chosen: mine, mark: mine ? '*' : null, detail: award && setting('workshop', false) ? `${entry.name}: call ${entry.code}` : award ? `For "${award.title}": ${award.text}` : null, picture: kind === 'icon' && !award && 'icon_' + entry.id, icon: award ? 'icon_lock' : null });
             }))])];
     },
 
@@ -614,6 +614,7 @@ const pages = {
             else if (dialled.length < 4) heard = '* (It wants four digits.)';
             else {
                 const found = data.phone[dialled], answered = { ...setting('phone', {}) };
+                workshop(dialled).then(line => { if (line) { heard = line; render(); } });
                 heard = found?.text || '* It rings for a long time.\n* Nobody picks up.';
                 call(found?.sounds || ['0 snd_phone'], found?.songs || []);
                 if (found) { answered[dialled] = true; set('phone', answered); }
@@ -626,6 +627,25 @@ const pages = {
         return [title('PHONE'), item('Hang up', back), box(h('div', { className: 'number' }, dialled.padEnd(4, '-')), h('div', { className: 'keys' }, ...['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'Call'].map(key => item(key, () => press(key))))), box(h('p', { style: 'white-space:pre-wrap;margin:0' }, heard))];
     },
 };
+
+// Workshop in Wardrobe.swift
+let trail = '';
+async function workshop(number) {
+    trail = (trail + number).slice(-12);
+    if (!setting('workshop', false)) {
+        if (trail.length < 12) return null;
+        let bytes = new TextEncoder().encode(trail);
+        for (let i = 0; i < 5000; i++) bytes = await crypto.subtle.digest('SHA-256', bytes);
+        if ([...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('') !== (await (await fetch('data/workshop.txt')).text()).trim()) return null;
+        set('workshop', true);
+        return '* (Click.)\n* The workshop is open. What is locked in the wardrobe shows its number there: call it.\n* 8000 gives everything. 8999 takes it all back and closes the workshop.';
+    }
+    if (number === '8999') { set('wardrobe.given', {}); set('workshop', false); return '* (Click.)\n* The workshop is closed.'; }
+    const got = data.wardrobe.filter(entry => number === '8000' || number === entry.code);
+    if (!got.length) return null;
+    set('wardrobe.given', { ...setting('wardrobe.given', {}), ...Object.fromEntries(got.map(entry => [entry.code, true])) });
+    return `* (Click.)\n* ${number === '8000' ? 'Everything in the wardrobe' : got[0].name} is yours.`;
+}
 
 function dog() {
     const picture = h('img', { src: art('dog1'), alt: '', height: 60 });
@@ -874,7 +894,21 @@ function pad() {
     for (const [name, is] of Object.entries(down)) { if (is && !held[name] && ours) key(name); held[name] = is; }
 }
 
+// A fan fight that is a page, over the menus
+function showFight(address) {
+    const frame = h('iframe', { id: 'fight', src: address, allow: 'gamepad; autoplay; fullscreen' });
+    frame.onload = () => frame.focus();
+    document.body.append(frame);
+}
+function endFight(error) { $('fight')?.remove(); tell('fanEnded', { error }); }
+addEventListener('message', event => {
+    const what = event.origin === 'https://fight.local' && event.data?.fight;
+    if (what === 'started') $('fight')?.focus();
+    else if (what) endFight(what === 'ended' ? '' : what);
+});
+
 function news(change) {
+    if (change.fightPage) { showFight(change.fightPage); delete change.fightPage; }
     const wasRunning = running(), folders = JSON.stringify([state.games.undertale.folder, state.games.deltarune.folder, state.games.deltarune.chapters]);
     if (change.toast) { toast(change.toast); return; }
     if ('busy' in change) { state.busy = change.busy; $('drop').textContent = change.busy; $('drop').hidden = !change.busy; return; }

@@ -269,6 +269,10 @@ static Instance* instanceOf(Runner* runner, const char* object) {
 }
 
 bool Assist_isThere(Runner* runner, const char* object) { return instanceOf(runner, object) != nullptr; }
+bool Assist_isFaded(Runner* runner, const char* object) {
+    Instance* one = instanceOf(runner, object);
+    return one != nullptr && 0.5 > one->imageAlpha;
+}
 
 static bool blocked(Runner* runner, Instance* hero) {
     ptrdiff_t slot = shgeti(runner->assetsByName, "obj_solidparent");

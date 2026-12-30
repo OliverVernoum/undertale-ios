@@ -240,7 +240,7 @@ final class Pad extends View {
         for (int i = OK; i <= MENU; i++) drawSpot(canvas, i, look);
         if (!handheld) paint.setAlpha(Math.max(102, paint.getAlpha()));
         drawSpot(canvas, PAUSE, look);
-        if (main.store.on("controls.fast", true)) drawFast(canvas, look);
+        if (main.web == null && main.store.on("controls.fast", true)) drawFast(canvas, look);
         paint.setAlpha(255);
     }
 
@@ -383,7 +383,7 @@ final class Pad extends View {
         int best = -1;
         float nearest = Float.MAX_VALUE;
         for (int i = 0; i < 6; i++) {
-            if (!controls && i != PAUSE || i == FAST && !main.store.on("controls.fast", true)) continue;
+            if (!controls && i != PAUSE || i == FAST && (main.web != null || !main.store.on("controls.fast", true))) continue;
             float distance = (float) Math.hypot(x - cx[i], y - cy[i]) - size[i] / 2; // a little beside it counts too
             if (distance < (i == DPAD ? 18 : 10) * dp && distance < nearest) { nearest = distance; best = i; }
         }

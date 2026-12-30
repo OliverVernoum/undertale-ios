@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>HERE COME THE CATS</title>
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+canvas { display: block; outline: none; }
+#says { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font: 18px monospace; pointer-events: none; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="says">0%</div>
+<script src="$GODOT_URL"></script>
+<script>
+// The page of the fight inside the apps. host(what): 'started', 'ended' or 'error: ...', to whichever app it is in. It never leaves its own files
+const says = document.getElementById('says'), canvas = document.getElementById('canvas');
+const host = what => { window.webkit?.messageHandlers?.fight?.postMessage(what); window.fightHost?.say(what); if (parent !== window) parent.postMessage({ fight: what }, '*'); (window.said ??= []).push(what); };
+window.open = () => null; // a link to a video
+// key(37, true): from the app's own buttons, a virtual key code. Godot listens on the canvas
+const keys = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 90: 'z', 88: 'x', 67: 'c' };
+window.key = (keyCode, down) => { const key = keys[keyCode]; if (key) canvas.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key, code: keyCode > 40 ? 'Key' + key.toUpperCase() : key, keyCode, bubbles: true, cancelable: true })); };
+if (window.webkit?.messageHandlers?.fight || window.fightHost) navigator.getGamepads = () => []; // the phone apps read controllers themselves
+// Sound may only start once somebody touched something; the app's buttons are outside of this page
+const contexts = [], Context = window.AudioContext || window.webkitAudioContext;
+window.AudioContext = class extends Context { constructor(...a) { super(...a); contexts.push(this); } };
+window.wake = () => asleep === null && contexts.forEach(one => one.state !== 'running' && one.resume());
+// While the app's menu is up no picture is made and the game's clock stands still, or the fight would jump ahead of its song
+const clock = performance.now.bind(performance), frame = requestAnimationFrame.bind(window), waiting = [];
+let asleep = null, slept = 0;
+performance.now = () => (asleep ?? clock()) - slept;
+window.requestAnimationFrame = draw => frame(() => asleep === null ? draw(performance.now()) : waiting.push(draw));
+window.sleep = on => {
+    if (on === (asleep !== null)) return;
+    if (on) { for (const one in keys) key(+one, false); asleep = clock(); contexts.forEach(one => one.suspend()); return; }
+    slept += clock() - asleep;
+    asleep = null;
+    wake();
+    waiting.splice(0).forEach(requestAnimationFrame);
+};
+for (const kind of ['keydown', 'pointerdown']) addEventListener(kind, wake, true);
+const engine = new Engine($GODOT_CONFIG);
+engine.startGame({ onProgress: (now, all) => { if (all) says.textContent = Math.floor(100 * now / all) + '%'; }, onExit: () => host('ended') })
+    .then(() => { says.remove(); canvas.focus(); wake(); host('started'); }, wrong => { says.textContent = 'This fight could not start: ' + (wrong.message || wrong); host('error: ' + (wrong.message || wrong)); });
+</script>
+</body>
+</html>

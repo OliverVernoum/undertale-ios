@@ -10,11 +10,12 @@ extension GameLibrary {
             defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
             GL.makeCurrent()
             var name = [CChar](repeating: 0, count: 128)
-            guard bs_probe(staged.appendingPathComponent("data.win").path, &name, Int32(name.count)) != 0 else {
+            let page = try? String(contentsOf: staged.appendingPathComponent("fight.txt"), encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard page != nil || bs_probe(staged.appendingPathComponent("data.win").path, &name, Int32(name.count)) != 0 else {
                 throw ShellError("The data.win in it cannot be read by this app.")
             }
-            let found = name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
-            guard let fight = FanFight.all.first(where: { $0.internalName == found }) else {
+            let found = page ?? name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+            guard let fight = FanFight.all.first(where: { $0.isPage ? $0.id == page : page == nil && $0.internalName == found }) else {
                 throw ShellError("This is not one of the fights on this page (found \"\(found)\").")
             }
             try excludeFromBackup(staged)
@@ -34,7 +35,7 @@ extension GameLibrary {
             do {
                 if (try? source.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
                     let files = try folderFiles(source).filter { FanFight.takes($0.lastPathComponent) }
-                    guard files.contains(where: { $0.lastPathComponent.lowercased() == "data.win" }) else { throw ShellError("There is no data.win in that folder.") }
+                    guard files.contains(where: { ["data.win", "fight.txt"].contains($0.lastPathComponent.lowercased()) }) else { throw ShellError("There is no data.win in that folder.") }
                     for file in files {
                         try coordinatedRead(file) { try FileManager.default.copyItem(at: $0, to: staged.appendingPathComponent(file.lastPathComponent.lowercased())) }
                     }
@@ -75,6 +76,7 @@ struct FanFightsView: View {
     @State private var picking = false
     @State private var copying = false
     @State private var message: String?
+    @State private var warning: FanFight?
 
     var body: some View {
         PixelScreen(title: "FAN FIGHTS", back: { if !copying { close() } }, scene: .ruins) {
@@ -82,7 +84,7 @@ struct FanFightsView: View {
                 Text("Boss fights made by fans, here with their creators' permission. Each is a game of its own, with its own saves.").font(Theme.font(.body))
                 ForEach(FanFight.all) { fight in
                     if fight.isHere {
-                        PixelButton(title: fight.name, detail: fight.detail, icon: "icon_dojo", roomy: true) { play(fight) }
+                        PixelButton(title: fight.name, detail: fight.detail, icon: "icon_dojo", roomy: true) { if fight.isPage { warning = fight } else { play(fight) } }
                     } else {
                         Text("\(fight.name)\n\(fight.detail)\nNot added yet.").font(Theme.font(.body)).foregroundStyle(.gray)
                     }
@@ -95,6 +97,8 @@ struct FanFightsView: View {
         }
         .disabled(copying)
         .pixelDialog(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } }), message: message ?? "", choices: [DialogChoice("OK")])
+        .pixelDialog(isPresented: Binding(get: { warning != nil }, set: { if !$0 { warning = nil } }), message: FanFight.warning,
+                     choices: [DialogChoice("Start") { [warning] in if let warning { play(warning) } }, DialogChoice("Cancel")])
         .fileImporter(isPresented: $picking, allowedContentTypes: [.zip, .folder]) { result in
             switch result {
             case .success(let url):

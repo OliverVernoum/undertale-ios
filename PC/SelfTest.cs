@@ -101,6 +101,15 @@ namespace PC
             Same(File.Exists(Path.Combine(fight.Folder, "x.exe")), false); // no program is taken
             Add(Data(fight.InternalName), "data.win", "y.ogg"); // again: only the new one stays
             Same(Directory.GetFiles(fight.Folder, "*", SearchOption.AllDirectories).Length, 2);
+            var cats = FanFight.With("cats");
+            Refused(null, "c/fight.txt", "c/index.pck"); // of some other fight: its fight.txt does not say cats
+            cats.Folder = null;
+            var pages = Path.Combine(folder, "pages.zip");
+            using (var to = ZipFile.Open(pages, ZipArchiveMode.Create))
+                foreach (var name in new[] { "c/fight.txt", "c/index.html", "c/index.pck", "c/evil.dll" }) using (var entry = new StreamWriter(to.CreateEntry(name).Open())) entry.Write("cats\n");
+            Same(string.Join(",", Extras.Add(pages, path => false).Added), cats.Name);
+            Same(cats.Folder, Path.Combine(Extras.Fights, "cats"));
+            Same(Directory.GetFiles(cats.Folder).Length, 3);
             foreach (var game in Installed.Both) game.Folder = null;
             Same(string.Join(",", Add(Data("UNDERTALE"), songs.Concat(new[] { "UT/data.win", "UT/UNDERTALE.exe" }).ToArray()).Added), "UNDERTALE");
             Same(Installed.Undertale.Folder, Path.Combine(Extras.Games, "undertale"));

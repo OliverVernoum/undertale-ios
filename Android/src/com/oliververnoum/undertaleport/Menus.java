@@ -82,7 +82,12 @@ final class Menus {
             .text("Boss fights made by fans, here with their creators' permission. Each is a game of its own, with its own saves.", Art.WHITE);
         for (FanFight fight : FanFight.ALL) {
             if (!fight.data(store.games()).isFile()) { page.text(fight.name + "\n" + fight.detail + "\nNot added yet.", Art.GREY); continue; }
-            page.roomy(fight.name, "icon_dojo", fight.detail, () -> { Game.Run run = new Game.Run(); run.deltarune = true; run.fan = fight; main.begin(run); });
+            page.roomy(fight.name, "icon_dojo", fight.detail, () -> {
+                Game.Run run = new Game.Run();
+                run.deltarune = true;
+                run.fan = fight;
+                if (fight.isPage()) main.ask(FanFight.WARNING, "Start", () -> main.begin(run)); else main.begin(run);
+            });
         }
         page.box(null).button("Add a fan fight", "From its zip", main::pickFan);
         return page.end("Back");
@@ -268,7 +273,8 @@ final class Menus {
             else {
                 boolean[] enough = new boolean[1];
                 JSONObject call = store.call(number, () -> enough[0] = true);
-                heard = call.optString("text");
+                String shop = store.workshop(number, store.asset("workshop.txt"));
+                heard = shop != null ? shop : call.optString("text");
                 main.music.call(call);
                 three = enough[0];
                 number = "";
@@ -287,7 +293,7 @@ final class Menus {
         page.button("Resume", minutes > 0 ? minutes + (minutes == 1 ? " minute this time" : " minutes this time") : null, main::resume);
         if (!main.deltarune) page.button("Mods and extras", null, () -> main.open(this::extras));
         page.button("Settings", null, () -> main.open(this::settings));
-        if (!main.tv) page.button("Take a photo", null, main::photo); // a television shows no gallery
+        if (!main.tv && main.web == null) page.button("Take a photo", null, main::photo); // a television shows no gallery
         if (battle) {
             page.button("Restart battle", null, main::restartBattle);
             page.button("Quit to Dojo", null, () -> { fought(4, 0); main.quit(); });
@@ -550,7 +556,7 @@ final class Menus {
         int have = 0;
         for (int i = 0; i < store.wardrobe.length(); i++) {
             JSONObject item = store.wardrobe.optJSONObject(i);
-            if (item.isNull("award") || store.earned(item.optString("award")) != 0) have++;
+            if (store.owns(item)) have++;
         }
         Page page = host(page("WARDROBE", "marsh"), main.deltarune && main.pictures.get("talk_spr_face_flowery_0") != null ? "wardrobe.deltarune" : "wardrobe", chose).box(null).text(have + " of " + store.wardrobe.length(), Art.YELLOW).bar(have, store.wardrobe.length());
         page.left = () -> store.looked("wardrobe");
@@ -563,12 +569,12 @@ final class Menus {
             if (icons) page.button("Put it on the home screen", null, main.pictures::putIcon);
             String worn = store.worn(kind[0]).optString("id");
             List<JSONObject> items = new ArrayList<>(), locked = new ArrayList<>();
-            for (JSONObject item : store.cosmetics(kind[0])) (item.isNull("award") || store.earned(item.optString("award")) != 0 ? items : locked).add(item);
-            items.addAll(locked.subList(0, Math.min(2, locked.size()))); // the rest is a surprise
+            for (JSONObject item : store.cosmetics(kind[0])) (store.owns(item) ? items : locked).add(item);
+            items.addAll(locked.subList(0, Math.min(store.on("workshop") ? 99 : 2, locked.size()))); // the rest is a surprise
             for (JSONObject item : items) {
                 String award = item.isNull("award") ? null : item.optString("award");
-                boolean open = award == null || store.earned(award) != 0, chosen = worn.equals(item.optString("id"));
-                page.line(open ? picture(kind[0], item, award) : null, !open ? "icon_lock" : kind[0].endsWith("ong") ? "icon_note" : kind[0].equals("sounds") ? "icon_sound" : "icon_extras", open ? item.optString("name") : "???", open ? null : hint(award), chosen ? "*" : open && store.isNew(award, "wardrobe") ? "NEW" : null, chosen, () -> {
+                boolean open = store.owns(item), chosen = worn.equals(item.optString("id"));
+                page.line(open ? picture(kind[0], item, award) : null, !open ? "icon_lock" : kind[0].endsWith("ong") ? "icon_note" : kind[0].equals("sounds") ? "icon_sound" : "icon_extras", open ? item.optString("name") : "???", open ? null : store.on("workshop") ? item.optString("name") + ": call " + item.optString("code") : hint(award), chosen ? "*" : open && store.isNew(award, "wardrobe") ? "NEW" : null, chosen, () -> {
                     if (!open) return;
                     store.set("wardrobe." + kind[0], item.optString("id"));
                     chose = true;
@@ -577,7 +583,7 @@ final class Menus {
                     if (icons) main.pictures.putIcon();
                 });
             }
-            if (locked.size() > 2) page.text("and " + (locked.size() - 2) + " more to earn", Art.GREY);
+            if (locked.size() > 2 && !store.on("workshop")) page.text("and " + (locked.size() - 2) + " more to earn", Art.GREY);
             if (icons) page.note("Android fixes the app's own icon when it is installed, and an update brings a plain heart. So yours is a second icon that opens the game: it changes when you choose here, and updates leave it alone. You can take the other one off the home screen.");
         }
         return page.end("Back");
@@ -590,7 +596,7 @@ final class Menus {
             case "icon": return value.isEmpty() ? main.art.heart(0, false) : main.pictures.get("icon_" + item.optString("id"));
             case "soul": return value.equals("rainbow") ? null : main.art.heart(value.isEmpty() ? 0 : Integer.parseInt(value, 16), false);
             case "backdrop": return value.isEmpty() || value.equals("black") ? null : value.startsWith("wall") ? main.art.get("wall", Integer.parseInt(value.substring(4))) : main.art.get("scene_" + value, 0);
-            default: return award == null ? null : main.pictures.get(award);
+            default: return award == null ? null : main.pictures.get(store.award(award).optString("id"));
         }
     }
 

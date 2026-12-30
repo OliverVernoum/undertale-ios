@@ -22,6 +22,9 @@ home() {
   key DPAD_CENTER
 }
 for page in awards wardrobe extras settings saves fans phone; do home $page; shot $page; key BACK; sleep 1; done
+# The stand-in of the fight that is a page: with its buttons, in the pause menu and back
+home fans; open 1; shot cats-asks; key DPAD_CENTER; sleep 9; key Z X DPAD_LEFT; shot cats; adb shell input keyevent BACK; sleep 6; shot cats-paused; key DPAD_CENTER; shot cats-on; adb shell input keyevent BACK; sleep 1
+for n in $(seq 1 9); do key DPAD_DOWN; done; key DPAD_CENTER; sleep 1; key DPAD_CENTER; shot cats-left; key BACK; sleep 1
 home phone; for n in 1 2 3 4; do key DPAD_CENTER; done; key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; shot call; key BACK; sleep 1
 home dog; sleep 3; shot dog; key BACK; sleep 1
 home extras; for n in $(seq 1 30); do key DPAD_DOWN; done; key DPAD_UP DPAD_CENTER; shot fun; key BACK; sleep 1

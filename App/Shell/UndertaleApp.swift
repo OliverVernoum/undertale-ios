@@ -130,6 +130,7 @@ extension AppModel {
             screen = .wardrobe
         case "phone": screen = .phone
         case "fan-fights": screen = .fanFights
+        case "cats": screen = .fan(FanFight.all.last!)
         case "garden":
             game = .deltarune
             screen = .garden

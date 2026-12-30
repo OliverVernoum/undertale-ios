@@ -64,6 +64,7 @@
   {"id": "dr_titan", "game": "deltarune", "icon": "4 spr_titan_star_idle 0", "title": "Light in the Dark", "text": "Finish the fight with the Titan.", "when": "beat=175"},
   {"id": "dr_flowery", "game": "deltarune", "icon": "5 spr_flowery_float 0", "title": "Last Petal", "text": "Finish the fight with Flowery.", "when": "beat=225"},
   {"id": "dr_jevil", "game": "deltarune", "icon": "1 spr_jokerhead 0", "title": "Chaos, Chaos", "text": "Win against the prisoner under Card Castle.", "when": "beat=25", "hidden": true},
+  {"id": "dr_friend", "game": "deltarune", "icon": "2 IMAGE_FRIEND 0", "title": "Hello, FRIEND", "text": "Turn around in the mansion, and see who was behind you.", "when": "room=room_dw_mansion_b_west_2f&fades=DEVICE_FRIEND", "hidden": true},
   {"id": "dr_neo", "game": "deltarune", "icon": "2 spr_sneo_head 0", "title": "Strings Attached", "text": "Win against the puppet in the basement.", "when": "beat=61", "hidden": true},
   {"id": "dr_knight", "game": "deltarune", "icon": "3 spr_roaringknight_front 0", "title": "Unwritten", "text": "Win the fight you are meant to lose.", "when": "chapter=3&flag[1047]=1", "hidden": true},
   {"id": "dr_hammer", "game": "deltarune", "icon": "4 spr_gerson_bow 0", "title": "Old Man's Pupil", "text": "Win against the Hammer of Justice.", "when": "beat=160", "hidden": true},

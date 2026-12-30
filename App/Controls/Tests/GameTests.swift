@@ -383,10 +383,28 @@ final class GameTests: XCTestCase {
 
     // MARK: Achievements
 
+    func testWorkshop() {
+        let defaults = UserDefaults(suiteName: "workshop-test")!
+        defaults.removePersistentDomain(forName: "workshop-test")
+        let secret = Workshop.scrambled("000011112222")
+        for number in ["8000", "0000", "1111"] { XCTAssertNil(Workshop.call(number, secret: secret, in: defaults)) }
+        XCTAssertNotNil(Workshop.call("2222", secret: secret, in: defaults))
+        let friend = Cosmetic.all.first { $0.id == "friend" }!
+        XCTAssertNotNil(Workshop.call(friend.code, in: defaults))
+        XCTAssertEqual(defaults.stringArray(forKey: "wardrobe.given"), [friend.code])
+        XCTAssertNil(Workshop.call("1225", in: defaults))
+        XCTAssertNotNil(Workshop.call("8999", in: defaults))
+        XCTAssertNil(Workshop.call(friend.code, in: defaults))
+        XCTAssertNil(defaults.stringArray(forKey: "wardrobe.given"))
+        XCTAssertEqual(Set(Cosmetic.all.map(\.code)).count, Cosmetic.all.count)
+        XCTAssertEqual(Cosmetic.all[0].code, "8101")
+    }
+
     func testFanFights() {
         XCTAssertEqual(FanFight.members(of: ["a/", "a/game.exe", "a/Audiogroup1.dat", "a\\data.win", "b/x.ogg", "a/x.ogg", "a/y.dll"]), ["a/Audiogroup1.dat", "a\\data.win", "a/x.ogg"])
         XCTAssertEqual(FanFight.members(of: ["data.win", "options.ini", "sub/options.ini"]), ["data.win", "options.ini"])
         XCTAssertEqual(FanFight.members(of: ["readme.txt"]), [])
+        XCTAssertEqual(FanFight.members(of: ["c/fight.txt", "c/index.html", "c/index.audio.worklet.js", "c/index.pck", "c/other.html", "index.js"]), ["c/fight.txt", "c/index.html", "c/index.audio.worklet.js", "c/index.pck"])
         XCTAssertEqual(Set(FanFight.all.map(\.id)).count, FanFight.all.count)
         let saves = FanFight.all.map(\.savesFolder) + Game.allCases.map(\.savesFolder)
         XCTAssertEqual(Set(saves).count, saves.count)

@@ -35,6 +35,8 @@ final class GameViewController: UIViewController {
     private let dojo: DojoRun?
     private let fan: FanFight?
     private var scratch: URL?
+    /// Instead of the engine, for a fan fight that is a page.
+    private var web: WebFight?
     private let onExit: (String?) -> Void
 
     private let textInput = TextEntryView(frame: .zero)
@@ -110,6 +112,13 @@ final class GameViewController: UIViewController {
         view.addSubview(handheld)
         view.addSubview(textInput)
         view.addSubview(gameView)
+        if let fan, fan.isPage {
+            let web = WebFight(folder: fan.folder) { [weak self] what in
+                if what == "started" { self?.loadingLabel.isHidden = true } else { self?.leave(error: what == "ended" ? nil : "\(fan.name): \(what)") }
+            }
+            view.addSubview(web.view)
+            self.web = web
+        }
         previewPicture.backgroundColor = .gray
         previewPicture.isHidden = preview == nil
         view.addSubview(previewPicture)
@@ -195,6 +204,7 @@ final class GameViewController: UIViewController {
         let place = Self.place(in: safe, portrait: portrait, isPad: isPad, scale: max(1, traitCollection.displayScale), controls: !controls.isHidden, settings: settings, game: game)
         let border = place.border, isHandheld = place.handheld
         gameView.frame = place.picture
+        web?.view.frame = place.picture
         let look = !game.hasUndertaleFeatures ? lookArea
             : settings.portraitLook > 0 ? settings.portraitLook : area
         handheld.isHidden = !isHandheld
@@ -230,7 +240,7 @@ final class GameViewController: UIViewController {
             fastButton.frame = pauseButton.frame.offsetBy(dx: portrait ? -size - 8 : 0, dy: portrait ? 0 : size + 8)
         }
         fastButton.setImage(Art.fast(area: isHandheld ? look : 0), for: .normal)
-        fastButton.isHidden = !settings.fastButton || controls.isHidden || editOnly || editingLayout
+        fastButton.isHidden = !settings.fastButton || controls.isHidden || editOnly || editingLayout || web != nil
         if fastButton.isHidden { fastTouched = false }
         loadingLabel.sizeToFit()
         loadingLabel.center = gameView.center
@@ -266,7 +276,7 @@ final class GameViewController: UIViewController {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard settings.touchMenus, menuTouch == nil, let touch = touches.first,
+        guard web == nil, settings.touchMenus, menuTouch == nil, let touch = touches.first,
               controls.pictureFrame.contains(touch.location(in: view)) else { return }
         let start = touch.location(in: view)
         // Without a menu there is nothing to aim at, and the bar of FIGHT needs the very moment.
@@ -499,6 +509,7 @@ final class GameViewController: UIViewController {
         gameView.frozen = !shouldRun // A rotation while stopped scales the last picture instead of losing it.
         UIApplication.shared.isIdleTimerDisabled = shouldRun
         GL.makeCurrent()
+        web?.sleep(!shouldRun)
         if shouldRun {
             MenuFocus.clearAll()
             InputHub.shared.releaseAll() // Input made while paused must not replay.
@@ -534,6 +545,11 @@ final class GameViewController: UIViewController {
 
     @objc private func tick(_ link: CADisplayLink) {
         guard running else { return }
+        if let web {
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30) // the fight's own, so that it sees every tap
+            InputHub.shared.flush(to: web.key)
+            return
+        }
         GL.makeCurrent()
         if !bs_is_running() {
             startEngine()
@@ -729,6 +745,7 @@ final class GameViewController: UIViewController {
         removePauseMenu()
         updateRunState()
         cancellables.removeAll()
+        web?.stop()
         GL.makeCurrent()
         stopEngine()
         gameView.destroy()
@@ -805,6 +822,10 @@ final class GameViewController: UIViewController {
 
     /// The game goes on for a moment, without sound, for a fresh picture: the last one is gone once it was shown.
     private func takePhoto() {
+        if let web {
+            web.view.takeSnapshot(with: nil) { [weak self] picture, _ in if let picture { self?.show(photo: picture) } }
+            return
+        }
         guard bs_is_running(), gameView.pixelWidth > 0 else { return }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("game.png")
         GL.makeCurrent()
@@ -814,6 +835,10 @@ final class GameViewController: UIViewController {
             if bs_step_and_draw(gameView.pixelWidth, gameView.pixelHeight, 1 / 30) == BS_FRAME_PRESENT { gameView.present() }
         }
         guard bs_photo_done() == 1, let data = try? Data(contentsOf: file), let picture = UIImage(data: data) else { return }
+        show(photo: picture)
+    }
+
+    private func show(photo picture: UIImage) {
         let look = !game.hasUndertaleFeatures ? lookArea : area
         present(UIHostingController(rootView: PhotoView(picture: picture, line: HandheldView.line(look)) { [weak self] in self?.dismiss(animated: true) }), animated: true)
     }

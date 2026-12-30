@@ -21,6 +21,7 @@ bool Assist_saveWall(Runner* runner, int32_t area, const char* path); // mapped 
 typedef struct { const char* name; int32_t id; int32_t wait; } AssistName;
 bool Assist_global(Runner* runner, AssistName* name, int32_t index, double* number); // false if there is no such number
 bool Assist_isThere(Runner* runner, const char* object); // active in this room
+bool Assist_isFaded(Runner* runner, const char* object); // there, but less than half visible
 bool Assist_wasHurt(void); // in the step before
 bool Assist_eases(void);   // hits are made easier to take
 #endif

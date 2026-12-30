@@ -24,5 +24,6 @@
  "green": "5 spr_miniface_green 0",
  "pink": "5 spr_pink_front 0",
  "queen": "2 spr_face_queen 0",
- "spamton": "2 spr_shop_spamton0 0"
+ "spamton": "2 spr_shop_spamton0 0",
+ "friend": "2 IMAGE_FRIEND 0"
 }

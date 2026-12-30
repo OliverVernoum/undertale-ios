@@ -131,7 +131,7 @@ struct PhoneView: View {
         case "Call":
             guard number.count == 4 else { return line = "* (A phone number here has four digits.)" }
             let answer = Phone.call(number)
-            line = answer.call.text
+            line = Workshop.call(number) ?? answer.call.text
             MenuMusic.shared.call(answer.call)
             if number == "5276" { AwardCenter.shared.findSecret("dr_jarona") }
             number = ""
@@ -220,9 +220,9 @@ enum News {
     /// What is there before the first look is not new.
     static func start() { for page in ["awards", "wardrobe"] where UserDefaults.standard.object(forKey: "seen." + page) == nil { look(at: page) } }
 
-    static func isNew(_ award: String?, on page: String) -> Bool { award.flatMap { AwardCenter.shared.unlocked[$0] }.map { $0 > seen(page) } ?? false }
+    static func isNew(_ award: String, on page: String) -> Bool { AwardCenter.shared.unlocked[award].map { $0 > seen(page) } ?? false }
     static func awards(of game: Game) -> Int { AwardCenter.shared.all.filter { $0.game == game && isNew($0.id, on: "awards") }.count }
-    static var clothes: Int { Cosmetic.all.filter { ($0.kind != .icon || Art.fromGame) && isNew($0.award, on: "wardrobe") }.count }
+    static var clothes: Int { Cosmetic.all.filter { ($0.kind != .icon || Art.fromGame) && $0.awards.contains { isNew($0, on: "wardrobe") } }.count }
     static func mark(_ count: Int) -> String? { count > 0 ? "\(count) new" : nil }
 }
 

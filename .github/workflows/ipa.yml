@@ -67,6 +67,7 @@ jobs:
           Image.new('RGBA', (16, 16), (255, 214, 64, 255)).save('pack/cursor_heart.png')
           open('pack/lists.json', 'w').write('{\"areas\": {\"4\": [40, 220, 90]}, \"rushes\": {\"undertale\": [{\"name\": \"Pack rush\", \"fights\": [\"Toriel\", \"Papyrus\"]}]}}')"
           python3 tools/check_awards.py
+          python3 tools/cats/stand_in.py "$app/Bundled/fan/cats"
           echo '[{"id": "ut_pack", "game": "undertale", "title": "From a pack", "text": "Added by an update file.", "wins": 3}]' > pack/awards.json
           echo 'spr_torielboss* crack 2 20 40 60 80 1' > pack/marks.txt
           python3 tools/make_pack.py pack "$PWD/test.utpack" "Test pack" 2 "Only for this picture."
@@ -80,7 +81,7 @@ jobs:
               xcrun simctl io "$device" screenshot "out/${device%% *}-$name.png"
             }
             perl -e 'alarm 60; exec @ARGV' xcrun simctl launch --console-pty "$device" "$id" -videotest YES | tee out/video.log || true
-            for screen in home extras settings controls controls-settings dojo mods about saves awards wardrobe phone door pause chooser deltarune-home deltarune-dojo deltarune-saves; do shot $screen -screen $screen; done
+            for screen in home extras settings controls controls-settings dojo mods about saves awards wardrobe phone door pause chooser deltarune-home deltarune-dojo deltarune-saves fan-fights cats; do shot $screen -screen $screen; done
             shot normal -screen controls -normalRules YES
             shot off -screen controls -look 8
             for area in 8 13 24; do shot area$area -screen deltarune-controls -controls.lastLookArea $area; done

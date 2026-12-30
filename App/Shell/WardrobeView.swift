@@ -31,8 +31,8 @@ struct WardrobeView: View {
                             PixelButton(title: updater.isChecking ? "Getting the app…" : "Put my icons in") { updater.putIconsIn() }.disabled(updater.isChecking)
                         }
                         let locked = Cosmetic.of(kind).filter { !$0.isUnlocked(by: center.unlocked) }
-                        ForEach(Cosmetic.of(kind).filter { $0.isUnlocked(by: center.unlocked) } + locked.prefix(2), id: \.id) { row($0, chosen: choice(kind)) }
-                        if locked.count > 2 {
+                        ForEach(Cosmetic.of(kind).filter { $0.isUnlocked(by: center.unlocked) } + locked.prefix(Workshop.isOpen ? .max : 2), id: \.id) { row($0, chosen: choice(kind)) }
+                        if locked.count > 2, !Workshop.isOpen {
                             Text("and \(locked.count - 2) more to earn").font(Theme.font(.footnote)).foregroundStyle(Color(Theme.grey)).padding(.leading, 34)
                         }
                     }
@@ -56,7 +56,7 @@ struct WardrobeView: View {
         case .icon: return item.value.isEmpty ? Art.image(Art.heart) : Pictures.image("icon_" + item.id)
         case .soul: return item.value == "rainbow" ? nil : Art.heart(in: Cosmetic.soulColour(item.value))
         case .backdrop: return item.value.isEmpty || item.value == "black" ? nil : Art.image(item.value.hasPrefix("wall") ? "wall" : "scene_" + item.value, area: Int(item.value.dropFirst(4)) ?? 0)
-        case .song, .darkSong, .sounds: return item.award.flatMap(Pictures.image)
+        case .song, .darkSong, .sounds: return item.awards.lazy.compactMap(Pictures.image).first
         }
     }
 
@@ -73,7 +73,7 @@ struct WardrobeView: View {
 
     private func row(_ item: Cosmetic, chosen: Binding<String>) -> some View {
         let unlocked = item.isUnlocked(by: center.unlocked)
-        let worn = Cosmetic.chosen(item.kind).id == item.id, new = unlocked && News.isNew(item.award, on: "wardrobe")
+        let worn = Cosmetic.chosen(item.kind).id == item.id, new = unlocked && item.awards.contains { News.isNew($0, on: "wardrobe") }
         return PixelButton(title: unlocked ? item.name : "???", detail: unlocked ? nil : hint(item),
                            icon: unlocked ? fallback(item.kind) : "icon_lock", picture: unlocked ? picture(item) : nil, mark: worn ? "*" : new ? "NEW" : nil, boxed: false, selected: worn,
                            spoken: [unlocked ? item.name : "Locked", unlocked ? nil : hint(item), worn ? "chosen" : nil, new ? "new" : nil].compactMap { $0 }.joined(separator: ", ")) {
@@ -92,7 +92,8 @@ struct WardrobeView: View {
     }
 
     private func hint(_ item: Cosmetic) -> String {
-        guard let award = center.all.first(where: { $0.id == item.award }), award.hidden != true else { return "For a secret achievement." }
+        if Workshop.isOpen { return "\(item.name): call \(item.code)" }
+        guard let award = center.all.first(where: { item.awards.contains($0.id) }), award.hidden != true else { return "For a secret achievement." }
         return "For \u{201C}\(award.title)\u{201D}: \(award.text)"
     }
 }

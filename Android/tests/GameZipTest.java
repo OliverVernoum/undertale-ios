@@ -40,6 +40,9 @@ public final class GameZipTest {
         File games = Files.createTempDirectory("fan").toFile();
         same(fan(games, "a/audiogroup1.dat", "one", "a/data.win", "17 Scampton_The_Great", "a/game.exe", "no", "../../x.ogg", "s"), "scampton");
         same(String.join(",", new java.util.TreeSet<>(java.util.Arrays.asList(new File(games, "fan/scampton").list()))), "audiogroup1.dat,data.win,x.ogg");
+        same(fan(games, "c/index.html", "h", "c/index.pck", "p", "c/fight.txt", "cats\n", "c/evil.html", "e"), "cats");
+        same(String.join(",", new java.util.TreeSet<>(java.util.Arrays.asList(new File(games, "fan/cats").list()))), "fight.txt,index.html,index.pck");
+        same(fan(games, "fight.txt", "DISBELIEF"), "This is not one of the fights on this page (found: DISBELIEF).");
         same(fan(games, "a/data.win", "17 Other"), "This is not one of the fights on this page (found: 17 Other).");
         same(fan(games, "a/readme.txt", "x"), "There is no data.win in that zip.");
         same(text(games, "fan/scampton/data.win") + new File(games, "fan/new").exists(), "17 Scampton_The_Greatfalse");
