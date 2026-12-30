@@ -104,7 +104,7 @@ namespace PC
             var cats = FanFight.With("cats");
             Refused(null, "c/fight.txt", "c/index.pck"); // of some other fight: its fight.txt does not say cats
             cats.Folder = null;
-            var pages = Path.Combine(folder, "pages.zip");
+            var pages = Path.Combine(own, "pages.zip");
             using (var to = ZipFile.Open(pages, ZipArchiveMode.Create))
                 foreach (var name in new[] { "c/fight.txt", "c/index.html", "c/index.pck", "c/evil.dll" }) using (var entry = new StreamWriter(to.CreateEntry(name).Open())) entry.Write("cats\n");
             Same(string.Join(",", Extras.Add(pages, path => false).Added), cats.Name);
