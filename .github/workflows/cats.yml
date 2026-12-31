@@ -36,6 +36,18 @@ jobs:
         if: always()
         run: bash tools/cats/keep.sh cats-iphone-${{ matrix.mac }}
         env: { GH_TOKEN: "${{ github.token }}" }
+  mac: # the same WebKit and Metal as an iPhone, without a simulator
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-26] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir out && bash tools/cats/fetch.sh macos && swiftc -O tools/cats/mac.swift -o mac
+          perl -e 'alarm 200; exec @ARGV' ./mac cats out/mac 150 2>&1 | tee out/mac.log | cut -c1-400
+      - if: always()
+        run: bash tools/cats/keep.sh cats-${{ matrix.mac }}
+        env: { GH_TOKEN: "${{ github.token }}" }
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
