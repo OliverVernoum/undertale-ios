@@ -1,0 +1,120 @@
+12-31 00:24:29.384  2631  2651 D EGL_emulation: app_time_stats: avg=268.12ms min=104.20ms max=509.65ms count=3
+12-31 00:24:40.742  2631  2658 D EGL_emulation: app_time_stats: avg=27267.85ms min=33.37ms max=108811.95ms count=4
+12-31 00:24:40.758  2631  2651 D EGL_emulation: app_time_stats: avg=3645.43ms min=101.69ms max=10726.69ms count=3
+12-31 00:24:41.961  2631  2651 D EGL_emulation: app_time_stats: avg=364.43ms min=228.74ms max=450.36ms count=3
+12-31 00:24:43.284  2631  2651 D EGL_emulation: app_time_stats: avg=441.04ms min=432.33ms max=458.07ms count=3
+12-31 00:24:44.234  2631  2645 I OpenGLRenderer: Davey! duration=832ms; Flags=0, FrameTimelineVsyncId=42386, IntendedVsync=186997034532, Vsync=186997034532, InputEventId=0, HandleInputStart=187002601164, AnimationStart=187002601905, PerformTraversalsStart=1870
+12-31 00:24:44.618  2631  2651 D EGL_emulation: app_time_stats: avg=444.70ms min=340.59ms max=608.76ms count=3
+12-31 00:24:44.809  2631  2941 I OpenGLRenderer: Davey! duration=707ms; Flags=0, FrameTimelineVsyncId=42660, IntendedVsync=187597034508, Vsync=187597034508, InputEventId=0, HandleInputStart=187597209841, AnimationStart=187597210272, PerformTraversalsStart=1875
+12-31 00:24:45.685  2631  2651 D EGL_emulation: app_time_stats: avg=438.49ms min=419.62ms max=457.36ms count=2
+12-31 00:24:46.692  2631  2651 D EGL_emulation: app_time_stats: avg=503.11ms min=459.04ms max=547.18ms count=2
+12-31 00:24:47.846  2631  2651 D EGL_emulation: app_time_stats: avg=577.16ms min=440.65ms max=713.68ms count=2
+12-31 00:24:48.322  2631  2671 I OpenGLRenderer: Davey! duration=930ms; Flags=0, FrameTimelineVsyncId=44025, IntendedVsync=190847034378, Vsync=190847034378, InputEventId=0, HandleInputStart=190847864520, AnimationStart=190847865111, PerformTraversalsStart=1908
+12-31 00:24:48.972  2631  2651 D EGL_emulation: app_time_stats: avg=375.22ms min=199.76ms max=477.32ms count=3
+12-31 00:24:50.191  2631  2671 I OpenGLRenderer: Davey! duration=760ms; Flags=0, FrameTimelineVsyncId=44801, IntendedVsync=193130367620, Vsync=193130367620, InputEventId=0, HandleInputStart=193131686201, AnimationStart=193131687092, PerformTraversalsStart=1931
+12-31 00:24:50.312  2631  2651 D EGL_emulation: app_time_stats: avg=446.70ms min=433.14ms max=473.09ms count=3
+12-31 00:24:51.502  2631  2671 I OpenGLRenderer: Davey! duration=836ms; Flags=0, FrameTimelineVsyncId=45205, IntendedVsync=194030367584, Vsync=194030367584, InputEventId=0, HandleInputStart=194033640534, AnimationStart=194033640864, PerformTraversalsStart=1940
+12-31 00:24:51.505  2631  2651 D EGL_emulation: app_time_stats: avg=596.15ms min=382.49ms max=809.82ms count=2
+12-31 00:24:51.940  2631  2645 I OpenGLRenderer: Davey! duration=925ms; Flags=0, FrameTimelineVsyncId=45381, IntendedVsync=194397034236, Vsync=194397034236, InputEventId=0, HandleInputStart=194401393973, AnimationStart=194401394353, PerformTraversalsStart=1944
+12-31 00:24:52.918  2631  2651 D EGL_emulation: app_time_stats: avg=363.88ms min=116.67ms max=740.77ms count=3
+12-31 00:24:53.374  2631  2645 I OpenGLRenderer: Davey! duration=862ms; Flags=0, FrameTimelineVsyncId=45866, IntendedVsync=195813700846, Vsync=195813700846, InputEventId=-175215363, HandleInputStart=195813856367, AnimationStart=195813916255, PerformTraversalsS
+12-31 00:24:54.140  2631  2671 I OpenGLRenderer: Davey! duration=1309ms; Flags=0, FrameTimelineVsyncId=45913, IntendedVsync=195963700840, Vsync=196613700814, InputEventId=0, HandleInputStart=196625804136, AnimationStart=196625804637, PerformTraversalsStart=196
+12-31 00:24:54.141  2631  2651 D EGL_emulation: app_time_stats: avg=298.76ms min=129.14ms max=509.41ms count=3
+12-31 00:24:54.776  2631  2645 I OpenGLRenderer: Davey! duration=773ms; Flags=0, FrameTimelineVsyncId=45968, IntendedVsync=197113700794, Vsync=197347034118, InputEventId=0, HandleInputStart=197347735437, AnimationStart=197347735888, PerformTraversalsStart=1973
+12-31 00:24:55.250  2631  2651 D EGL_emulation: app_time_stats: avg=294.68ms min=92.36ms max=473.82ms count=3
+12-31 00:24:56.508  2631  2651 D EGL_emulation: app_time_stats: avg=419.24ms min=413.31ms max=427.79ms count=3
+12-31 00:24:57.847  2631  2645 I OpenGLRenderer: Davey! duration=700ms; Flags=0, FrameTimelineVsyncId=47287, IntendedVsync=200747033982, Vsync=200747033982, InputEventId=0, HandleInputStart=200752727373, AnimationStart=200752727604, PerformTraversalsStart=2007
+12-31 00:24:57.854  2631  2651 D EGL_emulation: app_time_stats: avg=448.52ms min=441.58ms max=456.78ms count=3
+12-31 00:24:58.947  2631  2651 D EGL_emulation: app_time_stats: avg=546.43ms min=437.11ms max=655.74ms count=2
+12-31 00:25:00.424   868   953 D EGL_emulation: app_time_stats: avg=60299.28ms min=60299.28ms max=60299.28ms count=1
+12-31 00:25:00.523  2631  2651 D EGL_emulation: app_time_stats: avg=266.74ms min=94.62ms max=442.00ms count=4
+12-31 00:25:00.858  2631  2941 I OpenGLRenderer: Davey! duration=797ms; Flags=0, FrameTimelineVsyncId=48578, IntendedVsync=203663700532, Vsync=204130367180, InputEventId=0, HandleInputStart=204133454589, AnimationStart=204133455080, PerformTraversalsStart=2041
+12-31 00:25:01.758  2631  2651 D EGL_emulation: app_time_stats: avg=386.13ms min=147.75ms max=548.37ms count=3
+12-31 00:25:03.088  2631  2651 D EGL_emulation: app_time_stats: avg=443.05ms min=432.07ms max=453.09ms count=3
+12-31 00:25:04.382  2631  2651 D EGL_emulation: app_time_stats: avg=430.36ms min=424.19ms max=434.86ms count=3
+12-31 00:25:04.597   868   953 D EGL_emulation: app_time_stats: avg=4172.75ms min=4172.75ms max=4172.75ms count=1
+12-31 00:25:05.713  2631  2651 D EGL_emulation: app_time_stats: avg=443.72ms min=309.30ms max=582.64ms count=3
+12-31 00:25:07.227  2631  2651 D EGL_emulation: app_time_stats: avg=504.79ms min=421.21ms max=666.31ms count=3
+12-31 00:25:07.229  2631  2941 I OpenGLRenderer: Davey! duration=734ms; Flags=0, FrameTimelineVsyncId=50934, IntendedVsync=209847033618, Vsync=209847033618, InputEventId=0, HandleInputStart=209849943958, AnimationStart=209849944729, PerformTraversalsStart=2098
+12-31 00:25:08.563  2631  2651 D EGL_emulation: app_time_stats: avg=253.20ms min=98.25ms max=457.74ms count=4
+12-31 00:25:08.993  2631  2645 I OpenGLRenderer: Davey! duration=750ms; Flags=0, FrameTimelineVsyncId=51601, IntendedVsync=211363700224, Vsync=211597033548, InputEventId=-67665466, HandleInputStart=211608750771, AnimationStart=211609663293, PerformTraversalsSt
+12-31 00:25:09.314  2631  2645 I OpenGLRenderer: Davey! duration=944ms; Flags=0, FrameTimelineVsyncId=51624, IntendedVsync=211613700214, Vsync=212013700198, InputEventId=0, HandleInputStart=212036932614, AnimationStart=212036941868, PerformTraversalsStart=2120
+12-31 00:25:09.706  2631  2651 D EGL_emulation: app_time_stats: avg=380.87ms min=319.31ms max=432.43ms count=3
+12-31 00:25:10.468  2631  2941 I OpenGLRenderer: Davey! duration=730ms; Flags=0, FrameTimelineVsyncId=51898, IntendedVsync=212930366828, Vsync=212930366828, InputEventId=0, HandleInputStart=212942043563, AnimationStart=212942044444, PerformTraversalsStart=2129
+12-31 00:25:10.564  2631  2645 I OpenGLRenderer: Davey! duration=762ms; Flags=0, FrameTimelineVsyncId=52083, IntendedVsync=213413700142, Vsync=213413700142, InputEventId=0, HandleInputStart=213414144747, AnimationStart=213414145288, PerformTraversalsStart=2134
+12-31 00:25:11.019  2631  2651 D EGL_emulation: app_time_stats: avg=298.42ms min=96.34ms max=454.56ms count=3
+12-31 00:25:12.352  2631  2651 D EGL_emulation: app_time_stats: avg=444.02ms min=432.82ms max=455.55ms count=3
+12-31 00:25:13.658  2631  2651 D EGL_emulation: app_time_stats: avg=434.70ms min=351.00ms max=522.71ms count=3
+12-31 00:25:14.974  2631  2651 D EGL_emulation: app_time_stats: avg=438.91ms min=429.07ms max=448.24ms count=3
+12-31 00:25:16.148  2631  2651 D EGL_emulation: app_time_stats: avg=391.03ms min=344.07ms max=424.06ms count=3
+12-31 00:25:17.232  2631  2651 D EGL_emulation: app_time_stats: avg=288.00ms min=130.61ms max=494.82ms count=3
+12-31 00:25:18.335  2631  2651 D EGL_emulation: app_time_stats: avg=551.11ms min=429.31ms max=672.92ms count=2
+12-31 00:25:18.530  2631  2671 I OpenGLRenderer: Davey! duration=765ms; Flags=0, FrameTimelineVsyncId=55131, IntendedVsync=221363699824, Vsync=221363699824, InputEventId=0, HandleInputStart=221367214224, AnimationStart=221367214946, PerformTraversalsStart=2213
+12-31 00:25:19.726  2631  2671 I OpenGLRenderer: Davey! duration=792ms; Flags=0, FrameTimelineVsyncId=55395, IntendedVsync=222247033122, Vsync=222247033122, InputEventId=0, HandleInputStart=222247715983, AnimationStart=222247716464, PerformTraversalsStart=2222
+12-31 00:25:19.729  2631  2651 D EGL_emulation: app_time_stats: avg=464.58ms min=195.25ms max=773.33ms count=3
+12-31 00:25:19.938  2631  2671 I OpenGLRenderer: Davey! duration=861ms; Flags=0, FrameTimelineVsyncId=55576, IntendedVsync=222663699772, Vsync=222663699772, InputEventId=0, HandleInputStart=222666923824, AnimationStart=222666924074, PerformTraversalsStart=2226
+12-31 00:25:20.803  2631  2651 D EGL_emulation: app_time_stats: avg=358.01ms min=209.40ms max=450.26ms count=3
+12-31 00:25:21.739  2631  2645 I OpenGLRenderer: Davey! duration=815ms; Flags=0, FrameTimelineVsyncId=56249, IntendedVsync=224513699698, Vsync=224513699698, InputEventId=0, HandleInputStart=224516291582, AnimationStart=224516292052, PerformTraversalsStart=2245
+12-31 00:25:22.189  2631  2645 I OpenGLRenderer: Davey! duration=801ms; Flags=0, FrameTimelineVsyncId=56438, IntendedVsync=224980366346, Vsync=224980366346, InputEventId=0, HandleInputStart=224981925647, AnimationStart=224981925978, PerformTraversalsStart=2249
+12-31 00:25:22.193  2631  2651 D EGL_emulation: app_time_stats: avg=463.27ms min=452.60ms max=475.85ms count=3
+12-31 00:25:23.664  2631  2651 D EGL_emulation: app_time_stats: avg=490.37ms min=475.79ms max=513.44ms count=3
+12-31 00:25:24.221  2631  2645 I OpenGLRenderer: Davey! duration=718ms; Flags=0, FrameTimelineVsyncId=57250, IntendedVsync=226863699604, Vsync=226863699604, InputEventId=-180892227, HandleInputStart=226867886405, AnimationStart=226867923089, PerformTraversalsS
+12-31 00:25:24.730  2631  2651 D EGL_emulation: app_time_stats: avg=251.18ms min=102.84ms max=405.86ms count=3
+12-31 00:25:25.468  2631  2645 I OpenGLRenderer: Davey! duration=715ms; Flags=0, FrameTimelineVsyncId=57538, IntendedVsync=228447032874, Vsync=228447032874, InputEventId=0, HandleInputStart=228447259920, AnimationStart=228447260380, PerformTraversalsStart=2284
+12-31 00:25:25.943  2631  2651 D EGL_emulation: app_time_stats: avg=605.22ms min=540.04ms max=670.40ms count=2
+12-31 00:25:26.960  2631  2651 D EGL_emulation: app_time_stats: avg=508.33ms min=435.31ms max=581.34ms count=2
+12-31 00:25:27.985  2631  2671 I OpenGLRenderer: Davey! duration=717ms; Flags=0, FrameTimelineVsyncId=58582, IntendedVsync=230763699448, Vsync=230763699448, InputEventId=0, HandleInputStart=230764691812, AnimationStart=230764692433, PerformTraversalsStart=2307
+12-31 00:25:27.986  2631  2651 D EGL_emulation: app_time_stats: avg=513.01ms min=436.37ms max=589.65ms count=2
+12-31 00:25:29.117  2631  2651 D EGL_emulation: app_time_stats: avg=265.93ms min=111.98ms max=482.32ms count=3
+12-31 00:25:30.396  2631  2651 D EGL_emulation: app_time_stats: avg=426.41ms min=409.36ms max=446.02ms count=3
+12-31 00:25:31.510  2631  2651 D EGL_emulation: app_time_stats: avg=227.08ms min=110.71ms max=363.39ms count=3
+12-31 00:25:31.910  2631  2645 I OpenGLRenderer: Davey! duration=1008ms; Flags=0, FrameTimelineVsyncId=59867, IntendedVsync=234513699298, Vsync=235113699274, InputEventId=0, HandleInputStart=235122312668, AnimationStart=235122313259, PerformTraversalsStart=235
+12-31 00:25:32.929  2631  2651 D EGL_emulation: app_time_stats: avg=472.81ms min=284.50ms max=669.75ms count=3
+12-31 00:25:33.968  2631  2651 D EGL_emulation: app_time_stats: avg=239.34ms min=105.57ms max=423.41ms count=3
+12-31 00:25:34.496   868   953 D EGL_emulation: app_time_stats: avg=29898.67ms min=29898.67ms max=29898.67ms count=1
+12-31 00:25:35.256  2631  2651 D EGL_emulation: app_time_stats: avg=429.30ms min=421.24ms max=438.76ms count=3
+12-31 00:25:36.610  2631  2651 D EGL_emulation: app_time_stats: avg=451.14ms min=440.82ms max=463.86ms count=3
+12-31 00:25:37.650  2631  2651 D EGL_emulation: app_time_stats: avg=520.00ms min=507.38ms max=532.61ms count=2
+12-31 00:25:38.689  2631  2651 D EGL_emulation: app_time_stats: avg=135.55ms min=100.91ms max=221.90ms count=4
+12-31 00:25:39.432  2631  2645 I OpenGLRenderer: Davey! duration=730ms; Flags=0, FrameTimelineVsyncId=62413, IntendedVsync=242397032316, Vsync=242397032316, InputEventId=0, HandleInputStart=242402861629, AnimationStart=242402862080, PerformTraversalsStart=2424
+12-31 00:25:40.096  2631  2651 D EGL_emulation: app_time_stats: avg=468.85ms min=311.36ms max=650.41ms count=3
+12-31 00:25:41.381  2631  2651 D EGL_emulation: app_time_stats: avg=428.32ms min=309.04ms max=555.50ms count=3
+12-31 00:25:42.267  2631  2645 I OpenGLRenderer: Davey! duration=760ms; Flags=0, FrameTimelineVsyncId=63535, IntendedVsync=245097032208, Vsync=245097032208, InputEventId=0, HandleInputStart=245099722094, AnimationStart=245099722444, PerformTraversalsStart=2451
+12-31 00:25:42.740  2631  2651 D EGL_emulation: app_time_stats: avg=453.11ms min=311.08ms max=575.54ms count=3
+12-31 00:25:44.050  2631  2651 D EGL_emulation: app_time_stats: avg=436.41ms min=412.91ms max=449.80ms count=3
+12-31 00:25:45.502  2631  2651 D EGL_emulation: app_time_stats: avg=484.01ms min=421.22ms max=579.48ms count=3
+12-31 00:25:46.566  2631  2651 D EGL_emulation: app_time_stats: avg=240.71ms min=103.73ms max=510.93ms count=3
+12-31 00:25:46.792  2631  2941 I OpenGLRenderer: Davey! duration=1034ms; Flags=0, FrameTimelineVsyncId=65257, IntendedVsync=249247032042, Vsync=249647032026, InputEventId=0, HandleInputStart=249665003136, AnimationStart=249665003767, PerformTraversalsStart=249
+12-31 00:25:47.731  2631  2651 D EGL_emulation: app_time_stats: avg=388.21ms min=226.50ms max=486.68ms count=3
+12-31 00:25:49.060  2631  2651 D EGL_emulation: app_time_stats: avg=443.08ms min=439.58ms max=447.46ms count=3
+12-31 00:25:50.401  2631  2651 D EGL_emulation: app_time_stats: avg=446.94ms min=428.66ms max=462.32ms count=3
+12-31 00:25:51.722  2631  2651 D EGL_emulation: app_time_stats: avg=440.25ms min=336.37ms max=557.70ms count=3
+12-31 00:25:53.013  2631  2651 D EGL_emulation: app_time_stats: avg=430.26ms min=421.73ms max=437.44ms count=3
+12-31 00:25:54.139  2631  2651 D EGL_emulation: app_time_stats: avg=375.25ms min=224.05ms max=473.70ms count=3
+12-31 00:25:55.154  2631  2651 D EGL_emulation: app_time_stats: avg=507.37ms min=488.65ms max=526.10ms count=2
+12-31 00:25:56.492  2631  2651 D EGL_emulation: app_time_stats: avg=446.09ms min=417.75ms max=468.12ms count=3
+12-31 00:25:57.828  2631  2651 D EGL_emulation: app_time_stats: avg=445.35ms min=429.30ms max=456.91ms count=3
+12-31 00:25:59.195  2631  2651 D EGL_emulation: app_time_stats: avg=455.65ms min=435.25ms max=468.53ms count=3
+12-31 00:25:59.653  2631  2645 I OpenGLRenderer: Davey! duration=794ms; Flags=0, FrameTimelineVsyncId=70440, IntendedVsync=262447031514, Vsync=262447031514, InputEventId=0, HandleInputStart=262447552575, AnimationStart=262447552936, PerformTraversalsStart=2624
+12-31 00:26:00.097  2631  2645 I OpenGLRenderer: Davey! duration=778ms; Flags=0, FrameTimelineVsyncId=70658, IntendedVsync=262913698162, Vsync=262913698162, InputEventId=0, HandleInputStart=262914102758, AnimationStart=262914103098, PerformTraversalsStart=2629
+12-31 00:26:00.300   868   953 D EGL_emulation: app_time_stats: avg=25804.05ms min=25804.05ms max=25804.05ms count=1
+12-31 00:26:00.561  2631  2651 D EGL_emulation: app_time_stats: avg=455.08ms min=441.83ms max=464.52ms count=3
+12-31 00:26:01.647  2631  2651 D EGL_emulation: app_time_stats: avg=247.72ms min=95.39ms max=427.55ms count=3
+12-31 00:26:02.214  2631  2671 I OpenGLRenderer: Davey! duration=729ms; Flags=0, FrameTimelineVsyncId=71529, IntendedVsync=264797031420, Vsync=264797031420, InputEventId=-342854256, HandleInputStart=264803740021, AnimationStart=264803847861, PerformTraversalsS
+12-31 00:26:02.565  2631  2671 I OpenGLRenderer: Davey! duration=1001ms; Flags=0, FrameTimelineVsyncId=71537, IntendedVsync=264813698086, Vsync=265130364740, InputEventId=-1026467546, HandleInputStart=265134153654, AnimationStart=265140612100, PerformTraversal
+12-31 00:26:02.934  2631  2651 D EGL_emulation: app_time_stats: avg=312.99ms min=107.80ms max=462.88ms count=3
+12-31 00:26:04.191  2631  2651 D EGL_emulation: app_time_stats: avg=418.85ms min=340.64ms max=485.63ms count=3
+12-31 00:26:04.783  2631  2671 I OpenGLRenderer: Davey! duration=816ms; Flags=0, FrameTimelineVsyncId=72203, IntendedVsync=267563697976, Vsync=267563697976, InputEventId=0, HandleInputStart=267567589156, AnimationStart=267567589386, PerformTraversalsStart=2675
+12-31 00:26:05.337  2631  2651 D EGL_emulation: app_time_stats: avg=382.32ms min=213.62ms max=551.03ms count=2
+12-31 00:26:06.556  2631  2651 D EGL_emulation: app_time_stats: avg=406.45ms min=339.78ms max=456.26ms count=3
+12-31 00:26:07.883  2631  2651 D EGL_emulation: app_time_stats: avg=442.14ms min=308.43ms max=581.94ms count=3
+12-31 00:26:08.978  2631  2651 D EGL_emulation: app_time_stats: avg=365.09ms min=224.63ms max=439.72ms count=3
+12-31 00:26:10.005  2631  2651 D EGL_emulation: app_time_stats: avg=352.59ms min=113.75ms max=591.43ms count=2
+12-31 00:26:10.351  2631  2941 I OpenGLRenderer: Davey! duration=991ms; Flags=0, FrameTimelineVsyncId=74311, IntendedVsync=272713697770, Vsync=272997031092, InputEventId=-455490364, HandleInputStart=273003964343, AnimationStart=273004874941, PerformTraversalsS
+12-31 00:26:11.016  2631  2651 D EGL_emulation: app_time_stats: avg=336.85ms min=222.27ms max=440.08ms count=3
+12-31 00:26:11.455  2631  2645 I OpenGLRenderer: Davey! duration=758ms; Flags=0, FrameTimelineVsyncId=74612, IntendedVsync=274280364374, Vsync=274280364374, InputEventId=0, HandleInputStart=274282626438, AnimationStart=274282626978, PerformTraversalsStart=2742
+12-31 00:26:12.431  2631  2651 D EGL_emulation: app_time_stats: avg=471.68ms min=435.09ms max=538.07ms count=3
+12-31 00:26:13.680  2631  2651 D EGL_emulation: app_time_stats: avg=415.03ms min=338.00ms max=531.56ms count=3
+12-31 00:26:15.016  2631  2651 D EGL_emulation: app_time_stats: avg=445.50ms min=426.59ms max=456.96ms count=3
+12-31 00:26:16.298  2631  2651 D EGL_emulation: app_time_stats: avg=426.99ms min=424.84ms max=429.06ms count=3
+12-31 00:26:17.761  2631  2651 D EGL_emulation: app_time_stats: avg=425.28ms min=383.50ms max=465.92ms count=3

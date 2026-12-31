@@ -1,0 +1,12 @@
+Standby Time mSec: 3000
+  Standby: no
+  Standby delay ns=3000000000
+  Frames written: 10255488
+  Standby: yes
+  Standby delay ns=3000000000
+  Frames written: 0
+-   Standby: no
+-   Standby: no
+-   Standby: no
+-   Standby: no
+standby n=6 ave=0.0273057 std=0.0124112 min=0.012137 max=0.049111
