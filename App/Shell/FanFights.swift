@@ -59,7 +59,7 @@ extension GameLibrary {
 
     /// As keepBuiltIn does for UNDERTALE: updates come without any game.
     nonisolated static func keepBuiltInFanFights() throws {
-        for fight in FanFight.all where fight.isHere && !fight.isImported {
+        for fight in FanFight.all where !fight.isPage where fight.isHere && !fight.isImported {
             let staged = try makeStagingFolder(for: fight.importedFolder)
             defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
             for file in try folderFiles(fight.bundledFolder) { try FileManager.default.copyItem(at: file, to: staged.appendingPathComponent(file.lastPathComponent)) }

@@ -2,7 +2,7 @@
 # Offers a signed app without games to everybody who has the app: release.sh app.apk version [branch] [remote]. Prints the commit.
 set -euo pipefail
 apk="$(realpath "$1")"; here="$(cd "$(dirname "$0")" && pwd)"; remote="${4:-$(git -C "$here" remote get-url origin)}"
-if unzip -Z1 "$apk" | grep -iE 'data\.win|\.ogg|\.pck|^assets/(art|data)/|update-url' >&2; then echo "not for everybody, not released" >&2; exit 1; fi
+if unzip -Z1 "$apk" | grep -vE '^assets/data/fan/cats/(index\.[a-z.]+|fight\.txt|licences\.txt)$' | grep -iE 'data\.win|\.ogg|\.pck|^assets/(art|data)/|update-url' >&2; then echo "not for everybody, not released" >&2; exit 1; fi
 work="$(mktemp -d)"; cp "$apk" "$work/app.apk"
 python3 - "$work" "$2" "$here/WHATSNEW.txt" <<'PY'
 import hashlib, json, pathlib, sys

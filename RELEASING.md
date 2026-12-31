@@ -3,6 +3,7 @@
 ## Decisions
 - [ ] A name and icon that cannot be taken for an official app.
 - [ ] Mad Mew Mew: the fight in `Engine/src/ios/extras_mewmew*` is adapted from a fan port by DeadDuck. Oliver has permission; keep it in writing.
+- [ ] Here Come the Cats is in the public apps. Paledoptera invites ports, and Oliver has the yes of Waitress for the songs; keep it in writing. It ran on Android's emulator and in WebKit on a Mac; not tried on a real iPhone, and the iOS simulator's graphics cannot run it.
 - [ ] The logo-style lettering of the menu titles: our own builds take it from a picture of the fan font Monster Friend. Ask its author, else the public version keeps the game's dialogue font for titles.
 - [ ] Ask the Butterscotch project whether they mind, and offer them our engine fixes.
 

@@ -2,7 +2,7 @@
 
 An unofficial app that runs your own copies of Undertale 1.08 and DELTARUNE (chapters 1 to 5, Windows version) on iOS 17 and newer, and on Android 7 and newer.
 
-**The app comes without any game files.** You need to own the games and import your own folders. Not made or endorsed by Toby Fox; please buy the games at [undertale.com](https://undertale.com) and [deltarune.com](https://deltarune.com).
+**The app comes without Undertale's or DELTARUNE's files.** You need to own the games and import your own folders. Not made or endorsed by Toby Fox; please buy the games at [undertale.com](https://undertale.com) and [deltarune.com](https://deltarune.com).
 
 ## Status
 A test version. What is known to work, and what is not tested yet, is in [RELEASING.md](RELEASING.md).
@@ -23,6 +23,9 @@ The app looks for a new version when it starts, and in Settings. It hands it to 
 3. **DELTARUNE:** tap Add DELTARUNE, then Import game folder, and pick the `DELTARUNE` folder. It needs about 850 MB.
 
 Saves are in Files, On My iPhone, in the app's folder. Copy your PC saves there to continue on the phone.
+
+## Fan fights
+*Here Come the Cats* by Paledoptera, with songs by Waitress, is in the app with their permission. It has flashing lights and disturbing pictures. *Disbelief Papyrus* and *Scampton the Great* can be added from your own copies. The files of the fight are not in this repository: `tools/cats/fetch.sh` builds it from [its creator's source](https://github.com/paledoptera/here-come-the-cats).
 
 ## Extras
 Tap the games' own menus, or use touch controls with a D-pad or a joystick, controller and keyboard support, a portrait layout, save backups, and a Battle Dojo for single fights and boss rushes in both games. Mods are not included; some can be imported. Achievements for both games, kept on the device. They unlock soul colours, backdrops, songs and sounds for the menus. Optional: assist settings (less damage, longer mercy, skipping text), battle damage on Undertale's enemies, what each item does in battle, and stripes that tell blue and orange attacks apart.
