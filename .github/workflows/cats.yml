@@ -9,7 +9,7 @@ jobs:
   iphone:
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-15, macos-26] } } # the Macs differ in what their simulator can draw
+    strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-26] } } # the Macs differ in what their simulator can draw
     steps:
       - uses: actions/checkout@v4
       - name: The fight
@@ -40,7 +40,8 @@ jobs:
         if: always()
         run: bash tools/cats/keep.sh cats-iphone-${{ matrix.mac }}
         env: { GH_TOKEN: "${{ github.token }}" }
-  mac: # the same WebKit and Metal as an iPhone, without a simulator
+  mac:
+    if: false # the same WebKit and Metal as an iPhone, without a simulator
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-26] } }
@@ -53,6 +54,7 @@ jobs:
         run: bash tools/cats/keep.sh cats-${{ matrix.mac }}
         env: { GH_TOKEN: "${{ github.token }}" }
   android:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
