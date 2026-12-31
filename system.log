@@ -1,0 +1,469 @@
+2026-12-31 08:30:48.689 Df com.apple.WebKit.WebContent[7905:6ab7] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = MediaPlayback, mode = Default, policy = LongFormAudio, previous category = MediaPlayback
+2026-12-31 08:30:48.693 Df com.apple.WebKit.GPU[7907:6bc5] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:227   AQME Default-InputOutput: client starting: <RemoteIOClient@0x10401ce00(@0x10401d0a0); output; [7907]>; running count now 2
+2026-12-31 08:30:48.698 E  com.apple.WebKit.GPU[7907:6ae4] [com.apple.coreaudio:as_client]     SessionAPIUtilities.h:176   AudioSessionGetProperty (kMXSessionProperty_HasEchoCancelledInput) failed with error: -50 (sessionID: 0x0)
+2026-12-31 08:31:27.022 E  com.apple.WebKit.GPU[7907:6af0] [com.apple.WebKit:IPC] XPCServiceEventHandler: Received unexpected XPC event type: error
+2026-12-31 08:31:33.467 Df Undertale[15477:b539] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-31 08:31:33.467 Df Undertale[15477:b539] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-31 08:31:33.468 Df Undertale[15477:b539] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x6000021026c0>
+2026-12-31 08:31:33.488 E  Undertale[15477:0] [com.apple.os_debug_log:] assertion failed: 24H241 22F77: libxpc.dylib + 72720 [021C0BF8-EDD4-395A-B281-2CC7A26F742F]: 0x7d
+2026-12-31 08:31:33.489 Df Undertale[15477:b539] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x6000021026c0>
+2026-12-31 08:31:33.497 Df Undertale[15477:b524] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x600000203640>
+2026-12-31 08:31:33.519 Df Undertale[15477:b524] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-31 08:31:33.519 Df Undertale[15477:b524] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-31 08:31:33.520 Df Undertale[15477:b524] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-31 08:31:33.520 Df Undertale[15477:b524] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-31 08:31:33.563 E  Undertale[15477:b524] [com.apple.os_eligibility:library] load_eligibility_plist: Failed to open /Users/runner/Library/Developer/CoreSimulator/Devices/30C6870E-AA68-44A7-B12E-03E531DF4DD1/data/Containers/Data/Application/78485F23-B71D-4C53-9F4A-36B8D4A84F35/private/var/db/eligibilityd/eligibility.plist: No such file or directory(2)
+2026-12-31 08:31:33.650 Df Undertale[15477:b524] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x6000021026c0>
+2026-12-31 08:31:33.650 Df Undertale[15477:b524] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x6000021026c0>
+2026-12-31 08:31:33.655 Df Undertale[15477:b524] [com.apple.BacklightServices:scenes] 0x600000c06c70 setDelegate:<0x600000c0ec40 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:com.oliververnoum.undertaleport-default
+2026-12-31 08:31:33.658 Df Undertale[15477:b524] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
+2026-12-31 08:31:33.658 Df Undertale[15477:b524] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x105008470; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.oliververnoum.undertaleport-default
+2026-12-31 08:31:33.659 Df Undertale[15477:b524] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x105008470; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.oliververnoum.undertaleport-default
+2026-12-31 08:31:33.659 Df Undertale[15477:b524] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-31 08:31:33.715 Df Undertale[15477:b524] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x104d0e460; contextId: 0xE4264105; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.oliververnoum.undertaleport-default
+2026-12-31 08:31:33.717 Df Undertale[15477:b541] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x600002107430; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.oliververnoum.undertaleport-default; status: ancestor> was:target
+2026-12-31 08:31:33.723 Df Undertale[15477:b524] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.oliververnoum.undertaleport-default  persistentID: 5312EE00-6AC2-4DFF-965F-7E7535C55AEC
+2026-12-31 08:31:34.161 Df Undertale[15477:b539] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x6000021026c0> (used by background task with identifier 2: <_UIBackgroundTaskInfo: 0x6000017159c0>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 586 (elapsed = 0))
+2026-12-31 08:31:34.278 Df Undertale[15477:b524] [com.apple.WebKit:Process] 0x10705c418 - [pageProxyID=11, webPageID=12, PID=0] WebPageProxy::WebPageProxy::shouldForceForegroundPriorityForClientNavigation() returns 1 based on PageClient::canTakeForegroundAssertions()
+2026-12-31 08:31:34.282 Df Undertale[15477:b524] [com.apple.CFNetwork:Default] Initializing CFHTTPCookieStorage singleton
+2026-12-31 08:31:34.282 Df Undertale[15477:b524] [com.apple.CFNetwork:Default] Creating default cookie storage with process/bundle identifier
+2026-12-31 08:31:34.290 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 - NavigationState is taking a process network assertion because a page load started
+2026-12-31 08:31:34.314 Df Undertale[15477:b524] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-31 08:31:34.436 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x10705c418 - [pageProxyID=11, webPageID=12, PID=0] WebPageProxy::updateThrottleState: UIProcess is taking a foreground assertion because the view is visible
+2026-12-31 08:31:34.482 Df Undertale[15477:b53c] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:31:34.516 Df Undertale[15477:b53b] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x6000021026c0> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x600001705940>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 585 (elapsed = 1))
+2026-12-31 08:31:34.516 Df Undertale[15477:b53b] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x6000021026c0> for task identifier: 1
+2026-12-31 08:31:34.580 Df Undertale[15477:b524] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [C92FB6F4-0FC3-421F-8058-A31B686D1F6D] (reporting strategy default)>
+2026-12-31 08:31:34.580 Df Undertale[15477:b524] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [B46D37CB-187E-4C66-8B00-58E628AC5BA9] (reporting strategy default)>
+2026-12-31 08:31:34.580 Df Undertale[15477:b524] [com.apple.network:activity] Set activity <nw_activity 50:1 [C92FB6F4-0FC3-421F-8058-A31B686D1F6D] (reporting strategy default)> as the global parent
+2026-12-31 08:31:34.584 Df Undertale[15477:b524] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.oliververnoum.undertaleport-default  persistentID: 5312EE00-6AC2-4DFF-965F-7E7535C55AEC
+2026-12-31 08:31:34.603 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.extensionkit:default] Extension `/Library/Developer/CoreSimulator/Volumes/iOS_22F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 18.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/com.apple.WebKit.WebContent` of type: `8` launched.
+2026-12-31 08:31:34.632 A  com.apple.WebKit.WebContent[15496:b556] (CoreFoundation) Resetting CFPreferences/NSUserDefaults
+2026-12-31 08:31:34.641 Df Undertale[15477:b524] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x105008470; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.oliververnoum.undertaleport-default
+2026-12-31 08:31:35.034 Df Undertale[15477:b524] [com.apple.coreaudio:ddagg]        AggregateDevice.mm:857   Creating DefaultDeviceAggregate
+2026-12-31 08:31:35.052 Df Undertale[15477:b524] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.oliververnoum.undertaleport-default  persistentID: 5312EE00-6AC2-4DFF-965F-7E7535C55AEC
+2026-12-31 08:31:35.055 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115000da0 - [PID=15496] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=3, backgroundActivities=5)
+2026-12-31 08:31:35.055 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:31:35.056 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x600001732a00 - WKProcessAssertionBackgroundTaskManager: beginBackgroundTaskWithName
+2026-12-31 08:31:35.057 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] WKProcessAssertionBackgroundTaskManager: Took a FinishTaskInterruptable assertion for own process
+2026-12-31 08:31:35.057 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115000d10 - [PID=15496] WebProcessProxy::didChangeThrottleState(Foreground) Taking foreground assertion for network process
+2026-12-31 08:31:35.058 Df Undertale[15477:b524] [com.apple.FileURL:default] kExcludedFromBackupXattrName set on path: /Users/runner/Library/Developer/CoreSimulator/Devices/30C6870E-AA68-44A7-B12E-03E531DF4DD1/data/Containers/Data/Application/78485F23-B71D-4C53-9F4A-36B8D4A84F35/Library/Application Support/Game
+2026-12-31 08:31:35.059 Df Undertale[15477:b53a] [com.apple.WebKit:ProcessSuspension] 0x1150089b0 - ProcessAssertion::acquireSync Trying to take RBS assertion 'WebProcess Foreground Assertion' for process with PID=15496
+2026-12-31 08:31:35.064 Df Undertale[15477:b53a] [com.apple.WebKit:ProcessSuspension] 0x1150089b0 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:31:35.069 Df Undertale[15477:b524] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.oliververnoum.undertaleport-default  persistentID: 5312EE00-6AC2-4DFF-965F-7E7535C55AEC
+2026-12-31 08:31:35.069 Df Undertale[15477:b524] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.oliververnoum.undertaleport-default  persistentID: 5312EE00-6AC2-4DFF-965F-7E7535C55AEC
+2026-12-31 08:31:35.070 Df Undertale[15477:b53b] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:31:35.070 E  Undertale[15477:b53f] [com.apple.extensionkit:default] Failed to resolve host network app id to config: bundleID: com.apple.WebKit.Networking instance ID: Optional([_EXExtensionInstanceIdentifier: B5D2987B-8309-48EC-806F-3F5F71DC0AF3])
+2026-12-31 08:31:35.144 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115004c30 - NetworkProcessProxy::getNetworkProcessConnection: Taking a background assertion because web process pid 15496 (core identifier 10) is requesting a connection
+2026-12-31 08:31:35.153 Df Undertale[15477:b524] [com.apple.network:activity] <nw_activity 50:1 [C92FB6F4-0FC3-421F-8058-A31B686D1F6D] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 2843ms
+2026-12-31 08:31:35.153 Df Undertale[15477:b524] [com.apple.network:activity] <nw_activity 50:2 [B46D37CB-187E-4C66-8B00-58E628AC5BA9] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 2843ms
+2026-12-31 08:31:35.153 Df Undertale[15477:b524] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [C92FB6F4-0FC3-421F-8058-A31B686D1F6D] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-31 08:31:35.189 Df com.apple.WebKit.GPU[15497:b56f] [com.apple.extensionkit:default] Extension `/Library/Developer/CoreSimulator/Volumes/iOS_22F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 18.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/GPUExtension.appex/com.apple.WebKit.GPU` of type: `8` launched.
+2026-12-31 08:31:35.199 A  com.apple.WebKit.GPU[15497:b56f] (CoreFoundation) Resetting CFPreferences/NSUserDefaults
+2026-12-31 08:31:35.199 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002290 - [PID=15497] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=2, backgroundActivities=1)
+2026-12-31 08:31:35.199 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:31:35.199 Df Undertale[15477:b53b] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Foreground Assertion' for process with PID=15497
+2026-12-31 08:31:35.201 Df Undertale[15477:b53b] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:31:35.277 Df Undertale[15477:b53b] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:31:35.410 Df com.apple.WebKit.Networking[15498:b585] [com.apple.extensionkit:default] Extension `/Library/Developer/CoreSimulator/Volumes/iOS_22F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 18.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/NetworkingExtension.appex/com.apple.WebKit.Networking` of type: `8` launched.
+2026-12-31 08:31:35.420 A  com.apple.WebKit.Networking[15498:b585] (CoreFoundation) Resetting CFPreferences/NSUserDefaults
+2026-12-31 08:31:35.420 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115004cc0 - [PID=15498] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=2, backgroundActivities=2)
+2026-12-31 08:31:35.420 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:31:35.420 Df Undertale[15477:b53b] [com.apple.WebKit:ProcessSuspension] 0x115009af0 - ProcessAssertion::acquireSync Trying to take RBS assertion 'NetworkProcess Foreground Assertion' for process with PID=15498
+2026-12-31 08:31:35.422 Df Undertale[15477:b53b] [com.apple.WebKit:ProcessSuspension] 0x115009af0 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:31:35.438 Df com.apple.WebKit.Networking[15498:b585] [com.apple.FileURL:default] kExcludedFromBackupXattrName set on path: /Users/runner/Library/Developer/CoreSimulator/Devices/30C6870E-AA68-44A7-B12E-03E531DF4DD1/data/Containers/Data/Application/78485F23-B71D-4C53-9F4A-36B8D4A84F35/Library/Caches/com.oliververnoum.undertaleport/WebKit/NetworkCache/Version 17
+2026-12-31 08:31:35.445 Df com.apple.WebKit.Networking[15498:b585] [com.apple.CFNetwork:Default] Initializing NSHTTPCookieStorage singleton
+2026-12-31 08:31:35.445 Df com.apple.WebKit.Networking[15498:b585] [com.apple.CFNetwork:Default] Initializing CFHTTPCookieStorage singleton
+2026-12-31 08:31:35.445 Df com.apple.WebKit.Networking[15498:b585] [com.apple.CFNetwork:Default] Creating default cookie storage with default identifier
+2026-12-31 08:31:35.539 E  com.apple.WebKit.WebContent[15496:b55a] [com.apple.WebKit:IPC] XPCServiceEventHandler: Received unexpected XPC event type: error
+2026-12-31 08:31:35.539 F  com.apple.WebKit.WebContent[15496:b55a] [com.apple.WebKit:IPC] Exiting: Received XPC event type: XPC_ERROR_CONNECTION_INVALID
+2026-12-31 08:31:35.539 Df Undertale[15477:b53f] [com.apple.xpc:connection] [0x10501ba40] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-31 08:31:35.617 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ProcessAssertion::acquireSync Trying to take RBS assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:31:35.618 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ProcessAssertion::acquireSync Successfully took RBS assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:31:35.865 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002200 - GPUProcessProxy is taking a background assertion because a web process is requesting a connection
+2026-12-31 08:31:35.872 Df Undertale[15477:b524] [com.apple.WebKit:Process] 0x115000d10 - [PID=15496] WebProcessProxy::canTerminateAuxiliaryProcess: returns false (pageCount=1, provisionalPageCount=0, suspendedPageCount=0, m_isInProcessCache=0, m_shutdownPreventingScopeCounter=0)
+2026-12-31 08:31:35.926 Df com.apple.WebKit.GPU[15497:b584] [com.apple.xpc:connection] [0x1012052d0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:31:35.933 Df com.apple.WebKit.GPU[15497:b584] [com.apple.xpc:connection] [0x1010086a0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:31:35.933 Df com.apple.WebKit.GPU[15497:b584] [com.apple.xpc:connection] [0x100705950] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:31:35.957 E  com.apple.WebKit.GPU[15497:b584] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-31 08:31:35.958 E  com.apple.WebKit.GPU[15497:b584] (libCoreFSCache.dylib) Errors found! Invalidating cache...
+2026-12-31 08:31:35.958 A  com.apple.WebKit.GPU[15497:b584] (Metal) compiling shader
+2026-12-31 08:31:36.759 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ~ProcessAssertion: Releasing process assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:31:37.092 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 - NavigationState will release its process network assertion soon because the page load completed
+2026-12-31 08:31:37.182 A  com.apple.WebKit.GPU[15497:b584] (Metal) compiling shader
+2026-12-31 08:31:37.215 E  com.apple.WebKit.GPU[15497:b584] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-31 08:31:37.215 E  com.apple.WebKit.GPU[15497:b584] (libCoreFSCache.dylib) Errors found! Invalidating cache...
+2026-12-31 08:31:37.215 A  com.apple.WebKit.GPU[15497:b584] (Metal) compiling shader
+2026-12-31 08:31:37.307 A  com.apple.WebKit.GPU[15497:b584] (Metal) compiling shader
+2026-12-31 08:31:37.324 A  com.apple.WebKit.GPU[15497:b581] (Metal) compiling shader
+2026-12-31 08:31:37.420 A  com.apple.WebKit.GPU[15497:b582] (Metal) compiling shader
+2026-12-31 08:31:37.517 A  com.apple.WebKit.GPU[15497:b581] (Metal) compiling shader
+2026-12-31 08:31:37.523 A  com.apple.WebKit.GPU[15497:b581] (Metal) compiling shader
+2026-12-31 08:31:37.574 A  com.apple.WebKit.GPU[15497:b581] (Metal) compiling shader
+2026-12-31 08:31:37.761 A  com.apple.WebKit.GPU[15497:b582] (Metal) compiling shader
+2026-12-31 08:31:37.799 A  com.apple.WebKit.GPU[15497:b584] (Metal) compiling shader
+2026-12-31 08:31:37.805 A  com.apple.WebKit.GPU[15497:b584] (Metal) compiling shader
+2026-12-31 08:31:37.964 Df com.apple.WebKit.Networking[15498:b595] [com.apple.FileURL:default] kExcludedFromBackupXattrName set on path: /Users/runner/Library/Developer/CoreSimulator/Devices/30C6870E-AA68-44A7-B12E-03E531DF4DD1/data/Containers/Data/Application/78485F23-B71D-4C53-9F4A-36B8D4A84F35/Library/WebKit/com.oliververnoum.undertaleport/WebsiteData/Default/7WYHGv0xL16eG4PROC60X_7ZVdCUJr0LbTT1kB7yWY4/7WYHGv0xL16
+2026-12-31 08:31:37.964 Df com.apple.WebKit.Networking[15498:b595] [com.apple.WebKit:Storage] 0x111003370 - StorageBucket::resolvedIDBStoragePath New path '/Users/runner/Library/Developer/CoreSimulator/Devices/30C6870E-AA68-44A7-B12E-03E531DF4DD1/data/Containers/Data/Application/78485F23-B71D-4C53-9F4A-36B8D4A84F35/Library/WebKit/com.oliververnoum.undertaleport/WebsiteData/Default/7WYHGv0xL16eG4PROC60X_7ZVdCUJr0LbTT1
+2026-12-31 08:31:37.970 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ProcessAssertion::acquireSync Trying to take RBS assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:31:37.971 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ProcessAssertion::acquireSync Successfully took RBS assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:31:37.998 E  com.apple.WebKit.Networking[15498:b593] [com.apple.WebKit:IndexedDB] 0x10f0207c0 - UniqueIDBDatabaseTransaction::shouldAbortDueToUnhandledRequestError: finished request count (1) is bigger than total request count 0
+2026-12-31 08:31:39.000 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ~ProcessAssertion: Releasing process assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:31:39.016 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:39.019 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:39.021 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:39.401 A  com.apple.WebKit.GPU[15497:b61e] (Metal) compiling shader
+2026-12-31 08:31:40.093 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 NavigationState is releasing background process assertion because a page load completed
+2026-12-31 08:31:40.670 A  com.apple.WebKit.GPU[15497:b620] (Metal) compiling shader
+2026-12-31 08:31:40.846 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:40.922 A  com.apple.WebKit.GPU[15497:b620] (Metal) compiling shader
+2026-12-31 08:31:40.922 A  com.apple.WebKit.GPU[15497:b61f] (Metal) compiling shader
+2026-12-31 08:31:41.075 A  com.apple.WebKit.GPU[15497:b61f] (Metal) compiling shader
+2026-12-31 08:31:41.098 A  com.apple.WebKit.GPU[15497:b61e] (Metal) compiling shader
+2026-12-31 08:31:41.116 A  com.apple.WebKit.GPU[15497:b61e] (Metal) compiling shader
+2026-12-31 08:31:41.251 A  com.apple.WebKit.GPU[15497:b61e] (Metal) compiling shader
+2026-12-31 08:31:41.405 A  com.apple.WebKit.GPU[15497:b620] (Metal) compiling shader
+2026-12-31 08:31:41.583 A  com.apple.WebKit.GPU[15497:b61f] (Metal) compiling shader
+2026-12-31 08:31:41.748 A  com.apple.WebKit.GPU[15497:b61e] (Metal) compiling shader
+2026-12-31 08:31:41.863 A  com.apple.WebKit.GPU[15497:b61f] (Metal) compiling shader
+2026-12-31 08:31:41.883 A  com.apple.WebKit.GPU[15497:b61e] (Metal) compiling shader
+2026-12-31 08:31:41.904 A  com.apple.WebKit.GPU[15497:b620] (Metal) compiling shader
+2026-12-31 08:31:41.983 A  com.apple.WebKit.GPU[15497:b620] (Metal) compiling shader
+2026-12-31 08:31:42.090 A  com.apple.WebKit.GPU[15497:b61f] (Metal) compiling shader
+2026-12-31 08:31:42.250 A  com.apple.WebKit.GPU[15497:b61f] (Metal) compiling shader
+2026-12-31 08:31:42.420 A  com.apple.WebKit.GPU[15497:b61e] (Metal) compiling shader
+2026-12-31 08:31:42.639 A  com.apple.WebKit.GPU[15497:b620] (Metal) compiling shader
+2026-12-31 08:31:42.639 A  com.apple.WebKit.GPU[15497:b61e] (Metal) compiling shader
+2026-12-31 08:31:43.136 A  com.apple.WebKit.GPU[15497:b61f] (Metal) compiling shader
+2026-12-31 08:31:43.331 A  com.apple.WebKit.GPU[15497:b61f] (Metal) compiling shader
+2026-12-31 08:31:43.331 A  com.apple.WebKit.GPU[15497:b620] (Metal) compiling shader
+2026-12-31 08:31:43.444 A  com.apple.WebKit.GPU[15497:b61f] (Metal) compiling shader
+2026-12-31 08:31:43.575 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690001) name = positionX, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.576 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690002) name = positionY, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.576 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690003) name = positionZ, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.576 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690004) name = forwardX, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.576 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690005) name = forwardY, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.576 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690006) name = forwardZ, value = -1, default = -1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.576 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690007) name = upX, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.576 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690008) name = upY, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.577 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690009) name = upZ, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.579 E  com.apple.WebKit.GPU[15497:b56f] [com.apple.coreaudio:as_client]     SessionAPIUtilities.h:176   AudioSessionGetProperty (kMXSessionProperty_HasEchoCancelledInput) failed with error: -50 (sessionID: 0x0)
+2026-12-31 08:31:43.583 Df com.apple.WebKit.GPU[15497:b56f] [com.apple.WebKit:Media] AudioSession::setCategory(0) None, mode = Default
+2026-12-31 08:31:43.758 E  com.apple.WebKit.GPU[15497:b56f] [com.apple.WebKit:WebRTC] Failed to get attribution bundleID from audit token with error: The operation couldn’t be completed. (OSStatus error -9499.).
+2026-12-31 08:31:43.820 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = None
+2026-12-31 08:31:43.821 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F44869000A) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.822 Df com.apple.WebKit.GPU[15497:b56f] [com.apple.coremedia:] -AVSystemController- +[AVSystemController sharedInstance]: Failed to allocate AVSystemController, numberOfAttempts=1
+2026-12-31 08:31:43.822 Df com.apple.WebKit.GPU[15497:b56f] [com.apple.coremedia:] -AVSystemController- +[AVSystemController sharedInstance]: Failed to allocate AVSystemController, numberOfAttempts=2
+2026-12-31 08:31:43.822 Df com.apple.WebKit.GPU[15497:b56f] [com.apple.coremedia:] -AVSystemController- +[AVSystemController sharedInstance]: Failed to allocate AVSystemController, numberOfAttempts=3
+2026-12-31 08:31:43.823 E  com.apple.WebKit.GPU[15497:b56f] [com.apple.coreaudio:as_client]     SessionAPIUtilities.h:176   AudioSessionGetProperty (kMXSessionProperty_HasEchoCancelledInput) failed with error: -50 (sessionID: 0x0)
+2026-12-31 08:31:43.826 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F44869000B) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.826 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F44869000C) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:43.992 Df com.apple.WebKit.GPU[15497:b584] [com.apple.coreaudio:ddagg]        AggregateDevice.mm:857   Creating DefaultDeviceAggregate
+2026-12-31 08:31:44.011 Df com.apple.WebKit.GPU[15497:b584] [com.apple.coreaudio:aqme]           AQMixEngine.cpp:709   AQMEDevice (0x101028dd8) has neither a defaultOutStreamClient nor a defaultInStreamClient
+2026-12-31 08:31:44.035 Df com.apple.WebKit.GPU[15497:b581] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:227   AQME Default-InputOutput: client starting: <CA_UISoundClientBase@0x10100e3b0>; running count now 1
+2026-12-31 08:31:44.065 Df com.apple.WebKit.GPU[15497:b581] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:227   AQME Default-InputOutput: client starting: <RemoteIOClient@0x10e0ad400(@0x10e0ad6a0); output; [15497]>; running count now 2
+2026-12-31 08:31:45.415 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F44869000D) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:45.415 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F44869000E) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:45.416 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F44869000F) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:45.418 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690010) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:45.418 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690011) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:45.419 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(C139C2F448690012) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:31:45.906 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:47.691 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:52.035 A  com.apple.WebKit.GPU[15497:b620] (Metal) compiling shader
+2026-12-31 08:31:52.035 A  com.apple.WebKit.GPU[15497:b61e] (Metal) compiling shader
+2026-12-31 08:31:52.176 E  com.apple.WebKit.GPU[15497:b61e] [com.apple.Metal:Metal Compiler Warning] Warning: Compilation succeeded with: 
+    if constexpr (metal::is_signed_v<Z>) {
+2026-12-31 08:31:52.320 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:52.324 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:52.359 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:52.367 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:52.371 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:52.375 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:52.376 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:52.380 A  com.apple.WebKit.GPU[15497:b616] (Metal) compiling shader
+2026-12-31 08:31:52.408 E  com.apple.WebKit.GPU[15497:b616] (MTLSimDriver) Connection to SimMetalHost (version=L9/R9, profile=6) XPC service (PID=3885) was lost: XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-31 08:31:52.430 Df com.apple.WebKit.GPU[15497:b5e7] [com.apple.xpc:connection] [0x1012052d0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-31 08:31:52.459 E  Undertale[15477:b524] [com.apple.WebKit:Process] 0x115002200 - GPUProcessProxy::gpuProcessExited: reason=Crash
+2026-12-31 08:31:52.459 Df Undertale[15477:b524] [com.apple.WebKit:Process] 0x10687ec08 - WebProcessPool::gpuProcessDidExit: PID=15497, reason=Crash
+2026-12-31 08:31:52.460 E  Undertale[15477:b524] [com.apple.WebKit:Process] 0x115000d10 - [PID=15496] WebProcessProxy::gpuProcessExited: reason=Crash
+2026-12-31 08:31:52.494 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002290 - [PID=15497] ProcessThrottler::setThrottleState: Updating process assertion type to 1 (foregroundActivities=0, backgroundActivities=0)
+2026-12-31 08:31:52.494 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Background
+2026-12-31 08:31:52.497 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Background
+2026-12-31 08:31:52.497 Df Undertale[15477:b53a] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Background Assertion' for process with PID=15497
+2026-12-31 08:31:52.499 E  Undertale[15477:b53a] [com.apple.runningboard:assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 15497 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 15497 does not exist}>
+2026-12-31 08:31:52.500 Df Undertale[15477:b53a] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion() Failed to grant capability Background
+2026-12-31 08:31:52.500 E  Undertale[15477:b53a] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'GPUProcess Background Assertion' for process with PID=15497, error: (null)
+2026-12-31 08:31:52.500 Df Undertale[15477:b53a] [com.apple.WebKit:ProcessSuspension] 0x11500d1e0 - ProcessAssertion::acquireSync Trying to take RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=15497
+2026-12-31 08:31:52.502 E  Undertale[15477:b53a] [com.apple.runningboard:assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 15497 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 15497 does not exist}>
+2026-12-31 08:31:52.502 Df Undertale[15477:b53a] [com.apple.WebKit:ProcessSuspension] 0x11500d1e0 - ProcessAssertion() Failed to grant capability Background
+2026-12-31 08:31:52.502 E  Undertale[15477:b53a] [com.apple.WebKit:ProcessSuspension] 0x11500d1e0 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=15497, error: (null)
+2026-12-31 08:31:52.556 Df Undertale[15477:b53b] [com.apple.xpc:connection] [0x104f19d90] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-31 08:31:52.583 Df Undertale[15477:b524] [com.apple.extensionkit:launch] Assertion for extension process 'ExtensionProcess: bundleID: com.apple.WebKit.GPU instance ID: Optional([_EXExtensionInstanceIdentifier: C8D01128-C6A2-4AEF-85FA-98D0A9BA1B13]) pid: 15497' invalidated
+2026-12-31 08:31:52.588 E  Undertale[15477:b524] [com.apple.browserEngineKit:general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x600000c1b720 {Error Domain=RBSRequestErrorDomain Code=4 "Target process has a higher termination resistance than the termination context" UserInfo={NSLocalizedFailureReason=Target process has a higher terminati
+2026-12-31 08:31:52.591 E  Undertale[15477:b524] [com.apple.browserEngineKit:general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x600000c3db90 {Error Domain=RBSRequestErrorDomain Code=4 "Target process has a higher termination resistance than the termination context" UserInfo={NSLocalizedFailureReason=Target process has a higher terminati
+2026-12-31 08:31:52.592 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion::processAssertionWasInvalidated() PID=15497
+2026-12-31 08:31:52.592 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ~ProcessAssertion: Releasing process assertion 'GPUProcess Foreground Assertion' for process with PID=15497
+2026-12-31 08:31:52.592 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ~ProcessAssertion: Releasing process assertion 'GPUProcess Background Assertion' for process with PID=15497
+2026-12-31 08:31:52.593 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500d1e0 - ProcessAssertion::processAssertionWasInvalidated() PID=15497
+2026-12-31 08:31:52.593 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x0 - ProcessAssertion: RBS Foreground assertion for process with PID=0 was invalidated
+2026-12-31 08:31:52.667 A  Undertale[15477:b792] (RunningBoardServices) assertionsDidInvalidate
+2026-12-31 08:31:52.667 Df Undertale[15477:b792] [com.apple.runningboard:process] Firing exit handlers for 15497 with context <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:metal(21) code:102>>
+2026-12-31 08:32:07.450 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:32:07.506 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:32:07.545 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:RemoteLayerBuffers] [renderingBackend=8] RemoteRenderingBackendProxy::connection() - waitForAndDispatchImmediately returned error: InvalidConnection
+2026-12-31 08:32:07.545 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:RemoteLayerBuffers] [renderingBackend=8] RemoteRenderingBackendProxy::didBecomeUnresponsive
+2026-12-31 08:32:07.579 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002200 - GPUProcessProxy is taking a background assertion because a web process is requesting a connection
+2026-12-31 08:32:07.856 Df Undertale[15477:b792] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:32:08.131 Df com.apple.WebKit.GPU[16159:bcbe] [com.apple.extensionkit:default] Extension `/Library/Developer/CoreSimulator/Volumes/iOS_22F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 18.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/GPUExtension.appex/com.apple.WebKit.GPU` of type: `8` launched.
+2026-12-31 08:32:08.148 A  com.apple.WebKit.GPU[16159:bcbe] (CoreFoundation) Resetting CFPreferences/NSUserDefaults
+2026-12-31 08:32:08.148 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002290 - [PID=16159] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=2, backgroundActivities=2)
+2026-12-31 08:32:08.148 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:32:08.148 Df Undertale[15477:b53a] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Foreground Assertion' for process with PID=16159
+2026-12-31 08:32:08.149 Df Undertale[15477:b53a] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:32:08.681 Df com.apple.WebKit.GPU[16159:bd12] [com.apple.coreaudio:ddagg]        AggregateDevice.mm:857   Creating DefaultDeviceAggregate
+2026-12-31 08:32:08.707 Df com.apple.WebKit.GPU[16159:bd12] [com.apple.coreaudio:aqme]           AQMixEngine.cpp:709   AQMEDevice (0x102b09ad8) has neither a defaultOutStreamClient nor a defaultInStreamClient
+2026-12-31 08:32:08.719 Df com.apple.WebKit.GPU[16159:bcea] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:227   AQME Default-InputOutput: client starting: <CA_UISoundClientBase@0x102b07290>; running count now 1
+2026-12-31 08:32:08.744 Df com.apple.WebKit.GPU[16159:bcea] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:227   AQME Default-InputOutput: client starting: <RemoteIOClient@0x104008200(@0x1040084a0); output; [16159]>; running count now 2
+2026-12-31 08:32:08.750 Df com.apple.WebKit.GPU[16159:bcea] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:491   AQME Default-InputOutput: client stopping: <RemoteIOClient@0x104008200(@0x1040084a0); output; [16159]>; running count now 1
+2026-12-31 08:32:08.754 E  com.apple.WebKit.GPU[16159:bcbe] [com.apple.coreaudio:as_client]     SessionAPIUtilities.h:176   AudioSessionGetProperty (kMXSessionProperty_HasEchoCancelledInput) failed with error: -50 (sessionID: 0x0)
+2026-12-31 08:32:08.755 Df com.apple.WebKit.GPU[16159:bcbe] [com.apple.WebKit:Media] AudioSession::setCategory(0) None, mode = Default
+2026-12-31 08:32:08.759 E  com.apple.WebKit.GPU[16159:bcbe] [com.apple.WebKit:WebRTC] Failed to get attribution bundleID from audit token with error: The operation couldn’t be completed. (OSStatus error -9499.).
+2026-12-31 08:32:08.762 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:32:08.780 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:32:09.138 Df com.apple.WebKit.GPU[16159:bd40] [com.apple.xpc:connection] [0x102b0ebe0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:32:09.186 Df com.apple.WebKit.GPU[16159:bd40] [com.apple.xpc:connection] [0x10290e1c0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:32:09.187 Df com.apple.WebKit.GPU[16159:bd40] [com.apple.xpc:connection] [0x102b07b90] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:32:09.196 Df Undertale[15477:b524] [com.apple.WebKit:Process] 0x115000d10 - [PID=15496] WebProcessProxy::canTerminateAuxiliaryProcess: returns false (pageCount=1, provisionalPageCount=0, suspendedPageCount=0, m_isInProcessCache=0, m_shutdownPreventingScopeCounter=0)
+2026-12-31 08:32:09.387 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ProcessAssertion::acquireSync Trying to take RBS assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:32:09.389 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ProcessAssertion::acquireSync Successfully took RBS assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:32:09.403 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 - NavigationState is taking a process network assertion because a page load started
+2026-12-31 08:32:09.605 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:32:09.808 A  com.apple.WebKit.GPU[16159:bcea] (Metal) compiling shader
+2026-12-31 08:32:10.541 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ~ProcessAssertion: Releasing process assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:32:11.100 A  com.apple.WebKit.GPU[16159:bcea] (Metal) compiling shader
+2026-12-31 08:32:11.108 A  com.apple.WebKit.GPU[16159:bcea] (Metal) compiling shader
+2026-12-31 08:32:11.161 A  com.apple.WebKit.GPU[16159:bcea] (Metal) compiling shader
+2026-12-31 08:32:11.285 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 - NavigationState will release its process network assertion soon because the page load completed
+2026-12-31 08:32:11.606 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = None, mode = Default, policy = Default, previous category = None
+2026-12-31 08:32:13.949 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0001) name = positionX, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.949 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0002) name = positionY, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.949 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0003) name = positionZ, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.949 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0004) name = forwardX, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.949 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0005) name = forwardY, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.949 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0006) name = forwardZ, value = -1, default = -1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.949 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0007) name = upX, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.949 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0008) name = upY, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.949 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0009) name = upZ, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.955 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = None
+2026-12-31 08:32:13.956 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD000A) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.957 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD000B) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.958 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD000C) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:13.968 E  com.apple.WebKit.GPU[16159:bcbe] [com.apple.coreaudio:as_client]     SessionAPIUtilities.h:176   AudioSessionGetProperty (kMXSessionProperty_HasEchoCancelledInput) failed with error: -50 (sessionID: 0x0)
+2026-12-31 08:32:13.976 Df com.apple.WebKit.GPU[16159:bd12] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:227   AQME Default-InputOutput: client starting: <RemoteIOClient@0x103866e00(@0x1038670a0); output; [16159]>; running count now 2
+2026-12-31 08:32:14.286 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 NavigationState is releasing background process assertion because a page load completed
+2026-12-31 08:32:15.373 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD000D) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:15.373 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD000E) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:15.374 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD000F) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:15.375 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0010) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:15.375 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0011) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:15.376 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(B0C3346424AD0012) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:21.328 E  com.apple.WebKit.GPU[16159:bd40] (MTLSimDriver) Connection to SimMetalHost (version=L9/R9, profile=6) XPC service (PID=15632) was lost: XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-31 08:32:21.354 E  Undertale[15477:b524] [com.apple.WebKit:Process] 0x115002200 - GPUProcessProxy::gpuProcessExited: reason=Crash
+2026-12-31 08:32:21.354 Df Undertale[15477:b524] [com.apple.WebKit:Process] 0x10687ec08 - WebProcessPool::gpuProcessDidExit: PID=16159, reason=Crash
+2026-12-31 08:32:21.354 E  Undertale[15477:b524] [com.apple.WebKit:Process] 0x115000d10 - [PID=15496] WebProcessProxy::gpuProcessExited: reason=Crash
+2026-12-31 08:32:21.357 Df Undertale[15477:b79f] [com.apple.xpc:connection] [0x104d048d0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-31 08:32:21.398 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002290 - [PID=16159] ProcessThrottler::setThrottleState: Updating process assertion type to 1 (foregroundActivities=0, backgroundActivities=0)
+2026-12-31 08:32:21.398 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Background
+2026-12-31 08:32:21.398 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Background
+2026-12-31 08:32:21.398 Df Undertale[15477:b792] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Background Assertion' for process with PID=16159
+2026-12-31 08:32:21.405 E  Undertale[15477:b792] [com.apple.runningboard:assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 16159 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 16159 does not exist}>
+2026-12-31 08:32:21.405 Df Undertale[15477:b524] [com.apple.extensionkit:launch] Assertion for extension process 'ExtensionProcess: bundleID: com.apple.WebKit.GPU instance ID: Optional([_EXExtensionInstanceIdentifier: D0CBBE04-DD43-46D9-8F30-FE2E6EEB403F]) pid: 16159' invalidated
+2026-12-31 08:32:21.405 Df Undertale[15477:b792] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion() Failed to grant capability Background
+2026-12-31 08:32:21.405 E  Undertale[15477:b792] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'GPUProcess Background Assertion' for process with PID=16159, error: (null)
+2026-12-31 08:32:21.407 Df Undertale[15477:b792] [com.apple.WebKit:ProcessSuspension] 0x11500ff20 - ProcessAssertion::acquireSync Trying to take RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=16159
+2026-12-31 08:32:21.411 E  Undertale[15477:b524] [com.apple.browserEngineKit:general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x600000c303f0 {Error Domain=RBSRequestErrorDomain Code=4 "Target process has a higher termination resistance than the termination context" UserInfo={NSLocalizedFailureReason=Target process has a higher terminati
+2026-12-31 08:32:21.413 E  Undertale[15477:b792] [com.apple.runningboard:assertion] Error acquiring assertion: <Error Domain=RBSAssertionErrorDomain Code=2 "Specified target process 16159 does not exist" UserInfo={NSLocalizedFailureReason=Specified target process 16159 does not exist}>
+2026-12-31 08:32:21.413 Df Undertale[15477:b792] [com.apple.WebKit:ProcessSuspension] 0x11500ff20 - ProcessAssertion() Failed to grant capability Background
+2026-12-31 08:32:21.414 E  Undertale[15477:b524] [com.apple.browserEngineKit:general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x600000c3c390 {Error Domain=RBSRequestErrorDomain Code=4 "Target process has a higher termination resistance than the termination context" UserInfo={NSLocalizedFailureReason=Target process has a higher terminati
+2026-12-31 08:32:21.414 E  Undertale[15477:b792] [com.apple.WebKit:ProcessSuspension] 0x11500ff20 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=16159, error: (null)
+2026-12-31 08:32:21.415 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion::processAssertionWasInvalidated() PID=16159
+2026-12-31 08:32:21.415 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ~ProcessAssertion: Releasing process assertion 'GPUProcess Foreground Assertion' for process with PID=16159
+2026-12-31 08:32:21.415 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ~ProcessAssertion: Releasing process assertion 'GPUProcess Background Assertion' for process with PID=16159
+2026-12-31 08:32:21.415 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500ff20 - ProcessAssertion::processAssertionWasInvalidated() PID=16159
+2026-12-31 08:32:21.416 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x0 - ProcessAssertion: RBS Foreground assertion for process with PID=0 was invalidated
+2026-12-31 08:32:21.507 A  Undertale[15477:b79f] (RunningBoardServices) assertionsDidInvalidate
+2026-12-31 08:32:21.507 Df Undertale[15477:b79f] [com.apple.runningboard:process] Firing exit handlers for 16159 with context <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:metal(21) code:102>>
+2026-12-31 08:32:22.500 E  Undertale[15477:b524] [com.apple.browserEngineKit:general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x600000c3ddd0 {Error Domain=RBSRequestErrorDomain Code=3 "No such process found" UserInfo={NSLocalizedFailureReason=No such process found}}}
+2026-12-31 08:32:22.500 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500d1e0 - ~ProcessAssertion: Releasing process assertion 'XPCConnectionTerminationWatchdog' for process with PID=15497
+2026-12-31 08:32:22.825 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:32:22.833 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002200 - GPUProcessProxy is taking a background assertion because a web process is requesting a connection
+2026-12-31 08:32:23.008 Df Undertale[15477:c097] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:32:23.152 Df com.apple.WebKit.GPU[16627:c1ff] [com.apple.extensionkit:default] Extension `/Library/Developer/CoreSimulator/Volumes/iOS_22F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 18.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/GPUExtension.appex/com.apple.WebKit.GPU` of type: `8` launched.
+2026-12-31 08:32:23.162 A  com.apple.WebKit.GPU[16627:c1ff] (CoreFoundation) Resetting CFPreferences/NSUserDefaults
+2026-12-31 08:32:23.162 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002290 - [PID=16627] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=2, backgroundActivities=2)
+2026-12-31 08:32:23.162 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:32:23.162 Df Undertale[15477:c097] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Foreground Assertion' for process with PID=16627
+2026-12-31 08:32:23.164 Df Undertale[15477:c097] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:32:23.380 Df com.apple.WebKit.GPU[16627:c259] [com.apple.coreaudio:ddagg]        AggregateDevice.mm:857   Creating DefaultDeviceAggregate
+2026-12-31 08:32:23.396 Df com.apple.WebKit.GPU[16627:c259] [com.apple.coreaudio:aqme]           AQMixEngine.cpp:709   AQMEDevice (0x1030073d8) has neither a defaultOutStreamClient nor a defaultInStreamClient
+2026-12-31 08:32:23.404 Df com.apple.WebKit.GPU[16627:c222] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:227   AQME Default-InputOutput: client starting: <CA_UISoundClientBase@0x1030068e0>; running count now 1
+2026-12-31 08:32:23.419 Df com.apple.WebKit.GPU[16627:c222] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:227   AQME Default-InputOutput: client starting: <RemoteIOClient@0x10281fa00(@0x10281fca0); output; [16627]>; running count now 2
+2026-12-31 08:32:23.483 Df com.apple.WebKit.GPU[16627:c221] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:491   AQME Default-InputOutput: client stopping: <RemoteIOClient@0x10281fa00(@0x10281fca0); output; [16627]>; running count now 1
+2026-12-31 08:32:23.483 E  com.apple.WebKit.GPU[16627:c1ff] [com.apple.coreaudio:as_client]     SessionAPIUtilities.h:176   AudioSessionGetProperty (kMXSessionProperty_HasEchoCancelledInput) failed with error: -50 (sessionID: 0x0)
+2026-12-31 08:32:23.483 Df com.apple.WebKit.GPU[16627:c1ff] [com.apple.WebKit:Media] AudioSession::setCategory(0) None, mode = Default
+2026-12-31 08:32:23.486 E  com.apple.WebKit.GPU[16627:c1ff] [com.apple.WebKit:WebRTC] Failed to get attribution bundleID from audit token with error: The operation couldn’t be completed. (OSStatus error -9499.).
+2026-12-31 08:32:23.487 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:32:23.488 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:32:23.520 Df com.apple.WebKit.GPU[16627:c228] [com.apple.xpc:connection] [0x10270bfd0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:32:23.531 Df Undertale[15477:b524] [com.apple.WebKit:Process] 0x115000d10 - [PID=15496] WebProcessProxy::canTerminateAuxiliaryProcess: returns false (pageCount=1, provisionalPageCount=0, suspendedPageCount=0, m_isInProcessCache=0, m_shutdownPreventingScopeCounter=0)
+2026-12-31 08:32:23.535 Df com.apple.WebKit.GPU[16627:c228] [com.apple.xpc:connection] [0x10310ffb0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:32:23.535 Df com.apple.WebKit.GPU[16627:c228] [com.apple.xpc:connection] [0x10270c0e0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:32:23.565 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 - NavigationState is taking a process network assertion because a page load started
+2026-12-31 08:32:23.568 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ProcessAssertion::acquireSync Trying to take RBS assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:32:23.569 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ProcessAssertion::acquireSync Successfully took RBS assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:32:23.597 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:32:24.183 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 - NavigationState will release its process network assertion soon because the page load completed
+2026-12-31 08:32:24.675 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ~ProcessAssertion: Releasing process assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:32:26.917 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260001) name = positionX, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.917 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260002) name = positionY, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.917 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260003) name = positionZ, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.917 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260004) name = forwardX, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.917 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260005) name = forwardY, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.917 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260006) name = forwardZ, value = -1, default = -1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.917 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260007) name = upX, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.917 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260008) name = upY, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.917 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260009) name = upZ, value = 0, default = 0, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.922 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:32:26.922 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF4878526000A) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.925 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF4878526000B) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.927 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF4878526000C) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:26.930 Df com.apple.WebKit.GPU[16627:c222] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:227   AQME Default-InputOutput: client starting: <RemoteIOClient@0x1028d8a00(@0x1028d8ca0); output; [16627]>; running count now 2
+2026-12-31 08:32:27.186 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 NavigationState is releasing background process assertion because a page load completed
+2026-12-31 08:32:28.666 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF4878526000D) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:28.667 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF4878526000E) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:28.668 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF4878526000F) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:28.670 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260010) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:28.670 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260011) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:28.671 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] AudioParam::AudioParam(71DAF48785260012) name = gain, value = 1, default = 1, min = -3.4028235e+38, max = 3.4028235e+38
+2026-12-31 08:32:35.001 E  com.apple.WebKit.GPU[16627:c276] (MTLSimDriver) Connection to SimMetalHost (version=L9/R9, profile=6) XPC service (PID=16517) was lost: XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-31 08:32:35.007 Df com.apple.WebKit.GPU[16627:c222] [com.apple.xpc:connection] [0x10270bfd0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-31 08:32:35.007 Df com.apple.WebKit.GPU[16627:c228] [com.apple.xpc:connection] [0x10310ffb0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-31 08:32:35.007 Df com.apple.WebKit.GPU[16627:c259] [com.apple.xpc:connection] [0x10270c0e0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-31 08:32:35.049 E  Undertale[15477:b524] [com.apple.WebKit:Process] 0x115002200 - GPUProcessProxy::gpuProcessExited: reason=Crash
+2026-12-31 08:32:35.049 Df Undertale[15477:b524] [com.apple.WebKit:Process] 0x10687ec08 - WebProcessPool::gpuProcessDidExit: PID=16627, reason=Crash
+2026-12-31 08:32:35.049 E  Undertale[15477:b524] [com.apple.WebKit:Process] 0x115000d10 - [PID=15496] WebProcessProxy::gpuProcessExited: reason=Crash
+2026-12-31 08:32:35.062 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002290 - [PID=16627] ProcessThrottler::setThrottleState: Updating process assertion type to 1 (foregroundActivities=0, backgroundActivities=0)
+2026-12-31 08:32:35.062 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Background
+2026-12-31 08:32:35.062 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Background
+2026-12-31 08:32:35.063 Df Undertale[15477:c67d] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Background Assertion' for process with PID=16627
+2026-12-31 08:32:35.064 Df Undertale[15477:b524] [com.apple.extensionkit:launch] Assertion for extension process 'ExtensionProcess: bundleID: com.apple.WebKit.GPU instance ID: Optional([_EXExtensionInstanceIdentifier: 5DDE6363-8157-41A6-8DDD-0F0574EA8A4F]) pid: 16627' invalidated
+2026-12-31 08:32:35.067 E  Undertale[15477:b524] [com.apple.browserEngineKit:general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x600000c3d950 {Error Domain=RBSRequestErrorDomain Code=4 "Target process has a higher termination resistance than the termination context" UserInfo={NSLocalizedFailureReason=Target process has a higher terminati
+2026-12-31 08:32:35.073 E  Undertale[15477:b524] [com.apple.browserEngineKit:general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x600000c3a220 {Error Domain=RBSRequestErrorDomain Code=4 "Target process has a higher termination resistance than the termination context" UserInfo={NSLocalizedFailureReason=Target process has a higher terminati
+2026-12-31 08:32:35.075 Df Undertale[15477:c67d] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:32:35.076 Df Undertale[15477:c67d] [com.apple.WebKit:ProcessSuspension] 0x11500d1e0 - ProcessAssertion::acquireSync Trying to take RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=16627
+2026-12-31 08:32:35.076 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ~ProcessAssertion: Releasing process assertion 'GPUProcess Foreground Assertion' for process with PID=16627
+2026-12-31 08:32:35.077 Df Undertale[15477:c67d] [com.apple.WebKit:ProcessSuspension] 0x11500d1e0 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:32:35.078 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ~ProcessAssertion: Releasing process assertion 'GPUProcess Background Assertion' for process with PID=16627
+2026-12-31 08:32:35.078 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x0 - ProcessAssertion: RBS Foreground assertion for process with PID=0 was invalidated
+2026-12-31 08:32:35.078 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x0 - ProcessAssertion: RBS Background assertion for process with PID=0 was invalidated
+2026-12-31 08:32:35.165 A  Undertale[15477:c689] (RunningBoardServices) assertionsDidInvalidate
+2026-12-31 08:32:35.165 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500d1e0 - ProcessAssertion: RBS Background assertion for process with PID=16627 was invalidated
+2026-12-31 08:32:35.165 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500d1e0 - ProcessAssertion::processAssertionWasInvalidated() PID=16627
+2026-12-31 08:32:35.166 Df Undertale[15477:b53a] [com.apple.runningboard:process] Firing exit handlers for 16627 with context <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:metal(21) code:102>>
+2026-12-31 08:32:50.031 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:32:50.037 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:RemoteLayerBuffers] [renderingBackend=8] RemoteRenderingBackendProxy::connection() - waitForAndDispatchImmediately returned error: AttemptingToWaitOnClosedConnection
+2026-12-31 08:32:50.037 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:RemoteLayerBuffers] [renderingBackend=8] RemoteRenderingBackendProxy::didBecomeUnresponsive
+2026-12-31 08:32:50.083 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 - NavigationState is taking a process network assertion because a page load started
+2026-12-31 08:32:50.157 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002200 - GPUProcessProxy is taking a background assertion because a web process is requesting a connection
+2026-12-31 08:32:50.644 Df Undertale[15477:b524] [com.apple.FrontBoard:SceneClient] [(FBSceneManager):sceneID:com.oliververnoum.undertaleport-default] Sending action(s): BLSInvalidateFrameSpecifiersAction
+2026-12-31 08:32:50.729 Df Undertale[15477:b524] [com.apple.xpc:connection] [0x105027ce0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:32:50.745 Df Undertale[15477:b524] [com.apple.xpc:connection] [0x10502eca0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:32:50.746 Df Undertale[15477:b524] [com.apple.xpc:connection] [0x104f4a1d0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:32:50.830 E  Undertale[15477:b524] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-31 08:32:50.830 E  Undertale[15477:b524] (libCoreFSCache.dylib) Errors found! Invalidating cache...
+2026-12-31 08:32:50.938 A  Undertale[15477:b524] (Metal) compiling shader
+2026-12-31 08:33:01.297 Df Undertale[15477:c67d] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:33:01.495 Df com.apple.WebKit.GPU[18109:d736] [com.apple.extensionkit:default] Extension `/Library/Developer/CoreSimulator/Volumes/iOS_22F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 18.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/GPUExtension.appex/com.apple.WebKit.GPU` of type: `8` launched.
+2026-12-31 08:33:01.683 E  Undertale[15477:b524] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-31 08:33:01.683 E  Undertale[15477:b524] (libCoreFSCache.dylib) Errors found! Invalidating cache...
+2026-12-31 08:33:01.684 A  Undertale[15477:b524] (Metal) compiling shader
+2026-12-31 08:33:01.744 A  Undertale[15477:b524] (Metal) compiling shader
+2026-12-31 08:33:02.003 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x10705c418 - [pageProxyID=11, webPageID=12, PID=15496] WebPageProxy::updateThrottleState: UIProcess is releasing a foreground assertion because the view is no longer visible
+2026-12-31 08:33:02.006 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115000da0 - [PID=15496] ProcessThrottler::setThrottleState: Updating process assertion type to 1 (foregroundActivities=0, backgroundActivities=2)
+2026-12-31 08:33:02.007 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Background
+2026-12-31 08:33:02.007 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115000d10 - [PID=15496] WebProcessProxy::didChangeThrottleState(Background) Taking background assertion for network process
+2026-12-31 08:33:02.008 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115004cc0 - [PID=15498] ProcessThrottler::setThrottleState: Updating process assertion type to 1 (foregroundActivities=0, backgroundActivities=1)
+2026-12-31 08:33:02.008 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Background
+2026-12-31 08:33:02.009 Df Undertale[15477:d18d] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ProcessAssertion::acquireSync Trying to take RBS assertion 'WebProcess Background Assertion' for process with PID=15496
+2026-12-31 08:33:02.022 Df Undertale[15477:d18d] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:33:02.022 Df Undertale[15477:d18d] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion::acquireSync Trying to take RBS assertion 'NetworkProcess Background Assertion' for process with PID=15498
+2026-12-31 08:33:02.024 Df Undertale[15477:d18d] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:33:02.221 E  Undertale[15477:b524] [com.apple.browserEngineKit:general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x600000c31920 {Error Domain=RBSRequestErrorDomain Code=3 "No such process found" UserInfo={NSLocalizedFailureReason=No such process found}}}
+2026-12-31 08:33:02.221 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500ff20 - ~ProcessAssertion: Releasing process assertion 'XPCConnectionTerminationWatchdog' for process with PID=16159
+2026-12-31 08:33:02.234 A  com.apple.WebKit.GPU[18109:d736] (CoreFoundation) Resetting CFPreferences/NSUserDefaults
+2026-12-31 08:33:02.251 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002290 - [PID=18109] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=1, backgroundActivities=3)
+2026-12-31 08:33:02.251 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-31 08:33:02.252 Df Undertale[15477:d18d] [com.apple.WebKit:ProcessSuspension] 0x11500ff20 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Foreground Assertion' for process with PID=18109
+2026-12-31 08:33:02.264 Df Undertale[15477:d18d] [com.apple.WebKit:ProcessSuspension] 0x11500ff20 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:33:02.309 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002290 - [PID=18109] ProcessThrottler::setThrottleState: Updating process assertion type to 1 (foregroundActivities=0, backgroundActivities=3)
+2026-12-31 08:33:02.309 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Background
+2026-12-31 08:33:02.311 Df Undertale[15477:d757] [com.apple.WebKit:ProcessSuspension] 0x1150102d0 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Background Assertion' for process with PID=18109
+2026-12-31 08:33:02.321 Df Undertale[15477:d757] [com.apple.WebKit:ProcessSuspension] 0x1150102d0 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:33:02.611 Df com.apple.WebKit.GPU[18109:d75a] [com.apple.coreaudio:ddagg]        AggregateDevice.mm:857   Creating DefaultDeviceAggregate
+2026-12-31 08:33:02.631 Df com.apple.WebKit.GPU[18109:d75a] [com.apple.coreaudio:aqme]           AQMixEngine.cpp:709   AQMEDevice (0x1007062b8) has neither a defaultOutStreamClient nor a defaultInStreamClient
+2026-12-31 08:33:02.656 Df com.apple.WebKit.GPU[18109:d761] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:227   AQME Default-InputOutput: client starting: <CA_UISoundClientBase@0x100705af0>; running count now 1
+2026-12-31 08:33:02.681 Df com.apple.WebKit.GPU[18109:d761] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:227   AQME Default-InputOutput: client starting: <RemoteIOClient@0x101021800(@0x101021aa0); output; [18109]>; running count now 2
+2026-12-31 08:33:02.690 Df com.apple.WebKit.GPU[18109:d761] [com.apple.coreaudio:aqme]  MEDeviceStreamClient.cpp:491   AQME Default-InputOutput: client stopping: <RemoteIOClient@0x101021800(@0x101021aa0); output; [18109]>; running count now 1
+2026-12-31 08:33:02.691 E  com.apple.WebKit.GPU[18109:d736] [com.apple.coreaudio:as_client]     SessionAPIUtilities.h:176   AudioSessionGetProperty (kMXSessionProperty_HasEchoCancelledInput) failed with error: -50 (sessionID: 0x0)
+2026-12-31 08:33:02.691 Df com.apple.WebKit.GPU[18109:d736] [com.apple.WebKit:Media] AudioSession::setCategory(0) None, mode = Default
+2026-12-31 08:33:02.707 E  com.apple.WebKit.GPU[18109:d736] [com.apple.WebKit:WebRTC] Failed to get attribution bundleID from audit token with error: The operation couldn’t be completed. (OSStatus error -9499.).
+2026-12-31 08:33:02.723 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:33:02.739 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:33:02.804 Df com.apple.WebKit.GPU[18109:d7a1] [com.apple.xpc:connection] [0x101807510] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:33:02.805 Df com.apple.WebKit.GPU[18109:d7a1] [com.apple.xpc:connection] [0x100610f70] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:33:02.805 Df com.apple.WebKit.GPU[18109:d7a1] [com.apple.xpc:connection] [0x100706380] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-31 08:33:02.829 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ProcessAssertion::acquireSync Trying to take RBS assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:33:02.831 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ProcessAssertion::acquireSync Successfully took RBS assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:33:03.511 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x1150089b0 - ~ProcessAssertion: Releasing process assertion 'WebProcess Foreground Assertion' for process with PID=15496
+2026-12-31 08:33:03.512 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115009af0 - ~ProcessAssertion: Releasing process assertion 'NetworkProcess Foreground Assertion' for process with PID=15498
+2026-12-31 08:33:03.512 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500ff20 - ~ProcessAssertion: Releasing process assertion 'GPUProcess Foreground Assertion' for process with PID=18109
+2026-12-31 08:33:03.512 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x0 - ProcessAssertion: RBS Foreground assertion for process with PID=0 was invalidated
+2026-12-31 08:33:03.512 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x0 - ProcessAssertion: RBS Foreground assertion for process with PID=0 was invalidated
+2026-12-31 08:33:03.512 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x0 - ProcessAssertion: RBS Foreground assertion for process with PID=0 was invalidated
+2026-12-31 08:33:03.542 Df Undertale[15477:b524] [com.apple.WebKit:Process] 0x115000d10 - [PID=15496] WebProcessProxy::canTerminateAuxiliaryProcess: returns false (pageCount=1, provisionalPageCount=0, suspendedPageCount=0, m_isInProcessCache=0, m_shutdownPreventingScopeCounter=0)
+2026-12-31 08:33:03.612 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = AmbientSound, mode = Default, policy = Default, previous category = AmbientSound
+2026-12-31 08:33:05.067 E  Undertale[15477:b524] [com.apple.browserEngineKit:general] Failed to terminate process: Error Domain=com.apple.extensionKit.errorDomain Code=18 "(null)" UserInfo={NSUnderlyingError=0x600000c1a3d0 {Error Domain=RBSRequestErrorDomain Code=3 "No such process found" UserInfo={NSLocalizedFailureReason=No such process found}}}
+2026-12-31 08:33:05.071 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500d1e0 - ~ProcessAssertion: Releasing process assertion 'XPCConnectionTerminationWatchdog' for process with PID=16627
+2026-12-31 08:33:10.858 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 - NavigationState will release its process network assertion soon because the page load completed
+2026-12-31 08:33:13.860 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115003eb0 NavigationState is releasing background process assertion because a page load completed
+2026-12-31 08:33:21.253 Df com.apple.WebKit.Networking[15498:b585] [com.apple.WebKit:ProcessSuspension] 0x111002d90 - ~ProcessAssertion: Releasing process assertion 'Network Process is holding locked files' for process with PID=15498
+2026-12-31 08:34:00.584 Df com.apple.WebKit.WebContent[15496:b556] [com.apple.WebKit:Media] MediaSessionManageriOS::updateSessionState(0) setting category = None, mode = Default, policy = Default, previous category = None
+2026-12-31 08:34:27.749 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115000da0 - [PID=15496] ProcessThrottler::prepareToSuspendTimeoutTimerFired: Updating process assertion to allow suspension
+2026-12-31 08:34:27.749 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115000da0 - [PID=15496] ProcessThrottler::setThrottleState: Updating process assertion type to 0 (foregroundActivities=0, backgroundActivities=0)
+2026-12-31 08:34:27.754 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Suspended
+2026-12-31 08:34:27.754 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115000da0 - [PID=15496] ProcessThrottler::clearAssertion:
+2026-12-31 08:34:27.754 Df Undertale[15477:b524] [com.apple.WebKit:Process] 0x115000d10 - [PID=15496] WebProcessProxy::canTerminateAuxiliaryProcess: returns false (pageCount=1, provisionalPageCount=0, suspendedPageCount=0, m_isInProcessCache=0, m_shutdownPreventingScopeCounter=0)
+2026-12-31 08:34:27.754 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115000d10 - [PID=15496] WebProcessProxy::didChangeThrottleState(Suspended) Release all assertions for network process
+2026-12-31 08:34:27.755 Df Undertale[15477:c67d] [com.apple.WebKit:ProcessSuspension] 0x1150089b0 - ProcessAssertion::acquireSync Trying to take RBS assertion 'WebProcess NearSuspended Assertion' for process with PID=15496
+2026-12-31 08:34:27.759 Df Undertale[15477:c67d] [com.apple.WebKit:ProcessSuspension] 0x1150089b0 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:34:27.776 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002290 - [PID=18109] ProcessThrottler::processReadyToSuspend: Updating process assertion to allow suspension
+2026-12-31 08:34:27.776 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115002290 - [PID=18109] ProcessThrottler::setThrottleState: Updating process assertion type to 0 (foregroundActivities=0, backgroundActivities=0)
+2026-12-31 08:34:27.776 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Suspended
+2026-12-31 08:34:27.776 Df Undertale[15477:c67d] [com.apple.WebKit:ProcessSuspension] 0x115009af0 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess NearSuspended Assertion' for process with PID=18109
+2026-12-31 08:34:27.777 Df Undertale[15477:c67d] [com.apple.WebKit:ProcessSuspension] 0x115009af0 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:34:28.752 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115009a30 - ~ProcessAssertion: Releasing process assertion 'WebProcess Background Assertion' for process with PID=15496
+2026-12-31 08:34:28.752 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x0 - ProcessAssertion: RBS Background assertion for process with PID=0 was invalidated
+2026-12-31 08:34:28.778 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x1150102d0 - ~ProcessAssertion: Releasing process assertion 'GPUProcess Background Assertion' for process with PID=18109
+2026-12-31 08:34:28.778 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x0 - ProcessAssertion: RBS Background assertion for process with PID=0 was invalidated
+2026-12-31 08:34:37.756 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115000da0 - [PID=15496] ProcessThrottler::prepareToDropLastAssertionTimeoutTimerFired:
+2026-12-31 08:34:37.756 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x1150089b0 - ~ProcessAssertion: Releasing process assertion 'WebProcess NearSuspended Assertion' for process with PID=15496
+2026-12-31 08:34:37.757 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x0 - ProcessAssertion: RBS Suspended assertion for process with PID=0 was invalidated
+2026-12-31 08:34:39.163 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115004cc0 - [PID=15498] ProcessThrottler::processReadyToSuspend: Updating process assertion to allow suspension
+2026-12-31 08:34:39.163 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x115004cc0 - [PID=15498] ProcessThrottler::setThrottleState: Updating process assertion type to 0 (foregroundActivities=0, backgroundActivities=0)
+2026-12-31 08:34:39.163 Df Undertale[15477:b524] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Suspended
+2026-12-31 08:34:39.163 Df Undertale[15477:c67d] [com.apple.WebKit:ProcessSuspension] 0x1150089b0 - ProcessAssertion::acquireSync Trying to take RBS assertion 'NetworkProcess NearSuspended Assertion' for process with PID=15498
+2026-12-31 08:34:39.165 Df Undertale[15477:c67d] [com.apple.WebKit:ProcessSuspension] 0x1150089b0 - ProcessAssertion() Successfully granted capability
+2026-12-31 08:34:40.165 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x11500d120 - ~ProcessAssertion: Releasing process assertion 'NetworkProcess Background Assertion' for process with PID=15498
+2026-12-31 08:34:40.165 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x600001732a00 - WKProcessAssertionBackgroundTaskManager: endBackgroundTask
+2026-12-31 08:34:40.166 Df Undertale[15477:b524] [com.apple.WebKit:ProcessSuspension] 0x0 - ProcessAssertion: RBS Background assertion for process with PID=0 was invalidated
