@@ -26,11 +26,14 @@ jobs:
           device=$(xcrun simctl list devices available | grep -m1 'iPhone 1[678] Pro (' | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b >/dev/null; xcrun simctl install "$device" "$app"
           xcrun simctl launch "$device" "$id" -screen fan-fights; sleep 20; xcrun simctl io "$device" screenshot out/iphone-list.png
-          cp -R "$app/Bundled/fan/cats" real; python3 tools/cats/stand_in.py stand; for f in stand/*; do cp "$f" "$app/Bundled/fan/cats/"; done; xcrun simctl install "$device" "$app"
+          cp -R "$app/Bundled/fan/cats" real; rm -r "$app/Bundled/fan/cats"; python3 tools/cats/stand_in.py "$app/Bundled/fan/cats"; xcrun simctl uninstall "$device" "$id"; xcrun simctl install "$device" "$app"
           xcrun simctl launch --terminate-running-process "$device" "$id" -screen cats; sleep 25; xcrun simctl io "$device" screenshot out/iphone-stand.png
-          cp real/* "$app/Bundled/fan/cats/"; xcrun simctl install "$device" "$app"
+          rm -r "$app/Bundled/fan/cats"; cp -R real "$app/Bundled/fan/cats"; xcrun simctl uninstall "$device" "$id"; xcrun simctl install "$device" "$app"
           xcrun simctl launch --terminate-running-process --console-pty "$device" "$id" -screen cats -rehearse YES > out/iphone.log 2>&1 &
-          for n in $(seq -w 1 30); do sleep 8; xcrun simctl io "$device" screenshot "out/iphone-$n.png" >/dev/null 2>&1; done
+          for n in $(seq -w 1 22); do sleep 8; xcrun simctl io "$device" screenshot "out/iphone-$n.png" >/dev/null 2>&1; done
+          xcrun simctl spawn "$device" log show --last 5m --style compact --predicate 'process CONTAINS "WebKit" OR process CONTAINS "Undertale" OR process CONTAINS "MTLCompiler"' > sys.log 2>&1 || true
+          grep -iE 'lost|crash|terminat|exceed|fail|error|kill|jetsam|unresponsive|timeout|assert|fault|metal|angle' sys.log | cut -c1-420 | head -1500 > out/system.log; wc -l sys.log out/system.log
+          for f in ~/Library/Logs/DiagnosticReports/*.ips; do head -c 20000 "$f" > "out/$(basename "$f").txt"; done || true
           grep -a REHEARSAL out/iphone.log | tail -50; xcrun simctl shutdown "$device"; rm -f out/sim.log
       - name: Pictures
         if: always()
