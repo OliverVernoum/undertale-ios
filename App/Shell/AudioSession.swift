@@ -17,8 +17,9 @@ enum AudioSession {
         }
     }
 
-    static func deactivate() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    /// `quietly`: the music of other apps does not start again.
+    static func deactivate(quietly: Bool = false) {
+        try? AVAudioSession.sharedInstance().setActive(false, options: quietly ? [] : .notifyOthersOnDeactivation)
     }
 
     /// Calls `pause` for interruptions, unplugged headphones and a media services reset. Resuming from

@@ -114,7 +114,10 @@ final class GameViewController: UIViewController {
         view.addSubview(gameView)
         if let fan, fan.isPage {
             let web = WebFight(folder: fan.folder) { [weak self] what in
-                if what == "started" { self?.loadingLabel.isHidden = true } else { self?.leave(error: what == "ended" ? nil : "\(fan.name): \(what)") }
+                if what == "started" {
+                    self?.loadingLabel.isHidden = true
+                    AudioSession.deactivate(quietly: true) // again: the menu music may still have been stopping
+                } else { self?.leave(error: what == "ended" ? nil : "\(fan.name): \(what)") }
             }
             view.addSubview(web.view)
             self.web = web
@@ -516,7 +519,8 @@ final class GameViewController: UIViewController {
         if shouldRun {
             MenuFocus.clearAll()
             InputHub.shared.releaseAll() // Input made while paused must not replay.
-            AudioSession.activate()
+            // The two sessions would interrupt each other: the page falls silent, or this app pauses it
+            if web == nil { AudioSession.activate() } else { AudioSession.deactivate(quietly: true) }
             if bs_is_running() {
                 AppSettings.applyVolumes()
                 bs_audio_resume()

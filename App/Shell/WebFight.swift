@@ -19,6 +19,7 @@ final class WebFight: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNa
         setup.allowsInlineMediaPlayback = true
         setup.setURLSchemeHandler(self, forURLScheme: "fight")
         setup.userContentController.add(self, name: "fight")
+        setup.userContentController.addUserScript(WKUserScript(source: Self.silentMode, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "rehearse") { setup.userContentController.addUserScript(WKUserScript(source: Self.watch, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         #endif
@@ -35,7 +36,12 @@ final class WebFight: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNa
 
     func sleep(_ on: Bool) {
         asleep = on
-        if started { run("sleep(\(on))") }
+        if started { run("\(Self.silentMode); sleep(\(on)); wake()") }
+    }
+
+    /// WebKit plays a page's sound in a process and audio session of its own, which is mute in silent mode whatever this app's session says.
+    private static var silentMode: String {
+        "if (navigator.audioSession) navigator.audioSession.type = '\(UserDefaults.standard.bool(forKey: AppSettings.playInSilentMode) ? "playback" : "auto")'"
     }
 
     /// The handler and the page hold on to each other.
@@ -68,7 +74,7 @@ final class WebFight: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNa
         window.AudioContext = class extends Context_ { constructor(...a) { super(...a); heard.push(this); } };
         let drawn = 0; const frame_ = window.requestAnimationFrame.bind(window); (function count() { drawn++; frame_(count); })();
         addEventListener('error', e => wrong.push(e.message)); addEventListener('webglcontextlost', e => wrong.push('context lost: ' + e.statusMessage), true); console.error = (...a) => wrong.push(a.join(' ').slice(0, 200));
-        window.watched = () => JSON.stringify({ said: window.said, secure: isSecureContext, clock: +(performance.now() / 1000).toFixed(1), sound: heard.map(c => [c.state, +c.currentTime.toFixed(1), c.sampleRate]), drawn, wrong: wrong.slice(-4) });
+        window.watched = () => JSON.stringify({ said: window.said, session: [navigator.audioSession?.type, navigator.audioSession?.state], secure: isSecureContext, clock: +(performance.now() / 1000).toFixed(1), sound: heard.map(c => [c.state, +c.currentTime.toFixed(1), c.sampleRate]), drawn, wrong: wrong.slice(-4) });
         """
     #endif
 
@@ -78,7 +84,7 @@ final class WebFight: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNa
         guard let text = message.body as? String else { return }
         if text == "started" {
             started = true
-            if asleep { sleep(true) }
+            sleep(asleep)
         }
         says(text)
     }

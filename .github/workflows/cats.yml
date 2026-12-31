@@ -27,7 +27,8 @@ jobs:
           xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b >/dev/null; xcrun simctl install "$device" "$app"
           xcrun simctl launch "$device" "$id" -screen fan-fights; sleep 20; xcrun simctl io "$device" screenshot out/iphone-list.png
           cp -R "$app/Bundled/fan/cats" real; rm -r "$app/Bundled/fan/cats"; python3 tools/cats/stand_in.py "$app/Bundled/fan/cats"; xcrun simctl uninstall "$device" "$id"; xcrun simctl install "$device" "$app"
-          xcrun simctl launch --terminate-running-process "$device" "$id" -screen cats; sleep 25; xcrun simctl io "$device" screenshot out/iphone-stand.png
+          xcrun simctl launch --terminate-running-process --console-pty "$device" "$id" -screen cats -rehearse YES -playInSilentMode YES > out/stand.log 2>&1 &
+          sleep 150; xcrun simctl io "$device" screenshot out/iphone-stand.png; grep -a REHEARSAL out/stand.log | tail -30
           rm -r "$app/Bundled/fan/cats"; cp -R real "$app/Bundled/fan/cats"; xcrun simctl uninstall "$device" "$id"; xcrun simctl install "$device" "$app"
           xcrun simctl launch --terminate-running-process --console-pty "$device" "$id" -screen cats -rehearse YES > out/iphone.log 2>&1 &
           for n in $(seq -w 1 22); do sleep 8; xcrun simctl io "$device" screenshot "out/iphone-$n.png" >/dev/null 2>&1; done
