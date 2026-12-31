@@ -1,0 +1,31 @@
+{
+ "name": "Undertale and DELTARUNE port",
+ "identifier": "com.oliververnoum.undertaleport.source",
+ "apps": [
+  {
+   "name": "Undertale port",
+   "bundleIdentifier": "com.oliververnoum.undertaleport",
+   "developerName": "Oliver Vernoum",
+   "subtitle": "Runs your own copies of the games.",
+   "localizedDescription": "An unofficial app without the files of Undertale or DELTARUNE. You need your own copies of Undertale 1.08 or DELTARUNE.",
+   "iconURL": "https://raw.githubusercontent.com/OliverVernoum/undertale-ios/main/App/Assets/Assets.xcassets/AppIcon.appiconset/icon-light.png",
+   "appPermissions": {
+    "entitlements": [],
+    "privacy": {
+     "NSPhotoLibraryAddUsageDescription": "To save the photos you take in the game."
+    }
+   },
+   "versions": [
+    {
+     "version": "0.111",
+     "buildVersion": "111",
+     "date": "2026-12-31T09:03:13+00:00",
+     "localizedDescription": "Here Come the Cats on iPhone and iPad: its sound now follows \"Sound in silent mode\" in Settings, and no longer gets in the way of the app's own.\nSince the version before: Here Come the Cats, a boss fight by Paledoptera with songs by Waitress, is in the app. No internet needed: open Fan Fights. It has flashing lights and disturbing pictures.",
+     "size": 54777310,
+     "minOSVersion": "17.0",
+     "downloadURL": "https://raw.githubusercontent.com/OliverVernoum/undertale-ios/ipa/Undertale.ipa?build=111"
+    }
+   ]
+  }
+ ]
+}
