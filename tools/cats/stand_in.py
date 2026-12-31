@@ -18,7 +18,12 @@ page = (here / 'shell.html').read_text().replace('$GODOT_HEAD_INCLUDE', '').repl
         await good('wasm', () => WebAssembly.instantiateStreaming(fetch('index.wasm')));
         await good('files', async () => (await (await fetch('index.pck')).arrayBuffer()).byteLength === 5000000);
         await good('worklet', async () => { await context.audioWorklet.addModule('index.audio.worklet.js'); return new AudioWorkletNode(context, 'quiet'); });
-        await good('WebGL 2', () => document.createElement('canvas').getContext('webgl2'));
+        await good('WebGL 2', async () => {
+            const gl = document.createElement('canvas').getContext('webgl2'), dot = new Uint8Array(4);
+            await new Promise(done => setTimeout(done, 1000));
+            gl.clearColor(1, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+            return !gl.isContextLost() && dot[0] === 255 && gl.getSupportedExtensions().length;
+        });
         await good('saves', () => new Promise((yes, no) => { const ask = indexedDB.open('/userfs', 1); ask.onsuccess = () => yes(true); ask.onerror = no; }));
         document.getElementById('canvas').addEventListener('keydown', event => pressed.push(event.code));
         let pictures = 0;

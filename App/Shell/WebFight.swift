@@ -19,6 +19,9 @@ final class WebFight: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNa
         setup.allowsInlineMediaPlayback = true
         setup.setURLSchemeHandler(self, forURLScheme: "fight")
         setup.userContentController.add(self, name: "fight")
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "rehearse") { setup.userContentController.addUserScript(WKUserScript(source: Self.watch, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
+        #endif
         view = WKWebView(frame: .zero, configuration: setup)
         view.navigationDelegate = self
         view.isUserInteractionEnabled = false
@@ -48,8 +51,6 @@ final class WebFight: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNa
     /// `-rehearse YES`: Z every three seconds as from the button, the pause menu for ten seconds after 100, and what the page says about itself in the log.
     func rehearse(pause: @escaping () -> Void, resume: @escaping () -> Void) {
         guard UserDefaults.standard.bool(forKey: "rehearse") else { return }
-        view.configuration.userContentController.addUserScript(WKUserScript(source: Self.watch, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        view.reload()
         var second = 0
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
@@ -66,7 +67,7 @@ final class WebFight: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNa
         const Context_ = window.AudioContext, heard = [], wrong = [];
         window.AudioContext = class extends Context_ { constructor(...a) { super(...a); heard.push(this); } };
         let drawn = 0; const frame_ = window.requestAnimationFrame.bind(window); (function count() { drawn++; frame_(count); })();
-        addEventListener('error', e => wrong.push(e.message)); console.error = (...a) => wrong.push(a.join(' ').slice(0, 200));
+        addEventListener('error', e => wrong.push(e.message)); addEventListener('webglcontextlost', e => wrong.push('context lost: ' + e.statusMessage), true); console.error = (...a) => wrong.push(a.join(' ').slice(0, 200));
         window.watched = () => JSON.stringify({ said: window.said, secure: isSecureContext, clock: +(performance.now() / 1000).toFixed(1), sound: heard.map(c => [c.state, +c.currentTime.toFixed(1), c.sampleRate]), drawn, wrong: wrong.slice(-4) });
         """
     #endif

@@ -461,7 +461,7 @@ public final class MainActivity extends Activity {
             music.update(); // it stops
         }
         pad.area = run.deltarune ? store.number("lastLook", 6) : store.number("lastArea", 1);
-        loading(true);
+        loading(web == null); // the page says how far it is
         pad.layoutGame();
         if (web == null) gl.queueEvent(() -> game.run = run);
         resume();

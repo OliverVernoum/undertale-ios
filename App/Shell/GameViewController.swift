@@ -127,7 +127,7 @@ final class GameViewController: UIViewController {
         view.addSubview(previewPicture)
         view.addSubview(controls)
 
-        loadingLabel.text = editOnly || preview != nil ? "" : "Loading…"
+        loadingLabel.text = editOnly || preview != nil || web != nil ? "" : "Loading…" // a page says itself how far it is
         loadingLabel.textColor = .white
         loadingLabel.font = Theme.uiFont(20)
         view.addSubview(loadingLabel)
