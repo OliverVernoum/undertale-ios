@@ -1,0 +1,31 @@
+REHEARSAL 5 Error Domain=WKErrorDomain Code=4 "A JavaScript exception occurred" UserInfo={WKJavaScriptExceptionLineNumber=1, WKJavaScriptExceptionMessage=ReferenceError: Can't find variable: watched, WKJavaScriptExceptionColumnNumber=8, NSLocalizedDescription=A JavaScript exception occurred}
+REHEARSAL 10 {"session":["playback",null],"secure":true,"clock":7.2,"sound":[],"drawn":1,"wrong":[]}
+REHEARSAL 17 {"session":["playback",null],"secure":true,"clock":13.6,"sound":[["suspended",0,48000]],"drawn":4,"wrong":[]}
+REHEARSAL 20 {"said":["started"],"session":["playback",null],"secure":true,"clock":16.4,"sound":[["running",2.7,48000]],"drawn":155,"wrong":[]}
+REHEARSAL 25 {"said":["started"],"session":["playback",null],"secure":true,"clock":21.4,"sound":[["running",7.7,48000]],"drawn":455,"wrong":[]}
+REHEARSAL 30 {"said":["started"],"session":["playback",null],"secure":true,"clock":26.4,"sound":[["running",12.7,48000]],"drawn":752,"wrong":[]}
+REHEARSAL 35 {"said":["started"],"session":["playback",null],"secure":true,"clock":31.4,"sound":[["running",17.7,48000]],"drawn":1052,"wrong":[]}
+REHEARSAL 40 {"said":["started"],"session":["playback",null],"secure":true,"clock":36.4,"sound":[["running",22.7,48000]],"drawn":1352,"wrong":[]}
+REHEARSAL 45 {"said":["started"],"session":["playback",null],"secure":true,"clock":41.4,"sound":[["running",27.7,48000]],"drawn":1650,"wrong":[]}
+REHEARSAL 50 {"said":["started"],"session":["playback",null],"secure":true,"clock":46.4,"sound":[["running",32.7,48000]],"drawn":1950,"wrong":[]}
+REHEARSAL 55 {"said":["started"],"session":["playback",null],"secure":true,"clock":51.4,"sound":[["running",37.7,48000]],"drawn":2246,"wrong":[]}
+REHEARSAL 60 {"said":["started"],"session":["playback",null],"secure":true,"clock":56.4,"sound":[["running",42.7,48000]],"drawn":2546,"wrong":[]}
+REHEARSAL 65 {"said":["started"],"session":["playback",null],"secure":true,"clock":61.4,"sound":[["running",47.7,48000]],"drawn":2846,"wrong":[]}
+REHEARSAL 70 {"said":["started"],"session":["playback",null],"secure":true,"clock":66.4,"sound":[["running",52.7,48000]],"drawn":3143,"wrong":[]}
+REHEARSAL 75 {"said":["started"],"session":["playback",null],"secure":true,"clock":71.4,"sound":[["running",57.7,48000]],"drawn":3443,"wrong":[]}
+REHEARSAL 80 {"said":["started"],"session":["playback",null],"secure":true,"clock":76.4,"sound":[["running",62.7,48000]],"drawn":3743,"wrong":[]}
+REHEARSAL 85 {"said":["started"],"session":["playback",null],"secure":true,"clock":81.4,"sound":[["running",67.7,48000]],"drawn":4043,"wrong":[]}
+REHEARSAL 90 {"said":["started"],"session":["playback",null],"secure":true,"clock":86.4,"sound":[["running",72.7,48000]],"drawn":4338,"wrong":[]}
+REHEARSAL 95 {"said":["started"],"session":["playback",null],"secure":true,"clock":91.4,"sound":[["running",77.7,48000]],"drawn":4635,"wrong":[]}
+REHEARSAL 100 {"said":["started"],"session":["playback",null],"secure":true,"clock":96.5,"sound":[["running",82.9,48000]],"drawn":4935,"wrong":[]}
+REHEARSAL 105 {"said":["started"],"session":["playback",null],"secure":true,"clock":96.5,"sound":[["suspended",82.9,48000]],"drawn":5207,"wrong":[]}
+REHEARSAL 110 {"said":["started"],"session":["playback",null],"secure":true,"clock":96.7,"sound":[["suspended",82.9,48000]],"drawn":5507,"wrong":[]}
+REHEARSAL 115 {"said":["started"],"session":["playback",null],"secure":true,"clock":101.5,"sound":[["running",87.6,48000]],"drawn":5792,"wrong":[]}
+REHEARSAL 120 {"said":["started"],"session":["playback",null],"secure":true,"clock":106.5,"sound":[["running",92.6,48000]],"drawn":6091,"wrong":[]}
+REHEARSAL 125 {"said":["started"],"session":["playback",null],"secure":true,"clock":111.5,"sound":[["running",97.6,48000]],"drawn":6391,"wrong":[]}
+REHEARSAL 130 {"said":["started"],"session":["playback",null],"secure":true,"clock":116.5,"sound":[["running",102.6,48000]],"drawn":6691,"wrong":[]}
+REHEARSAL 135 {"said":["started"],"session":["playback",null],"secure":true,"clock":121.5,"sound":[["running",107.6,48000]],"drawn":6991,"wrong":[]}
+REHEARSAL 140 {"said":["started"],"session":["playback",null],"secure":true,"clock":126.5,"sound":[["running",112.7,48000]],"drawn":7291,"wrong":[]}
+REHEARSAL 145 {"said":["started"],"session":["playback",null],"secure":true,"clock":131.5,"sound":[["running",117.6,48000]],"drawn":7591,"wrong":[]}
+REHEARSAL 150 {"said":["started"],"session":["playback",null],"secure":true,"clock":136.5,"sound":[["running",122.6,48000]],"drawn":7889,"wrong":[]}
+com.oliververnoum.undertaleport: 7429

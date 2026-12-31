@@ -1,0 +1,196 @@
+{"app_name":"com.apple.MapKit.SnapshotService","timestamp":"2026-12-31 08:34:44.00 +0000","app_version":"1.0","slice_uuid":"53bd94d5-05c9-365f-8a7b-5e8a08423e5c","build_version":"1","platform":7,"bundleID":"com.apple.MapKit.SnapshotService","share_with_app_devs":0,"is_first_party":1,"bug_type":"309","os_version":"macOS 26.7.3 (25G342)","roots_installed":0,"name":"com.apple.MapKit.SnapshotService","incident_id":"BE2ED14F-76AB-4CF4-910E-F21187B8E6C1"}
+{
+  "uptime" : 780,
+  "procRole" : "Unspecified",
+  "version" : 2,
+  "userID" : 501,
+  "deployVersion" : 210,
+  "modelCode" : "VirtualMac2,1",
+  "coalitionID" : 1185,
+  "osVersion" : {
+    "train" : "macOS 26.7.3",
+    "build" : "25G342",
+    "releaseType" : "User"
+  },
+  "captureTime" : "2026-12-31 08:34:08.1928 +0000",
+  "codeSigningMonitor" : 0,
+  "incident" : "BE2ED14F-76AB-4CF4-910E-F21187B8E6C1",
+  "pid" : 4502,
+  "translated" : false,
+  "cpuType" : "ARM-64",
+  "procLaunch" : "2026-12-31 08:26:34.0137 +0000",
+  "procStartAbsTime" : 7861319645,
+  "procExitAbsTime" : 18761500500,
+  "procName" : "com.apple.MapKit.SnapshotService",
+  "procPath" : "\/Volumes\/VOLUME\/*\/MapKit.framework\/XPCServices\/com.apple.MapKit.SnapshotService.xpc\/com.apple.MapKit.SnapshotService",
+  "bundleInfo" : {"CFBundleShortVersionString":"1.0","CFBundleVersion":"1","CFBundleIdentifier":"com.apple.MapKit.SnapshotService"},
+  "parentProc" : "launchd_sim",
+  "parentPid" : 3034,
+  "coalitionName" : "com.apple.CoreSimulator.SimDevice.E532DC3C-15C7-4959-93EC-4FB8FC0D4585",
+  "crashReporterKey" : "B014163C-0AEA-A910-4E6E-29EF4D36A819",
+  "appleIntelligenceStatus" : {"state":"unavailable","reasons":["countryLocationIneligible","selectedSiriLanguageIneligible","deviceNotCapable","countryBillingIneligible","selectedSiriLanguageIneligibleInfo(und)"]},
+  "developerMode" : 1,
+  "responsiblePid" : 1807,
+  "responsibleProc" : "SimulatorTrampoline",
+  "codeSigningID" : "com.apple.MapKit.SnapshotService",
+  "codeSigningTeamID" : "",
+  "codeSigningFlags" : 570442241,
+  "codeSigningValidationCategory" : 1,
+  "codeSigningTrustLevel" : 4294967295,
+  "codeSigningAuxiliaryInfo" : 0,
+  "instructionByteStream" : {"beforePC":"4wAAVP17v6n9AwCRftL\/l78DAJH9e8GowANf1sADX9YwQYDSARAA1A==","atPC":"4wAAVP17v6n9AwCRdNL\/l78DAJH9e8GowANf1sADX9aQMoDSARAA1A=="},
+  "bootSessionUUID" : "A23EA26A-7A9D-46EC-A20D-2623A88B7470",
+  "sip" : "disabled",
+  "exception" : {"codes":"0x0000000000000000, 0x0000000000000000","rawCodes":[0,0],"type":"EXC_CRASH","signal":"SIGABRT"},
+  "termination" : {"code":102,"flags":518,"namespace":"METAL","reasons":["Connection to SimMetalHost (version=L9\/R10, profile=6) XPC service was lost: XPC_ERROR_CONNECTION_INTERRUPTED"]},
+  "extMods" : {"caller":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"system":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"targeted":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"warnings":0},
+  "faultingThread" : 1,
+  "threads" : [{"id":19045,"frames":[{"imageOffset":30936,"symbol":"__sigsuspend_nocancel","symbolLocation":8,"imageIndex":3},{"imageOffset":92256,"symbol":"_dispatch_sigsuspend","symbolLocation":44,"imageIndex":6},{"imageOffset":92212,"symbol":"_dispatch_sig_thread","symbolLocation":52,"imageIndex":6}],"threadState":{"x":[{"value":4},{"value":0},{"value":0},{"value":6098579392},{"value":6098579520},{"value":419432703},{"value":0},{"value":0},{"value":6098579392},{"value":6098579392},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":410},{"value":0},{"value":0},{"value":6444532752,"symbolLocation":0,"symbol":"_dispatch_sigsuspend.mask"},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":6444374112},"cpsr":{"value":536875008},"fp":{"value":6098579360},"sp":{"value":6098579344},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4369004760},"far":{"value":0}}},{"triggered":true,"id":27836,"threadState":{"x":[{"value":21},{"value":102},{"value":0},{"value":0},{"value":10203036864,"symbolLocation":0,"symbol":"MTLSimulator_encountered_XPC_error(char const*, int)::buffer"},{"value":0},{"value":1400},{"value":0},{"value":32},{"value":9712513573818138757},{"value":145},{"value":6048},{"value":2043},{"value":2045},{"value":3651428407},{"value":3649329177},{"value":521},{"value":55},{"value":0},{"value":0},{"value":10203036864,"symbolLocation":0,"symbol":"MTLSimulator_encountered_XPC_error(char const*, int)::buffer"},{"value":0},{"value":0},{"value":102},{"value":21},{"value":105553178263568},{"value":4439687328},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":4369181736},"cpsr":{"value":1073745920},"fp":{"value":6103162864},"sp":{"value":6103162800},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4369025812,"matchesCrashFrame":1},"far":{"value":0}},"queue":"com.apple.MapKit.SnapshotService.homeQueue","frames":[{"imageOffset":51988,"symbol":"__abort_with_payload","symbolLocation":8,"imageIndex":3},{"imageOffset":207912,"symbol":"abort_with_payload_wrapper_internal","symbolLocation":100,"imageIndex":3},{"imageOffset":207812,"symbol":"abort_with_reason","symbolLocation":28,"imageIndex":3},{"imageOffset":28420,"symbol":"MTLSimulator_encountered_XPC_error(char const*, int)","symbolLocation":284,"imageIndex":8},{"imageOffset":9716,"symbol":"sendXPCMessageWithReplySync(NSObject<OS_xpc_object>*, NSObject<OS_xpc_object>*)","symbolLocation":196,"imageIndex":8},{"imageOffset":24216,"symbol":"-[MTLSimDevice newCommandQueueWithDescriptor:]","symbolLocation":164,"imageIndex":8},{"imageOffset":11225688,"symbol":"ggl::MetalDevice::MetalDevice(NSObject<MTLDevice>*, unsigned long)","symbolLocation":664,"imageIndex":9},{"imageOffset":195748,"symbol":"-[VKSharedResourcesManager resourcesCreateIfNil:addResourceUser:]","symbolLocation":176,"imageIndex":9},{"imageOffset":206488,"symbol":"+[VKSharedResourcesManager sharedResources]","symbolLocation":44,"imageIndex":9},{"imageOffset":6606880,"symbol":"-[VKMapSnapshotCreator initWithSize:scale:homeQueue:signpostId:mapType:mapDisplayStyles:mapDisplayStylesCount:auditToken:useMultisampling:withError:]","symbolLocation":168,"imageIndex":9},{"imageOffset":6606700,"symbol":"-[VKMapSnapshotCreator initWithSize:scale:homeQueue:signpostId:mapType:mapDisplayStyles:mapDisplayStylesCount:auditToken:]","symbolLocation":28,"imageIndex":9},{"imageOffset":1122192,"symbol":"-[VKMapSnapshotCreator(MapKitAdditions) initWithSnapshotOptions:homeQueue:auditToken:]","symbolLocation":1792,"imageIndex":10},{"imageOffset":7196,"imageIndex":0},{"imageOffset":9788,"imageIndex":0},{"imageOffset":6056,"symbol":"_dispatch_call_block_and_release","symbolLocation":24,"imageIndex":6},{"imageOffset":115888,"symbol":"_dispatch_client_callout","symbolLocation":12,"imageIndex":6},{"imageOffset":44072,"symbol":"_dispatch_lane_serial_drain","symbolLocation":984,"imageIndex":6},{"imageOffset":46824,"symbol":"_dispatch_lane_invoke","symbolLocation":396,"imageIndex":6},{"imageOffset":91444,"symbol":"_dispatch_root_queue_drain_deferred_wlh","symbolLocation":288,"imageIndex":6},{"imageOffset":89204,"symbol":"_dispatch_workloop_worker_thread","symbolLocation":692,"imageIndex":6},{"imageOffset":11304,"symbol":"_pthread_wqthread","symbolLocation":288,"imageIndex":4},{"imageOffset":6696,"symbol":"start_wqthread","symbolLocation":8,"imageIndex":4}]},{"id":66879,"frames":[],"threadState":{"x":[{"value":6099152896},{"value":24307},{"value":6098616320},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6099152896},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4371044896},"far":{"value":0}}}],
+  "usedImages" : [
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4368859136,
+    "CFBundleShortVersionString" : "1.0",
+    "CFBundleIdentifier" : "com.apple.MapKit.SnapshotService",
+    "size" : 32768,
+    "uuid" : "53bd94d5-05c9-365f-8a7b-5e8a08423e5c",
+    "path" : "\/Volumes\/VOLUME\/*\/MapKit.framework\/XPCServices\/com.apple.MapKit.SnapshotService.xpc\/com.apple.MapKit.SnapshotService",
+    "name" : "com.apple.MapKit.SnapshotService",
+    "CFBundleVersion" : "1"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4370268160,
+    "size" : 327680,
+    "uuid" : "fdf77ecc-13ab-3a08-bee2-9a65ededc16e",
+    "path" : "\/Volumes\/VOLUME\/*\/dyld_sim",
+    "name" : "dyld_sim"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4369498112,
+    "size" : 49152,
+    "uuid" : "bf77ee79-a9d5-3ea9-ae07-7442b40f0ee9",
+    "path" : "\/usr\/lib\/system\/libsystem_platform.dylib",
+    "name" : "libsystem_platform.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4368973824,
+    "size" : 245760,
+    "uuid" : "8fea541a-c0cb-3e96-a6d0-19942c9b5c5d",
+    "path" : "\/usr\/lib\/system\/libsystem_kernel.dylib",
+    "name" : "libsystem_kernel.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4371038208,
+    "size" : 65536,
+    "uuid" : "83ab28f7-c547-3bac-841d-62f58d543a57",
+    "path" : "\/usr\/lib\/system\/libsystem_pthread.dylib",
+    "name" : "libsystem_pthread.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 4371972096,
+    "size" : 737280,
+    "uuid" : "57f4e7e7-a497-38bb-a3d2-a459c622460b",
+    "path" : "\/usr\/lib\/dyld",
+    "name" : "dyld"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 6444281856,
+    "size" : 283072,
+    "uuid" : "ec9ecf10-959d-3da1-a055-6de970159b9d",
+    "path" : "\/Volumes\/VOLUME\/*\/libdispatch.dylib",
+    "name" : "libdispatch.dylib"
+  },
+  {
+    "size" : 0,
+    "source" : "A",
+    "base" : 0,
+    "uuid" : "00000000-0000-0000-0000-000000000000"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 9532776448,
+    "CFBundleShortVersionString" : "370.64.2",
+    "CFBundleIdentifier" : "com.apple.MTLSimDriver",
+    "size" : 212544,
+    "uuid" : "95f4f875-e8ac-3435-8ee0-4d2bc5b95b7a",
+    "path" : "\/Volumes\/VOLUME\/*\/MTLSimDriver.framework\/MTLSimDriver",
+    "name" : "MTLSimDriver",
+    "CFBundleVersion" : "370.64.2"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 6849388544,
+    "CFBundleShortVersionString" : "1.0",
+    "CFBundleIdentifier" : "com.apple.VectorKit",
+    "size" : 14396256,
+    "uuid" : "d0f46c75-7909-338b-8eef-9830cc76aac9",
+    "path" : "\/Volumes\/VOLUME\/*\/VectorKit.framework\/VectorKit",
+    "name" : "VectorKit",
+    "CFBundleVersion" : "1991.32.10.2.11"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 6842712064,
+    "CFBundleShortVersionString" : "1.0",
+    "CFBundleIdentifier" : "com.apple.MapKit",
+    "size" : 3177664,
+    "uuid" : "24750cc5-b1eb-33ed-8871-2ca79dc6d2d9",
+    "path" : "\/Volumes\/VOLUME\/*\/MapKit.framework\/MapKit",
+    "name" : "MapKit",
+    "CFBundleVersion" : "1.0"
+  }
+],
+  "sharedCache" : {
+  "base" : 6442450944,
+  "size" : 4230250496,
+  "uuid" : "23c84030-54e0-3885-9f94-19cae5ad3645"
+},
+  "vmSummary" : "ReadOnly portion of Libraries: Total=1.3G resident=0K(0%) swapped_out_or_unallocated=1.3G(100%)\nWritable regions: Total=570.5M written=1767K(0%) resident=1751K(0%) swapped_out=16K(0%) unallocated=568.8M(100%)\n\n                                VIRTUAL   REGION \nREGION TYPE                        SIZE    COUNT (non-coalesced) \n===========                     =======  ======= \nActivity Tracing                   256K        1 \nColorSync                           48K        3 \nKernel Alloc Once                   32K        1 \nMALLOC                           566.8M       48 \nMALLOC guard page                  448K       28 \nSTACK GUARD                         48K        3 \nStack                             1664K        4 \nStack Guard                       64.0M        2 \n__AUTH_CONST                        32K        1 \n__DATA                            25.9M      476 \n__DATA_CONST                      69.4M      497 \n__DATA_DIRTY                       155K       14 \n__FONT_DATA                        2352        1 \n__LINKEDIT                       704.5M        7 \n__OBJC_RO                         62.5M        1 \n__OBJC_RW                         2771K        1 \n__TEXT                           631.8M      508 \n__TPRO_CONST                       164K        3 \ndyld private memory                2.2G       12 \nmapped file                       32.8M        5 \npage table in kernel              1751K        1 \nshared memory                       16K        1 \n===========                     =======  ======= \nTOTAL                              4.3G     1618 \n",
+  "legacyInfo" : {
+  "threadTriggered" : {
+    "queue" : "com.apple.MapKit.SnapshotService.homeQueue"
+  }
+},
+  "logWritingSignature" : "2c10ea965565960ee86133595c7c3a8b0535872d",
+  "bug_type" : "309",
+  "roots_installed" : 0,
+  "trmStatus" : 2105344,
+  "voucherInfos" : [{"originatorName":"cloudd","proximateName":"GeneralMapsWidget","thread_id":27836}],
+  "trialInfo" : {
+  "rollouts" : [
+    {
+      "rolloutId" : "66d35d7fe4d6bf7664f40ddf",
+      "factorPackIds" : [
+        "68c1a34bd359577bbe8f2182"
+      ],
+      "deploymentId" : 240000069
+    },
+    {
+      "rolloutId" : "64b21a7351cbb02ce3442e4e",
+      "factorPackIds" : [
+        "6647f0f7b6a75d3dc32993e7"
+      ],
+      "deploymentId" : 240000042
+    }
+  ],
+  "experiments" : [
+
+  ]
+}
+}
