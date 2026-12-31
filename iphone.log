@@ -1,0 +1,5 @@
+REHEARSAL 5 {"secure":true,"clock":2.3,"sound":[],"drawn":2,"wrong":[]}
+REHEARSAL 22 {"said":["error: null is not an object (evaluating 'GLctx.getSupportedExtensions().join')"],"secure":true,"clock":20.2,"sound":[],"drawn":60,"wrong":[]}
+REHEARSAL 22 {"said":["error: null is not an object (evaluating 'GLctx.getSupportedExtensions().join')"],"secure":true,"clock":20.2,"sound":[],"drawn":60,"wrong":[]}
+REHEARSAL 22 {"said":["error: null is not an object (evaluating 'GLctx.getSupportedExtensions().join')"],"secure":true,"clock":20.2,"sound":[],"drawn":60,"wrong":[]}
+com.oliververnoum.undertaleport: 15840
