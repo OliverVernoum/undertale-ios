@@ -13,7 +13,7 @@ final class FanFight {
     static final FanFight[] ALL = {
         new FanFight("disbelief", "Disbelief Papyrus", "UNDERTALE: Disbelief, by FlamesAtGames", "DISBELIEF"),
         new FanFight("scampton", "Scampton the Great", "DELTARUNE: Chapter Rewritten, by The Winterer and team", "Scampton_The_Great"),
-        new FanFight("cats", "Here Come the Cats", "DELTARUNE, by Paledoptera, with songs by Waitress", ""),
+        new FanFight("cats", "Here Come the Cats", "By Paledoptera, songs by Waitress", ""),
     };
 
     File folder(File games) { return new File(games, "fan/" + id); }

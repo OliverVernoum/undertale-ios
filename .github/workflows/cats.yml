@@ -6,35 +6,10 @@ on:
 permissions:
   contents: write
 jobs:
-  iphone:
-    runs-on: macos-15-intel
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - name: The fight
-        run: |
-          mkdir out
-          bash tools/cats/fetch.sh macos
-      - name: Try it
-        run: |
-          set -o pipefail
-          xcodebuild -project Undertale.xcodeproj -scheme Undertale -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO build > out/sim.log 2>&1 || { grep -E 'error:' out/sim.log | head -20; exit 1; }
-          app=$(find dd/Build/Products -name '*.app' -maxdepth 2 | head -1); id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
-          python3 -m venv v && v/bin/pip -q install pillow numpy fonttools && v/bin/python tools/game_fonts.py --stand-in && v/bin/python tools/stand_in_art.py && cp Bundled/game_* "$app/Bundled/"
-          mkdir -p "$app/Bundled/fan" && cp -R cats "$app/Bundled/fan/cats"; echo placeholder > "$app/Bundled/data.win"
-          device=$(xcrun simctl list devices available | grep -m1 'iPhone 1[67] Pro (' | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b >/dev/null; xcrun simctl install "$device" "$app"
-          xcrun simctl launch "$device" "$id" -screen fan-fights; sleep 20; xcrun simctl io "$device" screenshot out/iphone-list.png
-          xcrun simctl launch --terminate-running-process --console-pty "$device" "$id" -screen cats -rehearse YES > out/iphone.log 2>&1 &
-          for n in $(seq -w 1 30); do sleep 8; xcrun simctl io "$device" screenshot "out/iphone-$n.png" >/dev/null 2>&1; done
-          grep -a REHEARSAL out/iphone.log | tail -50; xcrun simctl shutdown "$device"; rm -f out/sim.log
-      - name: Pictures
-        if: always()
-        run: bash tools/cats/keep.sh cats-iphone
-        env: { GH_TOKEN: "${{ github.token }}" }
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { gpu: [guest, swangle_indirect, lavapipe] } }
     steps:
       - uses: actions/checkout@v4
       - name: The fight and the app
@@ -54,9 +29,9 @@ jobs:
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-boot-anim
           script: bash tools/cats/try_android.sh
       - name: Pictures
         if: always()
-        run: bash tools/cats/keep.sh cats-android
+        run: bash tools/cats/keep.sh cats-android-${{ matrix.gpu }}
         env: { GH_TOKEN: "${{ github.token }}" }

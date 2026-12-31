@@ -132,7 +132,7 @@ struct FanFight: Identifiable, Equatable {
     static let all = [
         FanFight(id: "disbelief", name: "Disbelief Papyrus", detail: "UNDERTALE: Disbelief, by FlamesAtGames", internalName: "DISBELIEF"),
         FanFight(id: "scampton", name: "Scampton the Great", detail: "DELTARUNE: Chapter Rewritten, by The Winterer and team", internalName: "Scampton_The_Great"),
-        FanFight(id: "cats", name: "Here Come the Cats", detail: "DELTARUNE, by Paledoptera, with songs by Waitress", internalName: ""),
+        FanFight(id: "cats", name: "Here Come the Cats", detail: "By Paledoptera, songs by Waitress", internalName: ""),
     ]
 
     var importedFolder: URL { URL.applicationSupportDirectory.appendingPathComponent("Fan/\(id)", isDirectory: true) }
