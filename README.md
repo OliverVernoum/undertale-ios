@@ -25,7 +25,7 @@ The app looks for a new version when it starts, and in Settings. It hands it to 
 Saves are in Files, On My iPhone, in the app's folder. Copy your PC saves there to continue on the phone.
 
 ## Fan fights
-*Here Come the Cats* by Paledoptera, with songs by Waitress, is in the app with their permission. It has flashing lights and disturbing pictures. *Disbelief Papyrus* and *Scampton the Great* can be added from your own copies. The files of the fight are not in this repository: `tools/cats/fetch.sh` builds it from [its creator's source](https://github.com/paledoptera/here-come-the-cats).
+*Here Come the Cats* by Paledoptera, with songs by Waitress, is in the app with their permission: add UNDERTALE or DELTARUNE, then open Fan Fights. It has flashing lights and disturbing pictures. *Disbelief Papyrus* and *Scampton the Great* can be added from your own copies. The files of the fight are not in this repository: `tools/cats/fetch.sh` builds it from [its creator's source](https://github.com/paledoptera/here-come-the-cats).
 
 ## Extras
 Tap the games' own menus, or use touch controls with a D-pad or a joystick, controller and keyboard support, a portrait layout, save backups, and a Battle Dojo for single fights and boss rushes in both games. Mods are not included; some can be imported. Achievements for both games, kept on the device. They unlock soul colours, backdrops, songs and sounds for the menus. Optional: assist settings (less damage, longer mercy, skipping text), battle damage on Undertale's enemies, what each item does in battle, and stripes that tell blue and orange attacks apart.
