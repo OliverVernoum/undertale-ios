@@ -49,7 +49,7 @@ def build(args):
                 if game == 'undertale' and name.startswith('game_'):
                     add(new, 'assets/art/' + name[5:], path)
                     continue
-                add(new, f'assets/data/{game}/{name}', path)
+                add(new, f'assets/data/{game}/{name}', path, store=not name.endswith('.wasm'))  # a third of its size
                 listing.append(f'{os.path.getsize(path)} {new.getinfo(f"assets/data/{game}/{name}").CRC:08x} {game}/{name}')
         if args.url: add(new, 'assets/update-url.txt', data=args.url.encode())
         add(new, 'assets/files.txt', data='\n'.join(listing).encode())
