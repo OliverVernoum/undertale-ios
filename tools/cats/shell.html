@@ -45,7 +45,12 @@ window.sleep = on => {
 for (const kind of ['keydown', 'pointerdown']) addEventListener(kind, wake, true);
 const engine = new Engine($GODOT_CONFIG);
 engine.startGame({ onProgress: (now, all) => { if (all) says.textContent = Math.floor(100 * now / all) + '%'; }, onExit: () => host('ended') })
-    .then(() => { says.remove(); canvas.focus(); wake(); host('started'); }, wrong => { says.textContent = 'This fight could not start: ' + (wrong.message || wrong); host('error: ' + (wrong.message || wrong)); });
+    .then(() => { says.remove(); canvas.focus(); wake(); host('started'); }, wrong => {
+        // The graphics can be taken away when the first start takes too long; what was prepared by then is kept, so the next one is quicker
+        const tries = +(sessionStorage.tries || 0);
+        if (tries < 2) { sessionStorage.tries = tries + 1; location.reload(); return; }
+        says.textContent = 'This fight could not start: ' + (wrong.message || wrong); host('error: ' + (wrong.message || wrong));
+    });
 </script>
 </body>
 </html>
