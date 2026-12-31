@@ -13,7 +13,7 @@ source = {
     'apps': [{
         'name': 'Undertale port', 'bundleIdentifier': info['CFBundleIdentifier'], 'developerName': 'Oliver Vernoum',
         'subtitle': 'Runs your own copies of the games.',
-        'localizedDescription': 'An unofficial app without Undertale's or DELTARUNE's files. You need your own copies of Undertale 1.08 or DELTARUNE.',
+        'localizedDescription': 'An unofficial app without the files of Undertale or DELTARUNE. You need your own copies of Undertale 1.08 or DELTARUNE.',
         'iconURL': f'{raw}/main/App/Assets/Assets.xcassets/AppIcon.appiconset/icon-light.png',
         'appPermissions': {'entitlements': [], 'privacy': {k: v for k, v in info.items() if k.endswith('UsageDescription')}},
         'versions': [{
